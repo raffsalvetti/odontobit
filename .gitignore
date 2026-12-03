@@ -1,0 +1,43 @@
+# ==============================================================================
+# Monorepo Global .gitignore
+# Regras comuns a todos os projetos (SO, IDEs, logs, segredos e temporários).
+# Regras específicas de cada stack ficam no .gitignore do respectivo diretório.
+# ==============================================================================
+
+# Sistema Operacional
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*:Zone.Identifier
+
+# IDEs e Editores
+.idea/
+*.iml
+*.ipr
+*.iws
+.atom/
+*.swp
+*.swo
+*~
+.history
+
+# A pasta .vscode pode conter configurações de debug/tasks compartilhadas.
+# Descomente a linha abaixo caso não queira versioná-la.
+#.vscode/
+
+# Variáveis de ambiente e segredos
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+
+# Logs e arquivos temporários
+*.log
+*.tmp
+*.bak
+.svn/
