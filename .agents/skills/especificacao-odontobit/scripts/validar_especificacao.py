@@ -62,8 +62,8 @@ TABLE_DEF_RE = re.compile(
 BULLET_DEF_RE = re.compile(
     r"^\s*[-*]\s+\*\*`((?:RF|RN|RNF)-[A-Z]+-\d{3})`"
 )
-MOD_CATALOG_RE = re.compile(r"^\|\s*`(MOD-[A-Z]+)`\s*\|")
-MOD_MENTION_RE = re.compile(r"\bMOD-[A-Z]+\b")
+MOD_CATALOG_RE = re.compile(r"^\|\s*`(MOD-[A-Z]+(?:-[A-Z]{2})?)`\s*\|")
+MOD_MENTION_RE = re.compile(r"\bMOD-[A-Z]+(?:-[A-Z0-9]+)*\b(?!-[<*])")
 REQ_MENTION_RE = re.compile(r"\b(?:RF|RN|RNF)-[A-Z]+-\d{3}\b")
 REQ_RANGE_RE = re.compile(
     r"`((?:RF|RN|RNF)-[A-Z]+)-(\d{3})`\s+a\s+`\1-(\d{3})`"
@@ -91,7 +91,7 @@ ADR_REQS_RE = re.compile(
     r"^\s*[-*]\s+\*\*Requisitos Relacionados:\*\*\s*(.+?)\s*$"
 )
 ADR_RELATED_ID_RE = re.compile(
-    r"\b(?:(?:RF|RN|RNF)-[A-Z]+-\d{3}|MOD-[A-Z]+|EP-\d{2}|US-\d{2}-\d{2})\b"
+    r"\b(?:(?:RF|RN|RNF)-[A-Z]+-\d{3}|MOD-[A-Z]+(?:-[A-Z]{2})?|EP-\d{2}|US-\d{2}-\d{2})\b"
 )
 ADR_MENTION_RE = re.compile(r"\bADR-\d{4}\b")
 H2_RE = re.compile(r"^##\s+(.+?)\s*$")

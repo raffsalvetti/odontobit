@@ -1,6 +1,6 @@
 # Backlog Estruturado e Escopo do MVP — OdontoBit
 
-Este diretório transforma a [Especificação Funcional](../especificacao-funcional/01-visao-geral-e-arquitetura-modular.md) do **OdontoBit** (153 `RF`, 36 `RN` e 14 `RNF` distribuídos em 15 módulos) em um **backlog ágil estruturado por Épicos (`EP-*`) e Histórias de Usuário (`US-*`)**, com definição objetiva do **escopo ideal do MVP (Release 1)** e do roadmap de evolução (**Releases 2 a 4**).
+Este diretório transforma a [Especificação Funcional](../especificacao-funcional/01-visao-geral-e-arquitetura-modular.md) do **OdontoBit** (158 `RF`, 43 `RN` e 14 `RNF` distribuídos em 16 módulos, incluindo a família de localização por país `MOD-LOC-<ISO>` com `MOD-LOC-BR` no MVP) em um **backlog ágil estruturado por Épicos (`EP-*`) e Histórias de Usuário (`US-*`)**, com definição objetiva do **escopo ideal do MVP (Release 1)** e do roadmap de evolução (**Releases 2 a 4**).
 
 ---
 

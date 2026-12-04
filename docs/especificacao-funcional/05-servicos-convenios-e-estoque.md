@@ -13,7 +13,7 @@ Padroniza o catálogo clínico e comercial da clínica, servindo de base para ag
 | ID | Requisito Funcional | Prioridade |
 | :--- | :--- | :--- |
 | `RF-SRV-001` | **Catálogo Unificado de Itens Clínicos:** Cadastrar, editar e inativar itens classificados por tipo: **Consulta** (avaliação, retorno, urgência), **Procedimento Odontológico** (restauração, endodontia, implante, profilaxia, etc.), **Exame** (radiografia periapical, panorâmica, tomografia, escaneamento intraoral) e **Pacote/Combo** (ex.: kit clareamento + profilaxia). | Essencial |
-| `RF-SRV-002` | **Padronização TUSS e Especialidades:** Cada item deve suportar: código interno, **código TUSS (Terminologia Unificada da Saúde Suplementar — ANS)**, descrição comercial, descrição técnica, especialidade odontológica (Dentística, Endodontia, Ortodontia, Implantodontia, Periodontia, Prótese, Cirurgia, etc.), duração média estimada (em minutos) e código de serviço municipal (LC 116/03 — usado se `MOD-FISC` ativo). | Essencial |
+| `RF-SRV-002` | **Padronização de Códigos Externos e Especialidades:** Cada item deve suportar: código interno, código de tabela oficial externa configurável por país (`external_code_system` + `external_code` — ex.: **TUSS/ANS** quando `MOD-LOC-BR` ativo, CDT/ADA ou USC&LS em futuros pacotes), descrição comercial, descrição técnica, especialidade odontológica, duração média estimada (em minutos) e metadados fiscais do país (`fiscal_metadata_json`, ex.: código LC 116/03 quando `MOD-LOC-BR` + `MOD-FISC` ativos). | Essencial |
 | `RF-SRV-003` | **Escopo Anatômico de Aplicação:** Definir onde o procedimento se aplica no odontograma: **Dente específico**, **Face(s) do dente**, **Arcada (Superior/Inferior)**, **Hemiarcada/Quadrante** ou **Geral (Boca toda)** — automatizando a validação no orçamento e no prontuário. | Essencial |
 | `RF-SRV-004` | **Múltiplas Tabelas de Preços Particulares:** Permitir criar e gerenciar diferentes tabelas de preço particular (ex.: *Particular Padrão 2026*, *Particular VIP*, *Parceiros/Empresas*, *Tabela Promocional*) com data de início e fim de vigência, valor de venda, preço mínimo permitido (para controle de desconto) e custo direto estimado. | Essencial |
 | `RF-SRV-005` | **Reajuste e Importação em Massa:** Permitir reajustar valores de uma tabela inteira ou por especialidade por percentual ou valor fixo, clonar uma tabela para nova vigência e importar/exportar tabelas via CSV/XLSX. | Importante |
@@ -23,7 +23,7 @@ Padroniza o catálogo clínico e comercial da clínica, servindo de base para ag
 ### 1.2. Regras de Negócio
 
 - **`RN-SRV-001`:** Alterações de preço em uma tabela **nunca** modificam retroativamente o valor de orçamentos já aprovados ou procedimentos já realizados/faturados.
-- **`RN-SRV-002`:** O catálogo base TUSS odontológico oficial pode ser pré-carregado na inicialização do tenant como base de referência, cabendo à clínica ativar e precificar os itens que efetivamente realiza.
+- **`RN-SRV-002`:** Catálogos oficiais de referência do país (ex.: tabela TUSS odontológica quando `MOD-LOC-BR` ativo) podem ser pré-carregados na inicialização do tenant como base de referência, cabendo à clínica ativar e precificar os itens que efetivamente realiza (ou cadastrar itens próprios livremente no modo `GENERIC`).
 
 ---
 

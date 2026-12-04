@@ -1,6 +1,6 @@
 # 06 — Gestão Financeira, Fiscal e Carnê-Leão
 
-**Módulos abrangidos:** `MOD-FIN` (Opcional — Gestão Financeira, Livro Caixa e Carnê-Leão/DMED) e `MOD-FISC` (Opcional — Integração de Emissão de NFS-e e Entrada de NF-e).
+**Módulos abrangidos:** `MOD-FIN` (Opcional — Gestão Financeira e Livro Caixa multi-moeda; extensões **Carnê-Leão/DMED** habilitadas quando `MOD-LOC-BR` ativo) e `MOD-FISC` (Opcional — Integração Fiscal eletrônica, com NFS-e e NF-e brasileiros condicionados a `MOD-LOC-BR`).
 
 > **Princípio de Independência Modular:** Todo este domínio (`MOD-FIN` e `MOD-FISC`) pode ser **completamente desativado** em clínicas que utilizem ERPs contábeis/financeiros externos, sem causar qualquer restrição ou degradação nos módulos de pacientes, agenda, prontuário, documentos clínicos, convênios, estoque, CRM ou periféricos.
 
@@ -22,8 +22,8 @@
 | ID | Requisito Funcional | Prioridade |
 | :--- | :--- | :--- |
 | `RF-FIN-005` | **Contas a Receber e Parcelamento:** Gerar títulos a receber manualmente ou automaticamente a partir de orçamentos aprovados (`MOD-CLIN`), consultas (`MOD-AGE`) ou lotes de convênios (`MOD-CONV`), suportando entrada + parcelamento, recorrência mensal (ex.: mensalidade ortodôntica), juros/multa configuráveis em caso de atraso e descontos com alçada por perfil. | Essencial |
-| `RF-FIN-006` | **Múltiplas Formas de Pagamento e Taxas:** Registrar recebimentos em Dinheiro, PIX (com opção de geração de QR Code via integrador), Cartão de Débito, Cartão de Crédito (à vista ou parcelado, calculando automaticamente taxa MDR/antecipação e data prevista de liquidação da operadora), Boleto, Transferência Bancária ou pagamento misto (ex.: parte em PIX + parte no cartão). | Essencial |
-| `RF-FIN-007` | **Emissão de Recibo Odontológico:** Para todo recebimento liquidado, permitir gerar, imprimir (A4/A5/térmico) e enviar por WhatsApp/e-mail um **Recibo Odontológico** numerado contendo dados da clínica/dentista (CPF/CNPJ e CRO), nome e CPF do pagador, nome e CPF do paciente beneficiário (quando diferentes), descrição dos serviços, valor pago por extenso e data. | Essencial |
+| `RF-FIN-006` | **Múltiplas Formas de Pagamento e Taxas:** Registrar recebimentos na moeda configurada do tenant (`currency_code`) utilizando meios universais (Dinheiro, Cartão de Débito, Cartão de Crédito — à vista ou parcelado com taxa MDR/antecipação —, Transferência Bancária, Cheque e Pagamento Instantâneo) além dos meios específicos expostos pelo `CountryPack` ativo (ex.: PIX com QR Code e Boleto no `MOD-LOC-BR`) ou pagamento misto. | Essencial |
+| `RF-FIN-007` | **Emissão de Recibo Odontológico:** Para todo recebimento liquidado, permitir gerar, imprimir (nos formatos de papel do `CountryPack` ativo ou térmico) e enviar por e-mail/mensageiro um **Recibo Odontológico** numerado contendo dados da clínica/dentista (`tax_id` e licença profissional), nome e documento do pagador, nome e documento do paciente beneficiário (quando diferentes), descrição dos serviços, valor pago na moeda do tenant (e por extenso no idioma do tenant) e data. | Essencial |
 | `RF-FIN-008` | **Estorno e Renegociação Auditados:** Permitir estornar pagamentos ou renegociar parcelas vencidas (reagrupando em novas parcelas) apenas para perfis autorizados, exigindo justificativa obrigatória e preservando o histórico original no log de auditoria. | Essencial |
 
 ### 1.3. Contas a Pagar, Fluxo de Caixa e Repasse de Profissionais
@@ -37,9 +37,9 @@
 
 ---
 
-## 2. Exportação para Carnê-Leão (Imposto de Renda PF) e DMED (`MOD-FIN`)
+## 2. Exportações Fiscais por País — Carnê-Leão (IRPF) e DMED (`MOD-FIN` + `MOD-LOC-BR`)
 
-Funcionalidade crítica para **cirurgiões-dentistas autônomos (Pessoa Física)** que precisam declarar mensalmente o **Carnê-Leão Web (e-CAC / Receita Federal)** e para **clínicas (Pessoa Jurídica)** obrigadas à entrega anual da **DMED** (Declaração de Serviços Médicos e de Saúde).
+O módulo `MOD-FIN` permanece 100% agnóstico de país, expondo um mecanismo genérico de validação e geração de exportações regulatórias (`tax_exports` + rotas `/api/v1/financial/tax-exports/{exportType}/validate|export`) despachado para o `TaxExportProvider` do `CountryPack` ativo (`ADR-0008`). No Brasil (habilitado somente quando `MOD-FIN` e `MOD-LOC-BR` estiverem ambos ativos — `RN-LOC-002`), o pacote registra os exportadores de **Carnê-Leão Web (e-CAC / Receita Federal)** para cirurgiões-dentistas autônomos (Pessoa Física) e **DMED** (Declaração de Serviços Médicos e de Saúde) para clínicas (Pessoa Jurídica).
 
 ### 2.1. Requisitos Funcionais
 

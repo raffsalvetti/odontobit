@@ -6,7 +6,7 @@ Instruções globais para agentes de IA operando neste repositório. Regras espe
 
 ## 1. Sobre o Produto
 
-O **OdontoBit** é um SaaS modular para gestão de consultórios e clínicas odontológicas no Brasil — atendendo desde cirurgiões-dentistas autônomos (PF) até clínicas multidisciplinares e redes (PJ) — com conformidade para **LGPD**, **CFO**, **TISS/TUSS (ANS)**, **ANVISA**, **Carnê-Leão/DMED** e **NFS-e/NF-e**.
+O **OdontoBit** é um SaaS modular **global-ready (multi-país)** para gestão de consultórios e clínicas odontológicas — com MVP validado comercialmente no **Brasil** (`MOD-LOC-BR`, `pt-BR`, meios de pagamento brasileiros) e arquitetura pré-disposta para expansão futura nas **Américas (Norte, Central e Sul)** — atendendo desde cirurgiões-dentistas autônomos até clínicas multidisciplinares e redes, com núcleo 100% agnóstico de país (fallback `GENERIC`) e pacotes de localização plugáveis por país (`MOD-LOC-<ISO>`, iniciando por `MOD-LOC-BR`: **LGPD**, **CFO**, **TISS/TUSS**, **ANVISA**, **Carnê-Leão/DMED** e **NFS-e/NF-e** — `ADR-0008`).
 
 ## 2. Estrutura do Monorepo
 
@@ -27,7 +27,7 @@ O **OdontoBit** é um SaaS modular para gestão de consultórios e clínicas odo
    - Sempre referencie os identificadores relevantes (`RF-*`, `RN-*`, `RNF-*`, `EP-*`, `US-*`) em planos técnicos, ADRs e descrições de mudanças.
 
 2. **Modularidade e Degradação Graciosa:**
-   - Respeite o catálogo de módulos (`MOD-CORE`, `MOD-PAC`, `MOD-AGE`, `MOD-CLIN`, `MOD-SERV`, `MOD-CONV`, `MOD-CRM`, `MOD-FIN`, `MOD-FISC`, `MOD-EST`, `MOD-PROT`, `MOD-PER`, `MOD-AUD`, `MOD-REL`, `MOD-MULTI`) e a matriz de dependências definida em `docs/especificacao-funcional/01-visao-geral-e-arquitetura-modular.md`.
+   - Respeite o catálogo de módulos (`MOD-CORE`, `MOD-PAC`, `MOD-AGE`, `MOD-CLIN`, `MOD-SERV`, `MOD-CONV`, `MOD-CRM`, `MOD-FIN`, `MOD-FISC`, `MOD-EST`, `MOD-PROT`, `MOD-PER`, `MOD-AUD`, `MOD-REL`, `MOD-MULTI` e pacotes de país `MOD-LOC-<ISO>`, iniciando por `MOD-LOC-BR`) e a matriz de dependências definida em `docs/especificacao-funcional/01-visao-geral-e-arquitetura-modular.md`.
    - Integrações opcionais entre módulos devem degradar graciosamente quando o módulo alvo estiver desabilitado no *tenant* (*Feature Flags* / *Entitlements*).
 
 3. **Segurança, Multi-Tenancy e Conformidade:**
@@ -44,13 +44,14 @@ O **OdontoBit** é um SaaS modular para gestão de consultórios e clínicas odo
 
 Mantenha sempre visíveis estas regras de negócio que não podem ser violadas durante a implementação:
 
-- **Guarda legal de 20 anos (CFO/LGPD):** nunca faça `DELETE` físico em prontuários, evoluções, receitas, documentos clínicos, lançamentos financeiros, usuários com histórico ou auditoria (`RNF-LEG-001`, `RN-PAC-002`, `RF-USR-005`).
-- **Modo `READ_ONLY` por inadimplência (`RN-MOD-004`):** status válidos do tenant são `PENDING_PAYMENT`, `ACTIVE`, `GRACE_PERIOD`, `READ_ONLY` e `SUSPENDED`. Em `READ_ONLY`, bloqueie rotas de escrita (`403 TENANT_READ_ONLY`), mas **mantenha consulta (`GET`) e exportação legal de prontuários/documentos liberadas**.
+- **Zero hardcode de país no núcleo (`ADR-0008`, `RF-LOC-001`..`005`):** nunca fixe Brasil, `BRL`, `R$`, `pt_BR`, `CPF`, `CNPJ`, `CRO` ou `CEP` no schema, handlers ou telas do núcleo. Use padrões internacionais (`ISO 3166-1`, `BCP 47`, `ISO 4217`, `IANA`, `E.164`) e delegue validações/regras de país para `CountryPack` + capacidades opcionais (`MOD-LOC-<ISO>`, inclusos em todos os planos, pré-selecionados na landing page por idioma e alternáveis pelo Admin no Manager via `PUT /api/v1/clinic/localization`, com fallback automático `GENERIC` e tratamento centralizado de `PASSPORT`/`FOREIGN_ID` com chave `<ISO>:<NUM>`). Consulte o [Guia de Módulos de Localização](docs/arquitetura/guia-modulos-localizacao.md) antes de criar novos países.
+- **Guarda legal de prontuários (`RNF-LEG-001`, `RN-PAC-002`, `RF-USR-005`):** nunca faça `DELETE` físico em prontuários, evoluções, receitas, documentos clínicos, lançamentos financeiros, usuários com histórico ou auditoria (prazo de retenção parametrizado pelo `CountryPack`, mínimo de 20 anos no `MOD-LOC-BR`).
+- **Modo `READ_ONLY` por inadimplência (`RN-MOD-004`):** status válidos do tenant são `PENDING_PAYMENT`, `ACTIVE`, `GRACE_PERIOD`, `READ_ONLY` e `SUSPENDED`. Em `READ_ONLY`, bloqueie mutações operacionais (`403 TENANT_READ_ONLY`), mas **mantenha liberadas via *allowlist* explícita (`AllowInReadOnly`)** todas as consultas (`GET`/`HEAD`), gestão da própria sessão/troca obrigatória de senha e rotas `POST` de exportação legal de prontuários, documentos, relatórios e obrigações fiscais.
 - **Proteção do último administrador (`RN-PER-001`):** nunca permita inativar ou remover permissões do último Administrador ativo do tenant (`409 LAST_ADMIN_PROTECTED`).
 - **Sigilo e segurança clínica:** **CID-10** sempre desmarcado por padrão em atestados/documentos; prescrições com alerta de alergia exigem confirmação explícita (`RN-DOC-003`).
 - **Integridade financeira:** preços de itens em orçamentos e atendimentos usam *snapshot* imutável (`RN-SRV-001`); **nunca** use `float`/`double` para valores monetários.
 - **Imagens independentes do odontograma (`RF-IMG-001`):** imagens capturadas ou importadas (`MOD-PER`) pertencem à galeria do paciente (`MOD-PAC`) e **não** exigem vinculação obrigatória a dentes ou a um atendimento específico.
-- **PDFs oficiais *server-side* (`ADR-0005`):** receitas, atestados, solicitações de exames, declarações e recibos (formatos **A4**, **A5** e **papel timbrado**) são renderizados exclusivamente no backend com SHA-256 e QR Code de verificação.
+- **PDFs oficiais *server-side* (`ADR-0005`, `ADR-0008`):** receitas, atestados, solicitações de exames, declarações e recibos (formatos **A4**, **A5**, **US Letter**, **Half-Letter** e **papel timbrado**, conforme `CountryPack`) são renderizados exclusivamente no backend com SHA-256 e QR Code de verificação.
 
 ## 5. Convenções de Trabalho para Agentes
 
@@ -60,5 +61,5 @@ Mantenha sempre visíveis estas regras de negócio que não podem ser violadas d
 - **Escopo Git e Commits:** Trabalhe em **1 História de Usuário (`US-*`) por branch** (ex.: `feat/us-03-01-cadastro-paciente`, `fix/rls-tenant-isolation`) e siga **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`) referenciando os IDs aplicáveis (`US-*`, `RF-*`, `ADR-*`).
 - **Restrição de Dependências:** **Nunca** adicione novos pacotes/bibliotecas ao `pubspec.yaml`, `go.mod` ou `package.json` sem justificativa explícita na descrição da tarefa e aderência às ADRs.
 - **Fluxo *Test-First* e Anti-Regressão (`ADR-0007`):** Para histórias de negócio, segurança, RLS, RBAC e degradação modular, escreva os testes derivados dos Critérios de Aceite antes da implementação da lógica (*Contract → Red → Green*) e nunca enfraqueça asserções de testes aprovados para forçar o verde.
-- **Verificação obrigatória:** Ao modificar documentos ou código, execute as validações aplicáveis (para `docs/`, rode `python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict`, que valida `docs/especificacao-funcional/`, `docs/mvp/`, `docs/arquitetura/`, `docs/adr/` e a sincronia completa de `docs/README.md`; em `apps/manager/`, rode `dart format --output=none --set-exit-if-changed .`, `flutter analyze` e `flutter test`; em `services/api/`, rode `sqlc generate && sqlc vet`, `golangci-lint run`, `go test -race ./...` e `cmd/openapi-gen --check`).
+- **Verificação obrigatória:** Ao modificar documentos ou código, execute as validações aplicáveis (para `docs/`, rode `python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict`, que valida `docs/especificacao-funcional/`, `docs/mvp/`, `docs/arquitetura/`, `docs/adr/` e a sincronia completa de `docs/README.md`; em `apps/manager/`, rode `dart format --output=none --set-exit-if-changed .`, `flutter analyze` e `flutter test`; em `services/api/`, rode `sqlc generate && sqlc vet`, `golangci-lint run`, `go test -race ./...` e `go run ./cmd/openapi-gen --check`).
 - **Uso de Skills:** Consulte as skills disponíveis em `.agents/skills/` sempre que a tarefa corresponder a um fluxo especializado (por exemplo, `especificacao-odontobit` para criar, revisar ou auditar documentação funcional).

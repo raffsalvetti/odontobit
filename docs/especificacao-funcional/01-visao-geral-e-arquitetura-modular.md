@@ -8,14 +8,15 @@ Esta especificação define os requisitos funcionais, regras de negócio, fluxos
 
 ## 2. Visão do Produto e Objetivos de Negócio
 
-O OdontoBit foi concebido para atender desde o **cirurgião-dentista autônomo** (Pessoa Física, que precisa de agenda simples, prontuário, receituário e livro caixa para o Carnê-Leão) até **clínicas multidisciplinares e redes** (Pessoa Jurídica, com múltiplos dentistas, cadeiras, convênios, estoque, emissão de NFS-e, CRM ativo e periféricos de imagem integrados).
+O OdontoBit foi concebido como um SaaS odontológico **global-ready (multi-país)** para atender desde o **cirurgião-dentista autônomo** (Pessoa Física / *Individual*, que precisa de agenda simples, prontuário, receituário e livro caixa) até **clínicas multidisciplinares e redes** (Pessoa Jurídica / *Organization*, com múltiplos dentistas, cadeiras, convênios, estoque, faturamento fiscal, CRM ativo e periféricos de imagem integrados) em **qualquer nacionalidade**.
 
 ### Objetivos principais
 1. **Modularidade real (plug-and-play comercial):** permitir que cada clínica contrate e ative apenas os módulos de que necessita, sem que a ausência de módulos opcionais prejudique a usabilidade, a estabilidade ou os fluxos essenciais.
-2. **Centralidade no paciente e no atendimento:** unificar agenda, histórico clínico, imagens, documentos e comunicação em uma visão 360° do paciente.
-3. **Conformidade regulatória brasileira:** aderência à **LGPD** (Lei 13.709/2018), às normas do **CFO** (Conselho Federal de Odontologia — guarda de prontuários e receituário), ao padrão **TISS/TUSS** da **ANS**, à **ANVISA** (rastreabilidade de lotes de insumos) e às obrigações fiscais (**Carnê-Leão/Receita Federal**, **DMED** e **NFS-e**).
-4. **Rastreabilidade e segurança:** controle granular de acesso por funcionalidade (RBAC) e trilha de auditoria imutável de todas as operações críticas.
-5. **Independência de plataforma:** experiência consistente em desktop (Windows, Linux, macOS — essencial para periféricos locais), web e dispositivos móveis.
+2. **Arquitetura Global-Ready com Localização Plugável (`MOD-LOC-<ISO>`):** manter o núcleo do sistema livre de referências fixas a um país específico (permitindo cadastro e operação de clínicas de qualquer nacionalidade via perfil neutro `GENERIC`), enquanto validações de documentos, máscaras, regras sanitárias e obrigações fiscais de cada país são carregadas como módulos independentes implementando uma interface única (`ADR-0008`), começando pelo Brasil (`MOD-LOC-BR`).
+3. **Centralidade no paciente e no atendimento:** unificar agenda, histórico clínico, imagens, documentos e comunicação em uma visão 360° do paciente.
+4. **Conformidade regulatória parametrizável por jurisdição:** proteção de dados pessoais sensíveis de saúde e guarda legal de prontuários adaptáveis a cada país — com pacote completo para o Brasil via `MOD-LOC-BR` (**LGPD** Lei 13.709/2018, **CFO**, **TISS/TUSS** da **ANS**, **ANVISA**, **Carnê-Leão/DMED** e **NFS-e/NF-e**).
+5. **Rastreabilidade e segurança:** controle granular de acesso por funcionalidade (RBAC) e trilha de auditoria imutável de todas as operações críticas.
+6. **Independência de plataforma:** experiência consistente em desktop (Windows, Linux, macOS — essencial para periféricos locais), web e dispositivos móveis.
 
 ---
 
@@ -42,21 +43,22 @@ O sistema é estruturado em **Módulos Funcionais Desacoplados**. Cada módulo p
 
 | Código | Módulo | Categoria | Descrição Resumida |
 | :--- | :--- | :--- | :--- |
-| `MOD-CORE` | **Núcleo do Sistema** | Obrigatório (Base) | Cadastro da clínica/consultório, usuários, autenticação, RBAC por funcionalidade, configurações gerais e gestão da assinatura. |
-| `MOD-PAC` | **Pacientes & Prontuário Básico** | Obrigatório (Base) | Cadastro de pacientes, ficha cadastral, histórico de visitas, anexos básicos e consentimento LGPD. |
+| `MOD-CORE` | **Núcleo do Sistema** | Obrigatório (Base) | Cadastro da clínica/consultório (agnóstico de país, com perfil de localização `GENERIC`), usuários, autenticação, RBAC por funcionalidade, configurações gerais e gestão da assinatura. |
+| `MOD-PAC` | **Pacientes & Prontuário Básico** | Obrigatório (Base) | Cadastro de pacientes (incluindo documentos internacionais/estrangeiros), ficha cadastral, histórico de visitas, anexos básicos e gestão de consentimentos de privacidade. |
 | `MOD-AGE` | **Agenda & Gestão de Consultas** | Obrigatório (Base) | Calendário individual por dentista e global da clínica, marcação, confirmação, sala de espera e ciclo de vida das consultas. |
 | `MOD-CLIN` | **Prontuário Clínico Avançado & Documentos** | Opcional | Anamnese digital configurável, odontograma interativo, planos de tratamento/orçamentos, impressão de receitas, atestados, solicitações de exames, declarações e TCLE. |
-| `MOD-SERV` | **Catálogo de Serviços & Tabelas de Preços** | Opcional | Cadastro de procedimentos, exames e consultas (TUSS), tabelas de preços particulares com vigência e duração padrão. |
-| `MOD-CONV` | **Planos Odontológicos & Convênios (TISS)** | Opcional | Cadastro de operadoras/planos, tabela de preços por plano/procedimento, guias TISS, faturamento em lote e gestão de glosas. |
+| `MOD-SERV` | **Catálogo de Serviços & Tabelas de Preços** | Opcional | Cadastro de procedimentos, exames e consultas (códigos próprios ou catálogos oficiais versionados, como TUSS com `MOD-LOC-BR`), tabelas de preços particulares com vigência e duração padrão. |
+| `MOD-CONV` | **Planos Odontológicos & Convênios** | Opcional | Cadastro de operadoras/planos, tabela de preços por plano/procedimento, guias (ex.: TISS com `MOD-LOC-BR`), faturamento em lote e gestão de glosas. |
 | `MOD-CRM` | **CRM & Relacionamento com Pacientes** | Opcional | Funil de captação/orçamentos, lembretes automáticos (WhatsApp/SMS/E-mail), recall preventivo, pesquisas NPS e campanhas segmentadas. |
-| `MOD-FIN` | **Gestão Financeira & Livro Caixa** | Opcional | Livro caixa, contas a pagar/receber, fluxo de caixa, parcelamento, fechamento de caixa, comissões/repasses e exportação **Carnê-Leão / DMED**. |
-| `MOD-FISC` | **Integração Fiscal (NFS-e / NF-e)** | Opcional | Emissão de NFS-e (prefeituras / padrão nacional), emissão de recibos fiscais e importação de XML de NF-e de fornecedores. |
+| `MOD-FIN` | **Gestão Financeira & Livro Caixa** | Opcional | Livro caixa multi-moeda, contas a pagar/receber, fluxo de caixa, parcelamento, fechamento de caixa, recibos e comissões/repasses (habilita **Carnê-Leão / DMED** quando `MOD-LOC-BR` ativo). |
+| `MOD-FISC` | **Integração Fiscal (NFS-e / NF-e)** | Opcional | Emissão de documentos fiscais eletrônicos e importação de notas fiscais de fornecedores (no Brasil: NFS-e / NF-e condicionados a `MOD-LOC-BR`). |
 | `MOD-EST` | **Inventário & Materiais de Consumo** | Opcional | Gestão de equipamentos/patrimônio, materiais de consumo, controle de lotes/validades, fornecedores, compras e baixa automática por procedimento. |
 | `MOD-PROT` | **Gestão de Laboratório de Prótese** | Opcional | Controle de ordens de serviço protéticas, envio/retorno de peças, prazos de entrega e custos de laboratório. |
 | `MOD-PER` | **Periféricos Tecnológicos & Imagens** | Opcional | Gestão de drivers/Device Bridge (sensores de raio-X, câmeras intraorais, scanners 3D, impressoras), captura direta e visualizador DICOM/imagens. |
 | `MOD-AUD` | **Auditoria Avançada & Compliance** | Opcional | Trilha de auditoria completa (visualização de prontuários, diff antes/depois, alertas de acesso suspeito, relatórios de conformidade LGPD). *(Nota: logs básicos de autenticação existem no `MOD-CORE`.)* |
 | `MOD-REL` | **Relatórios & Business Intelligence** | Opcional (Níveis) | Relatórios operacionais, clínicos, financeiros e gerenciais, dashboards com KPIs e exportação/agendamento. Adapta-se automaticamente aos módulos ativos. |
 | `MOD-MULTI` | **Multi-Unidade / Rede de Clínicas** | Opcional | Gestão centralizada de múltiplas filiais, compartilhamento controlado de pacientes, consolidação financeira e estoque multi-unidade. |
+| `MOD-LOC-BR` | **Localização & Conformidade Brasil** | Opcional (País) | Primeiro módulo da família extensível `MOD-LOC-<ISO>` (`ADR-0008`): validações oficiais de CPF, CNPJ, CRO/UF, CNES e CEP/IBGE, receituário ANVISA, regras LGPD/CFO (20 anos) e extensões brasileiras (TUSS/TISS, Carnê-Leão, DMED, NFS-e/NF-e). |
 
 ### 4.2. Grafo e Matriz de Dependências entre Módulos
 
@@ -80,6 +82,7 @@ flowchart TD
     AUD["MOD-AUD<br/>Auditoria Avançada"]
     REL["MOD-REL<br/>Relatórios e BI"]
     MULTI["MOD-MULTI<br/>Multi-Unidade"]
+    LOCBR["MOD-LOC-BR<br/>Localização Brasil<br/>(família MOD-LOC-&lt;ISO&gt;)"]
 
     PAC --> CORE
     AGE --> CORE
@@ -98,7 +101,11 @@ flowchart TD
     AUD --> CORE
     REL --> CORE
     MULTI --> CORE
+    LOCBR --> CORE
 
+    FIN -. "extensões BR (Carnê-Leão/DMED)" .-> LOCBR
+    FISC -. "regras fiscais BR (NFS-e/NF-e)" .-> LOCBR
+    CONV -. "padrão BR (TISS/TUSS)" .-> LOCBR
     CLIN -. "integração opcional" .-> SERV
     CLIN -. "integração opcional" .-> FIN
     CLIN -. "integração opcional" .-> EST
@@ -127,6 +134,7 @@ flowchart TD
 | **`MOD-CRM` (CRM)** | `MOD-PAC`, `MOD-AGE` | `MOD-CLIN`, `MOD-FIN` | Funciona para captação, lembretes de consulta e recall. Se `MOD-CLIN` estiver ativo, acompanha funil de orçamentos pendentes. Se `MOD-FIN` estiver ativo, habilita régua de cobrança preventiva/inadimplência. |
 | **`MOD-PER` (Periféricos)** | `MOD-PAC` | `MOD-CLIN` | Captura ou importa imagens e vincula à galeria do paciente sem exigir associação a dentes do odontograma (com suporte opcional a marcação de dentes na própria imagem, título e texto explicativo). Se `MOD-CLIN` estiver ativo, permite referenciar essas imagens em evoluções clínicas ou filtrá-las por dente marcado. |
 | **`MOD-REL` (Relatórios)** | `MOD-CORE` | Todos os demais | Exibe dinamicamente apenas os grupos de relatórios correspondentes aos módulos ativos no tenant. |
+| **`MOD-LOC-BR` (Localização Brasil)** | `MOD-CORE` | `MOD-PAC`, `MOD-CLIN`, `MOD-SERV`, `MOD-CONV`, `MOD-FIN`, `MOD-FISC` | Quando desativado (ou para tenants de outros países sem módulo `MOD-LOC-<ISO>` dedicado), o sistema opera automaticamente no perfil global **`GENERIC`** (`RN-LOC-001`), mantendo 100% dos módulos universais funcionais sem validações ou obrigações exclusivas do Brasil. |
 
 ---
 
@@ -154,8 +162,9 @@ Os planos são composições configuráveis de **módulos habilitados** + **limi
 | `MOD-AUD` Auditoria Avançada & Compliance | Log básico | Log básico | Incluso | Incluso (+ retenção estendida) |
 | `MOD-REL` Relatórios & BI | Essenciais | Gerenciais | Completos + Exportação | Completos + BI Consolidado |
 | `MOD-MULTI` Gestão Multi-Unidade | — | — | — | Incluso |
+| `MOD-LOC-<ISO>` Localização por País (`MOD-LOC-BR` / `GENERIC`) | Incluso automaticamente | Incluso automaticamente | Incluso automaticamente | Incluso automaticamente (por unidade) |
 
-*\*Limites comerciais configuráveis por faixa de assinatura no painel do operador SaaS.*
+*\*Limites comerciais configuráveis por faixa de assinatura no painel do operador SaaS. Os pacotes de localização instalados (`MOD-LOC-<ISO>`, iniciando por `MOD-LOC-BR`) são inclusos em todos os planos, pré-selecionados pelo idioma/região na landing page e alternáveis posteriormente pelo Administrador da Clínica nas configurações (`RF-LOC-005`, `RN-LOC-004`).*
 
 ---
 
@@ -176,4 +185,27 @@ Os planos são composições configuráveis de **módulos habilitados** + **limi
 - **`RN-MOD-001`:** Nenhum módulo opcional pode impedir a criação, edição ou finalização de cadastros de pacientes (`MOD-PAC`) ou consultas (`MOD-AGE`) quando estiver desativado.
 - **`RN-MOD-002`:** As permissões de perfil (RBAC) vinculadas a um módulo desativado ficam suspensas, mas preservadas na configuração do perfil para o caso de reativação futura.
 - **`RN-MOD-003`:** O sistema deve registrar em log de auditoria toda alteração de ativação/desativação de módulos (tanto comercial quanto operacional pelo administrador da clínica) e toda transição de status da assinatura do tenant.
-- **`RN-MOD-004`:** No status **`READ_ONLY`** (inadimplência após o período de carência `GRACE_PERIOD`), o sistema deve bloquear todas as rotas operacionais de escrita (`POST`, `PUT`, `PATCH`, `DELETE`, exceto gestão da própria sessão e troca obrigatória de senha) retornando `403 TENANT_READ_ONLY`, mas **manter liberadas** as operações de leitura (`GET`/`HEAD`) e a exportação de prontuários, documentos clínicos e relatórios legais (conformidade CFO/LGPD — `RNF-LEG-001`). Apenas o status `SUSPENDED` (ou `PENDING_PAYMENT` antes da ativação) bloqueia integralmente o acesso operacional (`403 TENANT_SUSPENDED`).
+- **`RN-MOD-004`:** No status **`READ_ONLY`** (inadimplência após o período de carência `GRACE_PERIOD`), o sistema deve bloquear mutações operacionais retornando `403 TENANT_READ_ONLY`, mas **manter liberadas** (via *allowlist* explícita de rotas, e não apenas por verbo HTTP) todas as operações de leitura (`GET`/`HEAD`), a gestão da própria sessão/troca obrigatória de senha e as rotas de **exportação legal** de prontuários, documentos clínicos, relatórios e obrigações fiscais (`POST .../export`, `POST .../tax-exports/*` — conformidade CFO/LGPD, `RNF-LEG-001`). Apenas o status `SUSPENDED` (ou `PENDING_PAYMENT` antes da ativação) bloqueia integralmente o acesso operacional (`403 TENANT_SUSPENDED`).
+
+---
+
+## 7. Requisitos de Internacionalização e Pacotes de Localização por País (`MOD-CORE` / `MOD-LOC-<ISO>`)
+
+Conforme definido na [ADR-0008](../adr/0008-arquitetura-global-ready-e-modulos-de-localizacao.md), o OdontoBit separa o **núcleo universal agnóstico de país** dos **pacotes de localização plugáveis por país** (`MOD-LOC-<ISO>`), permitindo que clínicas de qualquer nacionalidade se cadastrem e operem desde o MVP.
+
+| ID | Requisito Funcional | Prioridade |
+| :--- | :--- | :--- |
+| `RF-LOC-001` | **Núcleo Agnóstico de País e Perfil Padrão (`GENERIC`):** O núcleo do sistema não deve conter referências fixas a um único país (como CPF, CNPJ, CRO, CEP, moeda BRL ou idioma único). Qualquer clínica de qualquer nacionalidade (ex.: Bolívia, Canadá, Brasil) deve conseguir se cadastrar e operar normalmente configurando país (`ISO 3166-1 alpha-2`), idioma (`BCP 47`), moeda (`ISO 4217`), fuso horário (`IANA`) e telefones em padrão `E.164`, utilizando o perfil global neutro `GENERIC` como fallback automático. | Essencial |
+| `RF-LOC-002` | **Módulos Plugáveis de Localização (`MOD-LOC-<ISO>`) sob Contrato Único:** Regras de validação e normalização de documentos (civis, fiscais e licenças profissionais), endereços/códigos postais, métodos de pagamento locais, formatos de papel e políticas de conformidade de um país devem ser carregadas como módulos independentes (`MOD-LOC-BR` no MVP, extensível para novos países sem alterar o núcleo) implementando uma interface padrão bem definida (`CountryPack` — `ADR-0008`). | Essencial |
+| `RF-LOC-003` | **Metadados Dinâmicos de Localização no Bootstrap:** A API deve expor no bootstrap da sessão (e em endpoint público de descoberta para o pré-cadastro) os parâmetros regionais efetivos (`country_code`, `locale`, `currency_code`, `timezone`) e os metadados declarativos tipados do pacote de localização ativo (tipos e rótulos localizados de documentos aceitos, máscaras, métodos de pagamento locais, formatos de papel, exportações fiscais disponíveis e campos específicos do país), permitindo que o frontend se adapte sem regras fixas por país. | Essencial |
+| `RF-LOC-004` | **Identificação de Pacientes e Documentos Estrangeiros:** Independentemente do país da clínica ou do módulo `MOD-LOC-<ISO>` ativo, o cadastro de pacientes deve suportar identificação tipada (`national_id_type` + `national_id`, incluindo `PASSPORT` e `FOREIGN_ID`, validados centralmente pela camada de plataforma) e nacionalidade opcional, permitindo atender pacientes estrangeiros sem bloqueio de validação local. | Importante |
+| `RF-LOC-005` | **Detecção Inicial no Onboarding e Alternância Regional pelo Administrador:** Durante o cadastro inicial na landing page, o sistema deve pré-selecionar automaticamente o pacote de localização (`MOD-LOC-<ISO>` ou `GENERIC`), idioma, moeda e fuso com base no idioma/região detectado no navegador, permitindo modificação manual antes da confirmação. Após o provisionamento no Manager, o Administrador da Clínica deve poder alternar a localização/região da clínica (ou unidade) nas configurações — de forma análoga às configurações regionais de um sistema operacional — ativando o pacote correspondente ou o perfil `GENERIC`. | Essencial |
+
+### Regras de Negócio de Localização
+
+- **`RN-LOC-001`:** Quando não existir um módulo `MOD-LOC-<ISO>` instalado ou habilitado para o país efetivo da unidade/tenant, o sistema deve operar automaticamente em modo `GENERIC` (*graceful fallback*), aplicando validações estruturais neutras e mantendo 100% dos módulos universais funcionais.
+- **`RN-LOC-002`:** Funcionalidades estritamente vinculadas à legislação fiscal ou regulatória de um país específico (ex.: Carnê-Leão/DMED via `tax_exports`, NFS-e/NF-e, TISS/TUSS e receituário controlado ANVISA no Brasil) ficam condicionadas à ativação do respectivo módulo de localização (`MOD-LOC-BR`).
+- **`RN-LOC-003`:** Todo novo módulo de localização (`MOD-LOC-<ISO>`) deve implementar integralmente a interface canônica `CountryPack` (`ADR-0008`), declarar suas capacidades opcionais aplicáveis e aprovar a suíte automatizada de testes de contrato (validação e formatação de documentos válidos/inválidos, normalização, suporte central a passaporte estrangeiro, endereço e metadados de UI em múltiplos locales) antes de ser habilitado em produção.
+- **`RN-LOC-004`:** Todos os pacotes `MOD-LOC-<ISO>` disponíveis são inclusos automaticamente em todos os planos. Ao alternar a localização da clínica/unidade nas configurações (`RF-LOC-005` — ação administrativa com confirmação explícita, distinta da preferência pessoal de idioma `users.preferred_locale`), o sistema aplica prospectivamente o novo `CountryPack` (ou `GENERIC`), **preserva integralmente** todos os registros históricos, documentos emitidos (`RN-CLI-001`) e metadados anteriores (`RF-MOD-005`), não bloqueia edições de outros campos em cadastros antigos cujo documento não foi alterado (revalidando documento apenas quando modificado) e registra a alteração em `audit_logs` (`RN-MOD-003`).
+- **`RN-LOC-005`:** Os parâmetros regionais efetivos são resolvidos por `coalesce(unit, tenant)` (`country_code`, `locale`, `currency_code`), suportando filiais em países distintos (`MOD-MULTI`). Caso a moeda padrão (`currency_code`) da clínica/unidade seja alterada após existirem movimentações financeiras, contas e lançamentos anteriores mantêm sua moeda original imutável, sendo **proibido** somar ou transferir valores entre moedas distintas sem conversão explícita.
+- **`RN-LOC-006`:** Documentos estrangeiros (`PASSPORT` e `FOREIGN_ID`) incluem o país emissor na chave normalizada (`<ISO>:<NUM>`) para prevenir falsas colisões de unicidade entre nacionalidades distintas; a guarda legal mínima de prontuários (`RetentionYears`) e a maioridade civil (`AgeOfMajority`) são parametrizadas pela `CompliancePolicy` do `CountryPack` vigente na emissão/cadastro.

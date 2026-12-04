@@ -1,6 +1,6 @@
 # 02 — Núcleo: Clínica, Usuários, Perfis de Acesso e Auditoria
 
-**Módulos abrangidos:** `MOD-CORE` (Obrigatório), `MOD-AUD` (Opcional — Auditoria Avançada) e `MOD-MULTI` (Opcional — Multi-Unidade).
+**Módulos abrangidos:** `MOD-CORE` (Obrigatório), `MOD-LOC-BR` (Opcional — Localização Brasil, referência da família `MOD-LOC-<ISO>`), `MOD-AUD` (Opcional — Auditoria Avançada) e `MOD-MULTI` (Opcional — Multi-Unidade).
 
 ---
 
@@ -12,20 +12,20 @@ O cadastro institucional centraliza os dados legais, fiscais, operacionais e vis
 
 | ID | Requisito Funcional | Prioridade |
 | :--- | :--- | :--- |
-| `RF-CLI-001` | **Dados Institucionais (PF ou PJ):** Permitir cadastrar o estabelecimento como **Pessoa Física** (consultório individual — CPF + CRO do titular) ou **Pessoa Jurídica** (clínica — Razão Social, Nome Fantasia, CNPJ, Inscrição Municipal, Inscrição Estadual quando aplicável, Regime Tributário: Simples Nacional, Lucro Presumido, Lucro Real ou Autônomo). | Essencial |
-| `RF-CLI-002` | **Registros Sanitários e Profissionais:** Armazenar registro da clínica no Conselho Regional de Odontologia (**CRO-CL / EPAO**), código **CNES** (Cadastro Nacional de Estabelecimentos de Saúde), alvará sanitário (com data de validade e alerta de renovação) e **Responsável Técnico (RT)** vinculado a um dentista cadastrado. | Essencial |
+| `RF-CLI-001` | **Dados Institucionais (Profissional Individual ou Organização):** Permitir cadastrar o estabelecimento como **Individual / Pessoa Física** (consultório autônomo — identificador fiscal + registro profissional do titular) ou **Organização / Pessoa Jurídica** (clínica — Razão Social, Nome Fantasia, identificador fiscal `tax_id`, e campos tributários locais em `country_metadata_json`, como Inscrição Municipal/Estadual e Regime Tributário no Brasil quando `MOD-LOC-BR` ativo). | Essencial |
+| `RF-CLI-002` | **Registros Sanitários e Profissionais:** Armazenar registro sanitário/institucional da clínica (ex.: `CRO-CL / EPAO` e `CNES` quando `MOD-LOC-BR` ativo, ou equivalente do país), alvará/licença sanitária (com data de validade e alerta de renovação) e **Responsável Técnico (RT)** vinculado a um profissional clínico cadastrado. | Essencial |
 | `RF-CLI-003` | **Identidade Visual (Branding):** Permitir upload de **logomarca** (PNG/SVG com recorte e redimensionamento automático), logomarca monocromática para impressão P&B, cor primária institucional e texto padrão de rodapé para documentos impressos e PDFs. | Essencial |
-| `RF-CLI-004` | **Endereço e Contatos:** Cadastrar endereço completo com preenchimento automático via CEP (logradouro, número, complemento, bairro, cidade, UF, código IBGE do município — essencial para NFS-e), telefones, WhatsApp comercial, e-mail institucional, website e links de redes sociais. | Essencial |
+| `RF-CLI-004` | **Endereço, Localização Regional e Contatos:** Cadastrar e alternar (pelo Administrador, conforme `RF-LOC-005`, `RN-LOC-004` e `RN-LOC-005`) país (`ISO 3166-1`, selecionando automaticamente o respectivo `MOD-LOC-<ISO>` ou `GENERIC`), idioma padrão (`BCP 47`), moeda (`ISO 4217`), endereço em formato postal internacional (logradouro, número, complemento, bairro/distrito, cidade, estado/província/região, código postal e metadados locais como código IBGE/busca automática por CEP quando suportada pelo `CountryPack`), telefones em padrão `E.164`, WhatsApp comercial, e-mail institucional, website e redes sociais. | Essencial |
 | `RF-CLI-005` | **Jornada de Funcionamento e Feriados:** Configurar horários de abertura/fechamento por dia da semana (incluindo intervalos), calendário de feriados nacionais, estaduais, municipais e recessos internos da clínica. | Essencial |
 | `RF-CLI-006` | **Cadastro de Salas / Cadeiras Odontológicas:** Cadastrar os consultórios/salas/cadeiras físicas da unidade (nome, código, especialidade preferencial, equipamentos fixos vinculados, status ativo/manutenção) para uso na agenda global e alocação de recursos. | Importante |
 | `RF-CLI-007` | **Parâmetros Operacionais Globais:** Configurar fuso horário, duração padrão de consulta, intervalo mínimo da grade horária (ex.: 15, 20 ou 30 min), tempo de inatividade para bloqueio de sessão e preferências de notificação. | Essencial |
-| `RF-CLI-008` | **Gestão Multi-Unidade (`MOD-MULTI`):** Quando o módulo multi-unidade estiver ativo, permitir cadastrar múltiplas filiais sob o mesmo tenant, cada uma com seu próprio CNPJ/endereço/CNES/salas/grade horária e com política configurável de compartilhamento de cadastro de pacientes entre unidades. | Importante |
+| `RF-CLI-008` | **Gestão Multi-Unidade (`MOD-MULTI`):** Quando o módulo multi-unidade estiver ativo, permitir cadastrar múltiplas filiais sob o mesmo tenant, cada uma com sua própria localização regional (`country_code`/`locale`/`currency_code`, resolvendo `CountryPack` próprio conforme `RN-LOC-005`), identificador fiscal (`tax_id`), endereço, registro sanitário, salas, grade horária e política configurável de compartilhamento de cadastro de pacientes entre unidades. | Importante |
 
 ### 1.2. Regras de Negócio
 
 - **`RN-CLI-001`:** Alterações em logomarca, endereço ou razão social aplicam-se apenas a novos documentos gerados; documentos históricos emitidos e assinados mantêm o registro original da data de emissão.
-- **`RN-CLI-002`:** A validação de CNPJ/CPF e código IBGE do município é obrigatória caso o módulo `MOD-FISC` ou `MOD-FIN` (Carnê-Leão/DMED) esteja ativo.
-- **`RN-CLI-003`:** O sistema deve exigir ao menos um Responsável Técnico com CRO válido cadastrado para emissão de documentos clínicos institucionais e guias TISS.
+- **`RN-CLI-002`:** A validação de documentos fiscais e metadados municipais (ex.: CNPJ/CPF e código IBGE no Brasil via `MOD-LOC-BR`) segue o `CountryPack` ativo e torna-se obrigatória quando `MOD-FISC` ou extensões fiscais locais do `MOD-FIN` estiverem ativos.
+- **`RN-CLI-003`:** O sistema deve exigir ao menos um Responsável Técnico com registro/licença profissional válida (conforme `CountryPack` ativo — ex.: CRO no `MOD-LOC-BR`) para emissão de documentos clínicos institucionais e guias de convênio.
 
 ---
 
@@ -37,8 +37,8 @@ Gerencia todas as pessoas que acessam o sistema (dentistas, recepcionistas, auxi
 
 | ID | Requisito Funcional | Prioridade |
 | :--- | :--- | :--- |
-| `RF-USR-001` | **CRUD de Usuários:** Cadastrar, consultar, editar, ativar, suspender e desativar usuários com dados básicos: nome completo, nome social/exibição, CPF, e-mail (login único), telefone/WhatsApp, foto de perfil, cargo/função, unidade(s) vinculada(s) e perfil(is) de acesso. | Essencial |
-| `RF-USR-002` | **Extensão de Dados Clínicos (Cirurgião-Dentista):** Para usuários marcados como profissionais clínicos, habilitar campos adicionais: número do **CRO**, UF do CRO, especialidades odontológicas, cor identificadora na agenda, assinatura digitalizada (imagem) para impressão em receitas/atestados, certificado digital A1/A3 (quando habilitado) e configurações padrão de agenda (duração padrão, dias/horários de atendimento). | Essencial |
+| `RF-USR-001` | **CRUD de Usuários:** Cadastrar, consultar, editar, ativar, suspender e desativar usuários com dados básicos: nome completo, nome social/exibição, documento de identificação tipado (`national_id_type` + `national_id`, validado pelo `CountryPack` ativo — ex.: CPF no `MOD-LOC-BR`), e-mail (login único), telefone/WhatsApp (`E.164`), idioma preferencial, foto de perfil, cargo/função, unidade(s) vinculada(s) e perfil(is) de acesso. | Essencial |
+| `RF-USR-002` | **Extensão de Dados Clínicos (Cirurgião-Dentista):** Para usuários marcados como profissionais clínicos, habilitar campos adicionais: registro/licença profissional (`license_authority`, `license_region`, `license_number` — ex.: número e UF do **CRO** no `MOD-LOC-BR`), especialidades odontológicas, cor identificadora na agenda, assinatura digitalizada (imagem) para impressão em receitas/atestados, certificado digital (quando habilitado pelo pacote de país) e configurações padrão de agenda (duração padrão, dias/horários de atendimento). | Essencial |
 | `RF-USR-003` | **Convite e Onboarding Seguro:** Ao criar um usuário, enviar link seguro de ativação com prazo de expiração para que o próprio colaborador defina sua senha inicial (sem senhas em texto claro por e-mail/WhatsApp). | Essencial |
 | `RF-USR-004` | **Política de Autenticação e Segurança:** Suportar política configurável de força de senha, expiração opcional, bloqueio temporário após tentativas inválidas consecutivas e autenticação em dois fatores (**MFA/2FA** via aplicativo TOTP ou e-mail). | Essencial |
 | `RF-USR-005` | **Desativação Preservando Histórico (Soft Delete):** Usuários que já realizaram atendimentos, lançamentos ou ações no sistema nunca podem ser excluídos fisicamente; devem ser inativados, revogando imediatamente sessões ativas e preservando integridade referencial em prontuários e auditoria. | Essencial |

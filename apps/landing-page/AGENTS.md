@@ -8,12 +8,13 @@ Antes de criar páginas comerciais, fluxos de pré-cadastro ou Cloud Functions d
 - [ADR-0001 — GCP, Cloud Run e Onboarding via Firebase](../../docs/adr/0001-arquitetura-gcp-cloud-run-go-e-onboarding-firebase.md)
 - [ADR-0003 — Identity Platform, RBAC e Sessões](../../docs/adr/0003-autenticacao-identity-platform-rbac-e-sessoes.md)
 - [ADR-0007 — Estratégia de Testes Automatizados e ATDD](../../docs/adr/0007-estrategia-testes-tdd-e-isolamento.md)
+- [ADR-0008 — Arquitetura Global-Ready e Módulos de Localização (`MOD-LOC-<ISO>`)](../../docs/adr/0008-arquitetura-global-ready-e-modulos-de-localizacao.md)
 - [Visão Geral e Arquitetura Modular](../../docs/especificacao-funcional/01-visao-geral-e-arquitetura-modular.md)
 - [Contratos de API REST (MVP)](../../docs/arquitetura/contratos-api-mvp.md)
 
 ## 2. Fronteira de Responsabilidades (`ADR-0001`)
 
-- **Escopo exclusivo:** site institucional, apresentação de planos/módulos, pré-cadastro do titular da clínica (leads/onboarding), checkout via adaptador agnóstico **`BillingProvider`** (ex.: Asaas ou Stripe) e Cloud Functions de recepção de webhooks de pagamento/assinatura.
+- **Escopo exclusivo:** site institucional, apresentação de planos/módulos, pré-cadastro internacional do titular da clínica — detectando automaticamente país/idioma/moeda/fuso a partir do idioma do navegador com opção de modificação manual, consumindo `GET /public/v1/localization/countries` para pré-validação antes do checkout (todos os `MOD-LOC-<ISO>` instalados são inclusos automaticamente em todos os planos, com fallback `GENERIC` — `ADR-0008`, `RF-LOC-005`, `RN-LOC-004`) —, checkout via adaptador agnóstico **`BillingProvider`** (ex.: Asaas, Stripe ou outro gateway multi-moeda) e Cloud Functions de recepção de webhooks de pagamento/assinatura.
 - **Região:** deploy dos recursos Firebase/Cloud Functions e Firestore na região **`southamerica-east1`** (São Paulo — residência LGPD).
 - **Fronteira rígida com o Core:** o **Firestore** serve exclusivamente ao pré-cadastro comercial, controle idempotente de eventos de webhook e funil de onboarding. **Nunca** armazene dados clínicos, prontuários, permissões RBAC operacionais ou lançamentos financeiros da clínica no Firestore — após a confirmação do pagamento, o **PostgreSQL** (`services/api/`) é a única fonte da verdade.
 

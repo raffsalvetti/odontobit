@@ -1,6 +1,6 @@
 # Contratos de API REST e Workflow OpenAPI 3.1 (MVP)
 
-Este documento define o workflow **"Types-First"** com **Huma v2**, as convenções globais da API REST do `services/api/` e o mapa de recursos/endpoints do **MVP (`EP-01` a `EP-09`)**, em conformidade com [ADR-0001](../adr/0001-arquitetura-gcp-cloud-run-go-e-onboarding-firebase.md) a [ADR-0007](../adr/0007-estrategia-testes-tdd-e-isolamento.md).
+Este documento define o workflow **"Types-First"** com **Huma v2**, as convenções globais da API REST do `services/api/` e o mapa de recursos/endpoints do **MVP (`EP-01` a `EP-09`)**, em conformidade com [ADR-0001](../adr/0001-arquitetura-gcp-cloud-run-go-e-onboarding-firebase.md) a [ADR-0008](../adr/0008-arquitetura-global-ready-e-modulos-de-localizacao.md).
 
 ---
 
@@ -31,7 +31,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | `/api/v1/*` | Aplicação `apps/manager/` | `Authorization: Bearer <IdentityPlatform_ID_Token>` + `X-Session-Id` (`ADR-0003`) |
 | `/internal/v1/*` | Cloud Tasks / Cloud Functions (GCP) | Token **OIDC** de Service Account autorizada no Cloud Run IAM (inacessível publicamente) |
-| `/public/v1/*` | Validação pública (QR Code de documentos/recibos) | Sem login; rate-limited; expõe apenas metadados mínimos de autenticidade (`RF-DOC-007`) |
+| `/public/v1/*` | Validação pública (QR Code de documentos/recibos) e descoberta de países (`apps/landing-page/`) | Sem login; rate-limited; sem relaxar RLS (consulta apenas `document_verifications` ou `localization.Registry` em memória — `RF-DOC-007`, `RF-LOC-003`) |
 | `/healthz`, `/readyz` | Cloud Run / Cloud Monitoring | Probes de saúde e conectividade com Cloud SQL (`US-01-05`) |
 
 ### 2.2. Headers Padronizados
@@ -48,7 +48,7 @@ Todas as respostas `4xx`/`5xx` seguem o padrão nativo do Huma v2 (`application/
 
 ```json
 {
-  "type": "https://api.odontobit.com.br/errors/module-disabled",
+  "type": "https://api.odontobit.com/errors/module-disabled",
   "title": "Módulo desativado",
   "status": 403,
   "detail": "O módulo MOD-FIN não está ativo para esta clínica.",
@@ -66,16 +66,18 @@ Todas as respostas `4xx`/`5xx` seguem o padrão nativo do Huma v2 (`application/
 | `403` | `MODULE_DISABLED` | Tentativa de acessar rota de módulo desativado no tenant (`RF-MOD-004`). |
 | `403` | `PERMISSION_DENIED` | Perfil RBAC sem permissão ou acesso bloqueado por sigilo clínico (`RN-PER-003`, `RF-PER-005`). |
 | `403` | `PASSWORD_EXPIRED` | Senha do usuário vencida conforme política opcional do tenant (`RF-USR-004`, `ADR-0003`); somente troca de senha e logout permanecem liberados. |
-| `403` | `TENANT_READ_ONLY` | Assinatura em modo somente leitura por inadimplência pós-carência (`RN-MOD-004`); escrita bloqueada, mantendo `GET` e exportação de prontuários/documentos liberados. |
+| `403` | `TENANT_READ_ONLY` | Assinatura em modo somente leitura por inadimplência pós-carência (`RN-MOD-004`); escrita bloqueada, mantendo `GET`/`HEAD`, gestão de sessão/senha e rotas `POST` *allowlisted* (`AllowInReadOnly`) de exportação legal (`reports/*/export`, `tax-exports/*`) liberadas. |
 | `403` | `TENANT_SUSPENDED` | Tenant pendente de ativação (`PENDING_PAYMENT`) ou suspenso administrativamente (`SUSPENDED`). |
 | `409` | `MODULE_DEPENDENCY_CONFLICT` | Ativação sem dependência obrigatória ou desativação com dependente ativo (`RF-MOD-002`). |
-| `409` | `DUPLICATE_CPF` | CPF já existente em outro paciente do mesmo tenant (`RF-PAC-005`). |
+| `409` | `DUPLICATE_NATIONAL_ID` | Documento de identificação (`national_id_type` + `national_id`) já existente em outro paciente do mesmo tenant (`RF-PAC-005`). |
 | `409` | `APPOINTMENT_CONFLICT` | Sobreposição de horário para dentista, sala ou paciente sem permissão de encaixe (`RF-AGE-006`). |
 | `409` | `EVOLUTION_IMMUTABLE` | Tentativa de editar/excluir evolução já assinada (`RF-CLN-005`). |
 | `409` | `LAST_ADMIN_PROTECTED` | Tentativa de inativar ou remover permissão do último Administrador ativo (`RN-PER-001`). |
+| `409` | `CURRENCY_MISMATCH` | Tentativa de liquidar ou transferir valores entre contas/lançamentos com `currency_code` distintos sem conversão explícita (`RN-LOC-005`). |
 | `422` | `VALIDATION_ERROR` | Erro de schema/campos (inclui array `errors` com localização do campo). |
+| `422` | `INVALID_COUNTRY_DOCUMENT` | Documento fiscal, civil, endereço ou licença profissional inválido segundo o `CountryPack` ativo (inclui `reason_code` estruturado traduzível — `RF-LOC-002`, `ADR-0008`). |
 | `422` | `ALLERGY_CONFLICT_UNCONFIRMED` | Prescrição com princípio ativo em alerta de alergia sem confirmação explícita (`RN-DOC-003`). |
-| `422` | `CARNE_LEAO_VALIDATION_FAILED` | Pendências de CPF ou natureza fiscal antes da exportação do Carnê-Leão (`RF-IR-002`). |
+| `422` | `TAX_EXPORT_VALIDATION_FAILED` | Pendências fiscais antes da exportação regulatória do país (ex.: CPF/natureza no Carnê-Leão via `MOD-LOC-BR` — `RF-IR-002`). |
 
 ### 2.4. Paginação, Filtros e Ordenação
 
@@ -102,27 +104,35 @@ Acionado exclusivamente pelo **Cloud Tasks** após confirmação de pagamento no
     "billing_subscription_id": "sub_123456",
     "plan_code": "CONSULTORIO",
     "addon_modules": ["MOD-FIN"],
-    "person_type": "PJ",
+    "country_code": "BR",
+    "default_locale": "pt-BR",
+    "currency_code": "BRL",
+    "timezone": "America/Sao_Paulo",
+    "data_region": "southamerica-east1",
+    "entity_type": "ORGANIZATION",
     "clinic": {
       "legal_name": "Clínica Sorriso Ltda",
       "trade_name": "Sorriso Odontologia",
-      "cpf_cnpj": "12345678000199"
+      "tax_id_type": "CNPJ",
+      "tax_id": "12345678000199"
     },
     "master_user": {
       "firebase_uid": "fb_uid_abc123",
       "full_name": "Dra. Ana Paula Silva",
       "email": "ana@sorriso.com.br",
-      "cpf": "12345678901",
+      "national_id_type": "CPF",
+      "national_id": "12345678901",
       "is_dentist": true,
-      "cro_number": "12345",
-      "cro_uf": "SP"
+      "license_authority": "CRO",
+      "license_region": "SP",
+      "license_number": "12345"
     }
   }
   ```
 - **Comportamento idempotente e tolerante a falhas parciais (`PENDING` → `DB_PROVISIONED` → `COMPLETED`):**
   1. Se `Idempotency-Key` já consta em `provisioning_requests` com `status = 'COMPLETED'`, retorna `200 OK` com o mesmo payload de resultado (sem duplicar tenant nem usuário).
   2. Se consta como `DB_PROVISIONED` (falha anterior ao gravar Custom Claims no Identity Platform), reaplica de forma idempotente os Custom Claims (`{"tid","uid"}`), promove para `COMPLETED` e retorna `200 OK`.
-  3. Caso contrário, executa em transação atômica: cria `tenants`, `units` (default), `clinic_profiles`, `tenant_entitlements` (validando grafo de dependências `RF-MOD-002`), `roles` padrão, `users` (perfil `ADMIN`), vínculo em `user_units`, `dentist_profiles` (se `is_dentist`) e registra `provisioning_requests` como `DB_PROVISIONED`. Após o commit, define Custom Claims enxutos (`{"tid","uid"}`) no Identity Platform e promove para `COMPLETED`.
+  3. Caso contrário, executa em transação atômica: cria `tenants`, `units` (default), `clinic_profiles`, `tenant_entitlements` (validando grafo de dependências `RF-MOD-002` e ativando automaticamente o `MOD-LOC-<ISO>` correspondente ao `country_code` quando instalado — `RN-LOC-004`), `roles` padrão, `users` (perfil `ADMIN`), vínculo em `user_units`, `dentist_profiles` (se `is_dentist`) e registra `provisioning_requests` como `DB_PROVISIONED`. **Resiliência pós-pagamento:** a `apps/landing-page/` deve pré-validar documentos/campos usando `GET /public/v1/localization/countries` antes do checkout; caso ainda assim um campo cadastral secundário chegue incompleto após o pagamento, o provisionamento não bloqueia a criação do tenant/usuário (sinalizando pendência para complementação no primeiro acesso em `apps/manager/`). Após o commit, define Custom Claims enxutos (`{"tid","uid"}`) no Identity Platform e promove para `COMPLETED`.
   4. Retorna `201 Created` com `{ "tenant_id": "...", "unit_id": "...", "master_user_id": "...", "enabled_modules": [...] }`.
 
 ### `PUT /internal/v1/tenants/{tenantId}/entitlements`
@@ -142,21 +152,23 @@ Acionado de forma assíncrona via **Cloud Audit Logs (Identity Toolkit API) → 
 
 | Método e Rota | Módulo | Permissão RBAC | Escopo / História |
 | :--- | :---: | :--- | :--- |
-| `POST /api/v1/auth/sessions` | `MOD-CORE` | *(autenticado — bootstrap sem `X-Session-Id`)* | Cria sessão em `user_sessions`, registra `LOGIN` em `audit_logs` e retorna `session_id` + bootstrap (perfil, `tenant_status`, `enabled_modules`, `permissions`, unidade). (`US-02-04`, `US-02-06`, `ADR-0003`) |
+| `GET /public/v1/localization/countries` | *(público)* | *(nenhuma)* | Lista países/pacotes disponíveis (`GENERIC` + `MOD-LOC-<ISO>` instalados) e metadados de pré-validação/máscaras para detecção automática por idioma e escolha manual na `apps/landing-page/` (`US-01-06`, `RF-LOC-003`, `RF-LOC-005`, `ADR-0008`). |
+| `POST /api/v1/auth/sessions` | `MOD-CORE` | *(autenticado — bootstrap sem `X-Session-Id`)* | Cria sessão em `user_sessions`, registra `LOGIN` em `audit_logs` e retorna `session_id` + bootstrap (perfil, `tenant_status`, `country_code`, `locale`, `currency_code`, `timezone` efetivos por `coalesce(unit, tenant)`, `localization` tipado, `enabled_modules`, `permissions`, unidade). (`US-01-06`, `US-02-04`, `US-02-06`, `ADR-0003`, `ADR-0008`) |
 | `DELETE /api/v1/auth/sessions/current` | `MOD-CORE` | *(autenticado)* | Encerra sessão atual e registra `LOGOUT`. (`US-02-04`) |
-| `GET /api/v1/auth/me` | `MOD-CORE` | *(autenticado)* | Retorna contexto atualizado de usuário, `tenant_status`, `enabled_modules` e permissões efetivas. (`US-01-03`) |
+| `GET /api/v1/auth/me` | `MOD-CORE` | *(autenticado)* | Retorna contexto atualizado de usuário, `tenant_status`, parâmetros regionais efetivos (`coalesce(unit, tenant)`), `localization` (`ClientLocalizationMetadata` tipado no idioma efetivo), `enabled_modules` e permissões efetivas. (`US-01-03`, `US-01-06`, `ADR-0008`) |
 | `PUT /api/v1/auth/password` | `MOD-CORE` | *(autenticado — liberado mesmo em `PASSWORD_EXPIRED`)* | Valida força contra `tenants.password_policy_json`, atualiza senha no Identity Platform, grava `users.password_changed_at`, revoga demais sessões e audita evento. (`US-02-04`, `RF-USR-004`, `ADR-0003`) |
 | `GET /api/v1/sessions` | `MOD-CORE` | `core:sessions:view` *(ou próprias)* | Lista sessões ativas (próprias ou de toda a clínica para Admin). (`US-02-07`) |
 | `POST /api/v1/sessions/{id}/revoke` | `MOD-CORE` | `core:sessions:revoke` *(ou própria)* | Revoga **somente** a sessão `{id}` no PostgreSQL (`revoked_at = now()`, sem derrubar outros dispositivos do usuário). (`US-02-07`, `ADR-0003`) |
 | `POST /api/v1/sessions/revoke-all` | `MOD-CORE` | `core:sessions:revoke` *(ou próprias)* | Encerra todas as sessões ativas do usuário alvo no PostgreSQL **e** invoca `RevokeRefreshTokens` no IdP. (`US-02-07`, `RF-USR-005`) |
 | `GET /api/v1/modules` | `MOD-CORE` | *(autenticado)* | Lista módulos do plano e status operacional efetivo. (`US-01-02`, `US-01-04`) |
 | `PATCH /api/v1/modules/{code}` | `MOD-CORE` | `core:modules:configure` | Alterna ativação operacional (`RF-MOD-006`) validando dependências (`RF-MOD-002`). (`US-01-04`) |
-| `GET / PUT /api/v1/clinic/profile` | `MOD-CORE` | `core:clinic:view` / `edit` | Consulta e atualiza dados institucionais PF/PJ, CRO-CL, CNES, endereço e rodapé. (`US-02-01`) |
+| `GET / PUT /api/v1/clinic/profile` | `MOD-CORE` | `core:clinic:view` / `edit` | Consulta e atualiza dados institucionais (`entity_type`, `tax_id`, registros sanitários, endereço internacional, `country_metadata_json` validado/normalizado pelo `CountryPack` e rodapé). (`US-02-01`, `ADR-0008`) |
+| `GET / PUT /api/v1/clinic/localization` | `MOD-CORE` | `core:clinic:view` / `configure` | Consulta pacotes instalados e permite ao Administrador alternar localização regional da clínica/unidade (`country_code`, `locale`, `currency_code`, `timezone` — ativando o respectivo `MOD-LOC-<ISO>` ou `GENERIC`, preservando histórico e auditando em `audit_logs`). (`US-01-06`, `US-02-01`, `RF-LOC-005`, `RN-LOC-004`, `RN-LOC-005`) |
 | `POST /api/v1/clinic/logo/upload-url` | `MOD-CORE` | `core:clinic:edit` | Emite Signed URL temporária no GCS para upload de logomarca/monocromática. (`US-02-01`, `ADR-0005`) |
 | `GET / PUT /api/v1/clinic/settings` | `MOD-CORE` | `core:clinic:view` / `configure` | Jornada de funcionamento, slot padrão, duração default, timeout de inatividade e política configurável de força/expiração opcional de senha (`RF-CLI-007`, `RF-USR-004`). (`US-02-02`, `US-02-04`) |
 | `GET / POST / PATCH /api/v1/clinic/rooms` | `MOD-CORE` | `core:rooms:*` | CRUD de salas/cadeiras odontológicas. (`US-02-02`) |
 | `GET / POST / DELETE /api/v1/clinic/holidays` | `MOD-CORE` | `core:clinic:configure` | Gestão de feriados e recessos. (`US-02-02`) |
-| `GET / POST / PATCH /api/v1/users` | `MOD-CORE` | `core:users:*` | CRUD de usuários, convite seguro, dados de dentista (CRO) e soft delete (`deactivate`). (`US-02-03`) |
+| `GET / POST / PATCH /api/v1/users` | `MOD-CORE` | `core:users:*` | CRUD de usuários, convite seguro, documento tipado, licença profissional de dentista e soft delete (`deactivate`). (`US-02-03`) |
 | `GET / POST / PATCH / DELETE /api/v1/roles` | `MOD-CORE` | `core:roles:*` | Gestão de perfis RBAC, matriz de permissões e escopo (`OWN/UNIT/TENANT`). (`US-02-05`) |
 | `GET /api/v1/audit/logs` | `MOD-CORE` | `core:audit:view` | Consulta paginada e filtrada do log imutável de acessos e eventos críticos. (`US-02-06`) |
 
@@ -164,7 +176,7 @@ Acionado de forma assíncrona via **Cloud Audit Logs (Identity Toolkit API) → 
 
 | Método e Rota | Módulo | Permissão RBAC | Escopo / História |
 | :--- | :---: | :--- | :--- |
-| `GET / POST /api/v1/patients` | `MOD-PAC` | `patients:records:view` / `create` | Busca incremental (`q`, CPF, telefone, prontuário) e cadastro completo/rápido com checagem de duplicidade. (`US-03-01`, `US-03-04`) |
+| `GET / POST /api/v1/patients` | `MOD-PAC` | `patients:records:view` / `create` | Busca incremental (`q`, `national_id`, telefone, prontuário) e cadastro completo/rápido (inclusive `PASSPORT`/estrangeiros) com checagem de duplicidade. (`US-01-06`, `US-03-01`, `US-03-04`) |
 | `GET / PATCH /api/v1/patients/{id}` | `MOD-PAC` | `patients:records:view` / `edit` | Ficha 360° (adaptada aos módulos ativos e permissões) e inativação (*soft delete*). (`US-03-01`) |
 | `GET / POST / PATCH / DELETE /api/v1/patients/{id}/guardians` | `MOD-PAC` | `patients:records:edit` | Responsáveis legais e pagador financeiro padrão. (`US-03-02`) |
 | `GET / POST / PATCH /api/v1/patients/{id}/alerts` | `MOD-PAC` | `patients:alerts:*` | Alertas clínicos (alergias/comorbidades) e administrativos. (`US-03-03`) |
@@ -187,7 +199,7 @@ Acionado de forma assíncrona via **Cloud Audit Logs (Identity Toolkit API) → 
 
 | Método e Rota | Módulo | Permissão RBAC | Escopo / História |
 | :--- | :---: | :--- | :--- |
-| `GET /api/v1/services/tuss-reference` | `MOD-SERV` | `services:catalog:view` | Consulta à tabela TUSS oficial versionada para importação/habilitação. (`US-05-02`) |
+| `GET /api/v1/services/reference-catalog` | `MOD-SERV` | `services:catalog:view` | Consulta a catálogos oficiais versionados do país (ex.: `?system=TUSS` quando `MOD-LOC-BR` ativo) para importação/habilitação. (`US-05-02`, `ADR-0008`) |
 | `GET / POST / PATCH /api/v1/services/items` | `MOD-SERV` | `services:catalog:*` | CRUD de consultas, procedimentos, exames e pacotes com escopo anatômico e duração. (`US-05-01`) |
 | `GET / PUT /api/v1/services/price-tables/default/items` | `MOD-SERV` | `services:prices:*` | Consulta e atualização de valores de venda e preço mínimo da tabela particular vigente. (`US-05-03`) |
 
@@ -199,34 +211,35 @@ Acionado de forma assíncrona via **Cloud Audit Logs (Identity Toolkit API) → 
 | `GET / POST /api/v1/patients/{id}/anamneses` | `MOD-CLIN` | `clinical:anamnesis:*` | Preenchimento e histórico versionado de anamnese (sincroniza `patient_alerts`). (`US-06-01`) |
 | `GET / POST /api/v1/patients/{id}/odontogram` | `MOD-CLIN` | `clinical:odontogram:*` | Leitura do estado atual/histórico e registro de marcações FDI (dente/faces/estado). (`US-06-03`) |
 | `GET / POST / PATCH /api/v1/patients/{id}/evolutions` | `MOD-CLIN` | `clinical:evolutions:*` | Rascunho e listagem de evoluções clínicas (bloqueia edição se assinada). (`US-06-02`) |
-| `POST /api/v1/clinical/evolutions/{id}/sign` | `MOD-CLIN` | `clinical:evolutions:approve` *(CRO ativo)* | Assina e trava definitivamente a evolução. (`US-06-02`) |
-| `POST /api/v1/clinical/evolutions/{id}/addenda` | `MOD-CLIN` | `clinical:evolutions:create` *(CRO ativo)* | Inclui adendo/retificação imutável em evolução já assinada. (`US-06-02`) |
+| `POST /api/v1/clinical/evolutions/{id}/sign` | `MOD-CLIN` | `clinical:evolutions:approve` *(licença ativa)* | Assina e trava definitivamente a evolução. (`US-06-02`) |
+| `POST /api/v1/clinical/evolutions/{id}/addenda` | `MOD-CLIN` | `clinical:evolutions:create` *(licença ativa)* | Inclui adendo/retificação imutável em evolução já assinada. (`US-06-02`) |
 | `GET / POST / PATCH /api/v1/patients/{id}/treatment-plans` | `MOD-CLIN` | `clinical:plans:*` | Criação, edição e geração de PDF de planos de tratamento/orçamentos. (`US-06-04`) |
 | `POST /api/v1/clinical/treatment-plans/{id}/approve` | `MOD-CLIN` | `clinical:plans:approve` | Aprova orçamento; se `MOD-FIN` ativo, opcionalmente gera lançamentos em `financial_entries`. (`US-06-04`) |
 | `GET / POST / PATCH /api/v1/clinical/kits` | `MOD-CLIN` | `clinical:documents:configure` | Kits favoritos de receitas e de solicitações de exames. (`US-07-01`, `US-07-04`) |
 | `GET / POST / PATCH /api/v1/clinical/document-templates` | `MOD-CLIN` | `clinical:documents:configure` | Templates de declarações/encaminhamentos com variáveis dinâmicas. (`US-07-05`) |
-| `POST /api/v1/clinical/documents/prescriptions` | `MOD-CLIN` | `clinical:documents:create` *(CRO ativo)* | Emite receita simples ou controle especial 2 vias (checa alergias + gera PDF no GCS). (`US-07-01`, `US-07-02`) |
-| `POST /api/v1/clinical/documents/certificates` | `MOD-CLIN` | `clinical:documents:create` *(CRO ativo)* | Emite atestado odontológico com controle ético de CID-10. (`US-07-03`) |
-| `POST /api/v1/clinical/documents/exam-requests` | `MOD-CLIN` | `clinical:documents:create` *(CRO ativo)* | Emite solicitação estruturada de exames e cria acompanhamento em `exam_requests`. (`US-07-04`) |
+| `POST /api/v1/clinical/documents/prescriptions` | `MOD-CLIN` | `clinical:documents:create` *(licença ativa)* | Emite receita simples ou controle especial 2 vias (checa alergias + gera PDF no GCS). (`US-07-01`, `US-07-02`) |
+| `POST /api/v1/clinical/documents/certificates` | `MOD-CLIN` | `clinical:documents:create` *(licença ativa)* | Emite atestado odontológico com controle ético de CID-10. (`US-07-03`) |
+| `POST /api/v1/clinical/documents/exam-requests` | `MOD-CLIN` | `clinical:documents:create` *(licença ativa)* | Emite solicitação estruturada de exames e cria acompanhamento em `exam_requests`. (`US-07-04`) |
 | `GET / PATCH /api/v1/patients/{id}/exam-requests` | `MOD-CLIN` | `clinical:documents:view` / `edit` | Atualiza status (`REQUESTED` → `RESULT_ATTACHED` → `EVALUATED`) e vincula resultados. (`US-07-04`) |
 | `POST /api/v1/clinical/documents/declarations` | `MOD-CLIN` | `clinical:declarations:create` | Emite declaração de comparecimento ou genérica (acessível à recepção se autorizada). (`US-07-05`) |
 | `GET /api/v1/patients/{id}/documents` e `.../documents/{docId}/download-url` | `MOD-CLIN` | `clinical:documents:view` / `print` | Histórico imutável de documentos emitidos e Signed URL do PDF original (ou 2ª via). (`US-07-05`) |
-| `GET /public/v1/documents/verify/{verificationCode}` | *(público)* | *(nenhuma)* | Consulta `document_verifications` (sem relaxar RLS) e valida autenticidade de documentos clínicos e recibos financeiros (clínica, profissional/CRO, data e hash SHA-256) sem expor dados sigilosos. (`US-07-05`, `ADR-0002`, `ADR-0005`) |
+| `GET /public/v1/documents/verify/{verificationCode}` | *(público)* | *(nenhuma)* | Consulta `document_verifications` (sem relaxar RLS) e valida autenticidade de documentos clínicos e recibos financeiros (clínica, profissional/licença, data e hash SHA-256) sem expor dados sigilosos. (`US-07-05`, `ADR-0002`, `ADR-0005`) |
 
-### 4.6. Financeiro Básico, Livro Caixa e Carnê-Leão (`MOD-FIN` — `EP-08`, Opcional)
+### 4.6. Financeiro Básico, Livro Caixa e Exportações Fiscais (`MOD-FIN` — `EP-08`, Opcional)
 
 | Método e Rota | Módulo | Permissão RBAC | Escopo / História |
 | :--- | :---: | :--- | :--- |
-| `GET / POST / PATCH /api/v1/financial/accounts` | `MOD-FIN` | `financial:accounts:*` | Contas/caixas e saldo atual em tempo real. (`US-08-01`) |
-| `GET / POST /api/v1/financial/transfers` | `MOD-FIN` | `financial:accounts:edit` | Transferências internas entre contas (`financial_account_transfers`), excluídas do Carnê-Leão (`RN-IR-001`). (`US-08-01`) |
-| `GET / POST / PATCH /api/v1/financial/categories` | `MOD-FIN` | `financial:categories:*` | Plano de contas odontológico + mapeamento de naturezas dedutíveis Carnê-Leão. (`US-08-01`) |
+| `GET / POST / PATCH /api/v1/financial/accounts` | `MOD-FIN` | `financial:accounts:*` | Contas/caixas multi-moeda e saldo atual em tempo real. (`US-08-01`) |
+| `GET / POST /api/v1/financial/transfers` | `MOD-FIN` | `financial:accounts:edit` | Transferências internas entre contas de mesma moeda (`financial_account_transfers`, `409 CURRENCY_MISMATCH` se moedas distintas), excluídas de exportações fiscais (`RN-IR-001`, `RN-LOC-005`). (`US-08-01`) |
+| `GET / POST / PATCH /api/v1/financial/categories` | `MOD-FIN` | `financial:categories:*` | Plano de contas odontológico + `tax_metadata_json` validado pelo `CountryPack` ativo (ex.: naturezas dedutíveis Carnê-Leão no `MOD-LOC-BR`). (`US-08-01`) |
 | `GET / POST / PATCH /api/v1/financial/entries` | `MOD-FIN` | `financial:entries:*` | Contas a receber (à vista/parceladas) e contas a pagar/recorrentes. (`US-08-02`, `US-08-03`) |
 | `POST /api/v1/financial/payments` | `MOD-FIN` | `financial:payments:create` | Registra recebimento/pagamento (suporta pagamento misto) com `Idempotency-Key`. (`US-08-02`) |
 | `POST /api/v1/financial/payments/{id}/reverse` | `MOD-FIN` | `financial:payments:reverse` | Estorno auditado com justificativa obrigatória (`RF-FIN-008`). (`US-08-02`) |
-| `POST /api/v1/financial/payments/{id}/receipt` | `MOD-FIN` | `financial:receipts:create` | Gera/obtém PDF imutável do Recibo Odontológico numerado. (`US-08-02`) |
-| `GET /api/v1/financial/cashbook` | `MOD-FIN` | `financial:cashbook:view` | Livro Caixa cronológico (regime de caixa) com saldo acumulado + exportação PDF/CSV. (`US-08-04`) |
-| `POST /api/v1/financial/carne-leao/validate` | `MOD-FIN` | `financial:tax:export` | Validador pré-exportação de competência (CPFs de pagador/beneficiário e naturezas). (`US-08-05`) |
-| `POST /api/v1/financial/carne-leao/export` | `MOD-FIN` | `financial:tax:export` | Gera arquivo CSV/TXT no layout oficial do Carnê-Leão Web + relatório conferência PDF/CSV. (`US-08-05`) |
+| `POST /api/v1/financial/payments/{id}/receipt` | `MOD-FIN` | `financial:receipts:create` | Gera/obtém PDF imutável do Recibo Odontológico numerado (na moeda/idioma do pagamento). (`US-08-02`) |
+| `GET /api/v1/financial/cashbook` | `MOD-FIN` | `financial:cashbook:view` | Livro Caixa cronológico (regime de caixa, agrupado por moeda quando aplicável) com saldo acumulado + exportação PDF/CSV. (`US-08-04`) |
+| `GET /api/v1/financial/tax-exports` | `MOD-FIN` | `financial:tax:export` | Lista exportadores fiscais suportados pelo `CountryPack` ativo (ex.: `br-carne-leao` com `MOD-LOC-BR`) e histórico em `tax_exports`. (`US-08-05`, `ADR-0008`) |
+| `POST /api/v1/financial/tax-exports/{exportType}/validate` | `MOD-FIN` + `MOD-LOC-<ISO>` | `financial:tax:export` | Despacha validação pré-exportação ao `TaxExportProvider` do pacote de país ativo (ex.: `exportType=br-carne-leao` exige `MOD-LOC-BR`, retornando `403 MODULE_DISABLED` se inativo — `RN-LOC-002`). (`US-08-05`) |
+| `POST /api/v1/financial/tax-exports/{exportType}/export` | `MOD-FIN` + `MOD-LOC-<ISO>` | `financial:tax:export` | Executa geração de arquivo regulatório (ex.: CSV/TXT Carnê-Leão Web + conferência PDF/CSV para `br-carne-leao`) via `TaxExportProvider` e persiste o histórico em `tax_exports` (`RN-LOC-002`). (`US-08-05`) |
 
 ### 4.7. Dashboard e Relatórios Essenciais (`MOD-REL` — `EP-09`)
 

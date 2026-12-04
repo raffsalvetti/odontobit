@@ -128,9 +128,11 @@ linters:
             - pkg: "log$"
               desc: "Use 'log/slog' estruturado (sem vazamento de dados sensíveis)."
             # Ao criar go.mod na Sprint 1, descomente e ajuste o prefixo do módulo Go abaixo
-            # para bloquear acoplamento indevido entre internal/modules/* (RNF-ARQ-001):
+            # para bloquear acoplamento indevido entre internal/modules/* (RNF-ARQ-001, ADR-0008):
             # - pkg: "<module-path>/internal/modules/financial"
             #   desc: "Integração com MOD-FIN deve ocorrer apenas via interface opcional/evento (RN-MOD-001)."
+            # - pkg: "<module-path>/internal/modules/loc"
+            #   desc: "Módulos de domínio nunca devem importar pacotes MOD-LOC-<ISO> (internal/modules/loc/...); use internal/platform/localization (ADR-0008)."
 
   exclusions:
     generated: lax

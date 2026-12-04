@@ -2,18 +2,19 @@
 
 - **Status:** Aceito
 - **Data:** 2026-12-03
-- **Requisitos Relacionados:** `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-005`, `RN-MOD-004`, `RNF-SEG-001`, `RNF-SEG-002`, `RNF-SEG-003`, `RNF-DIS-001`, `RNF-ARQ-001`, `MOD-CORE`, `EP-01`, `US-01-01`, `US-01-02`, `US-01-05`
+- **Requisitos Relacionados:** `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-005`, `RN-MOD-004`, `RF-LOC-001`, `RF-LOC-002`, `RNF-SEG-001`, `RNF-SEG-002`, `RNF-SEG-003`, `RNF-DIS-001`, `RNF-ARQ-001`, `MOD-CORE`, `MOD-LOC-BR`, `EP-01`, `US-01-01`, `US-01-02`, `US-01-05`, `US-01-06`
 
 ---
 
 ## Contexto
 
-O **OdontoBit** é um SaaS modular para consultórios e clínicas odontológicas no Brasil, manipulando dados pessoais sensíveis de saúde (LGPD / CFO) e dados financeiros/fiscais (Carnê-Leão, DMED, NFS-e). Precisamos definir a topologia de nuvem, o fluxo de captação/assinatura comercial na `apps/landing-page/` e a fronteira entre o pré-cadastro comercial e a operação do sistema principal (`apps/manager/` + `services/api/`), priorizando o ecossistema Google Cloud, baixa latência, conformidade LGPD e baixo custo fixo operacional no MVP.
+O **OdontoBit** é um SaaS modular **global-ready (multi-país)** para consultórios e clínicas odontológicas — com primeiro mercado e pacote regulatório no Brasil (`MOD-LOC-BR`, `ADR-0008`), mas preparado para receber cadastros e operar em qualquer nacionalidade via perfil `GENERIC` ou futuros pacotes `MOD-LOC-<ISO>`. Precisamos definir a topologia de nuvem, o fluxo de captação/assinatura comercial na `apps/landing-page/` e a fronteira entre o pré-cadastro comercial e a operação do sistema principal (`apps/manager/` + `services/api/`), priorizando o ecossistema Google Cloud, baixa latência, conformidade de privacidade/saúde e baixo custo fixo operacional no MVP.
 
 ## Decisão
 
-1. **Região única de produção no Brasil (`southamerica-east1` — São Paulo):**
-   - **Cloud SQL (PostgreSQL)**, **Cloud Run**, **Cloud Storage**, **Cloud Tasks** e **Firestore** serão provisionados em `southamerica-east1`, garantindo residência de dados sensíveis de saúde no território brasileiro (LGPD) e menor latência para as clínicas.
+1. **Região inicial no Brasil (`southamerica-east1` — São Paulo) com preparação multi-região (`data_region`):**
+   - No MVP, **Cloud SQL (PostgreSQL)**, **Cloud Run**, **Cloud Storage**, **Cloud Tasks** e **Firestore** são provisionados em `southamerica-east1`, garantindo residência de dados em território brasileiro para tenants sob LGPD e baixo custo fixo inicial — sem impedir o cadastro e operação de tenants de qualquer outro país (`ADR-0008`).
+   - Cada tenant armazena explicitamente `tenants.data_region` (ex.: `southamerica-east1`), preparando a arquitetura para expansão futura em *cells* regionais (com foco inicial nas Américas — ex.: América do Norte/Central — quando houver demanda comercial ou exigência local de residência de dados).
 2. **Separação de responsabilidades entre Onboarding (Firebase) e Core Operacional (GCP):**
    - **`apps/landing-page/` + Firebase (Firestore + Cloud Functions):** responsável exclusivamente pela captação comercial, pré-cadastro do usuário master (titular/dono da clínica), seleção de plano/add-ons e orquestração do checkout com um adaptador agnóstico **`BillingProvider`** (Asaas ou Stripe como primeiros candidatos).
    - **`services/api/` (Monólito Modular em Go no Cloud Run) + Cloud SQL (PostgreSQL):** após confirmação do pagamento, o **PostgreSQL** torna-se a **única fonte da verdade** para o tenant, entitlements, usuários, RBAC, prontuários, agenda e financeiro. O Firestore não é consultado durante a operação normal do `apps/manager/`.

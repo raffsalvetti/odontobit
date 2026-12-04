@@ -6,10 +6,10 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
 
 ## `EP-01` — Fundação Multi-Tenant e Arquitetura Modular
 
-- **Módulo:** `MOD-CORE`
+- **Módulo:** `MOD-CORE`, `MOD-LOC-BR`
 - **Release:** MVP (Release 1 — Sprint 1; `US-01-04` na Sprint 2)
-- **Objetivo:** Estabelecer o isolamento estrito entre clínicas (tenants), a fundação operacional de alta disponibilidade/backups/CI-CD e a engine de *Entitlements / Feature Flags* capaz de ativar e desativar módulos opcionais em tempo real com proteção em backend + frontend e preservação de dados.
-- **Requisitos cobertos:** `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-003`, `RF-MOD-004`, `RF-MOD-005`, `RF-MOD-006`, `RN-MOD-001`, `RN-MOD-002`, `RN-MOD-003`, `RN-MOD-004`, `RNF-SEG-001`, `RNF-SEG-002`, `RNF-DIS-001`, `RNF-ARQ-001`.
+- **Objetivo:** Estabelecer o isolamento estrito entre clínicas (tenants), a fundação operacional de alta disponibilidade/backups/CI-CD, a engine de *Entitlements / Feature Flags* capaz de ativar e desativar módulos opcionais em tempo real e a arquitetura multi-país agnóstica (`GENERIC` + interface `CountryPack` / `MOD-LOC-BR`).
+- **Requisitos cobertos:** `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-003`, `RF-MOD-004`, `RF-MOD-005`, `RF-MOD-006`, `RN-MOD-001`, `RN-MOD-002`, `RN-MOD-003`, `RN-MOD-004`, `RF-LOC-001`, `RF-LOC-002`, `RF-LOC-003`, `RF-LOC-004`, `RF-LOC-005`, `RN-LOC-001`, `RN-LOC-002`, `RN-LOC-003`, `RN-LOC-004`, `RN-LOC-005`, `RN-LOC-006`, `RNF-SEG-001`, `RNF-SEG-002`, `RNF-DIS-001`, `RNF-USA-003`, `RNF-ARQ-001`.
 
 ### `US-01-01` — Provisionamento de Tenant e Isolamento Multi-Tenant
 - **Prioridade:** `P0` | **Tamanho:** `G`
@@ -59,6 +59,17 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
   3. Procedimento de restauração documentado e validado em ambiente de staging antes do go-live do MVP (com teste periódico agendado).
   4. Endpoints de *health check*, logs estruturados (sem dados sensíveis/segredos) e alertas operacionais ativos cobrindo disponibilidade da API (SLA alvo ≥ 99,5% em horário comercial) e falhas no subsistema de auditoria (`RN-AUD-003`).
 
+### `US-01-06` — Motor Multi-País Agnóstico (`GENERIC`), Alternância Regional e Interface de Localização (`MOD-LOC-BR`)
+- **Prioridade:** `P0` | **Tamanho:** `M`
+- **História:** Como **dono de clínica de qualquer país** (ex.: Brasil, Bolívia, Canadá), quero que meu país/idioma seja detectado automaticamente no cadastro inicial (com escolha manual), que todos os pacotes de localização sejam inclusos no plano e que eu possa alternar a configuração regional no Manager como em um sistema operacional — carregando validações do Brasil via `MOD-LOC-BR` ou operando em `GENERIC` — para usar o produto globalmente sem travas regionais.
+- **Rastreabilidade:** `RF-LOC-001`, `RF-LOC-002`, `RF-LOC-003`, `RF-LOC-004`, `RF-LOC-005`, `RN-LOC-001`, `RN-LOC-002`, `RN-LOC-003`, `RN-LOC-004`, `RN-LOC-005`, `RN-LOC-006`, `RNF-USA-003`
+- **Critérios de Aceite:**
+  1. Tenant e unidades armazenam `country_code` (`ISO 3166-1`), `locale` (`BCP 47`), `currency_code` (`ISO 4217`) e `timezone` (com resolução efetiva `coalesce(unit, tenant)` — `RN-LOC-005`); `GET /public/v1/localization/countries` expõe os pacotes disponíveis para detecção inicial por idioma e modificação manual na `apps/landing-page/` (`RF-LOC-005`).
+  2. Backend implementa na Sprint 1 a interface pura núcleo `localization.CountryPack` (`ADR-0008`), o lookup padrão `ISO 4217`, registro explícito em `cmd/api` (pacote `internal/modules/loc/br`), erros estruturados `ValidationError` e a suíte reutilizável `RunCountryPackContractTests` (`RN-LOC-003`) aprovada por `GENERIC` e `MOD-LOC-BR`. As interfaces opcionais de capacidade (ISP) entram **de forma faseada nos épicos que as consomem**: `PostalLookupProvider`/`MetadataSchemaValidator` (Sprint 2 — `US-02-01`), `ControlledPrescriptionProvider` (Sprint 7 — `EP-07`) e `TaxExportProvider`/`AmountSpeller` (Sprints 7–8 — `EP-08`).
+  3. Todos os `MOD-LOC-<ISO>` instalados são inclusos automaticamente em todos os planos (`RN-LOC-004`). O Administrador da Clínica pode alternar a localização regional em `PUT /api/v1/clinic/localization` (ação com confirmação explícita, distinta da preferência pessoal de idioma `users.preferred_locale`), ativando o respectivo `MOD-LOC-<ISO>` ou `GENERIC`, preservando registros históricos e moedas anteriores, sem bloquear edições de outros campos em cadastros antigos cujo documento não foi alterado (`RN-LOC-004`, `RN-LOC-005`) e registrando a troca em `audit_logs`.
+  4. Quando `MOD-LOC-BR` está ativo, validações de CPF, CNPJ, CRO/UF, CEP/IBGE e extensões brasileiras (`br-carne-leao` via `tax_exports`, TUSS, 2 vias ANVISA) são habilitadas; quando outro país ou `GENERIC` está ativo, degradam graciosamente sem bloquear nenhum fluxo universal (`RN-LOC-001`, `RN-LOC-002`).
+  5. Bootstrap da sessão (`POST /api/v1/auth/sessions` e `GET /api/v1/auth/me`) retorna os parâmetros regionais efetivos e `localization` (`ClientLocalizationMetadata` tipado no idioma efetivo); o cadastro de pacientes aceita `PASSPORT` / `FOREIGN_ID` tratados centralmente na plataforma com chave `<ISO>:<NUM>` (`RF-LOC-004`, `RN-LOC-006`).
+
 ---
 
 ## `EP-02` — Cadastro da Clínica, Usuários, RBAC e Gestão de Acessos
@@ -69,14 +80,14 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
 - **Objetivo:** Permitir configurar os dados institucionais da clínica/consultório, gerenciar a equipe com perfis de acesso granulares (respeitando sigilo clínico) e garantir controle e auditoria básica de sessões e autenticação.
 - **Requisitos cobertos:** `RF-CLI-001` a `RF-CLI-007`, `RN-CLI-001` a `RN-CLI-003`, `RF-USR-001` a `RF-USR-005`, `RF-PER-001` a `RF-PER-005`, `RN-PER-001` a `RN-PER-003`, `RF-AUD-001`, `RF-AUD-002`, `RN-AUD-001`, `RNF-SEG-004`.
 
-### `US-02-01` — Cadastro Institucional da Clínica / Consultório (PF e PJ) e Branding
+### `US-02-01` — Cadastro Institucional da Clínica / Consultório (Individual/Organização) e Branding
 - **Prioridade:** `P0` | **Tamanho:** `M`
-- **História:** Como **Administrador da Clínica**, quero cadastrar os dados legais, registros sanitários/CRO, endereço, contatos e logomarca do meu consultório (PF ou PJ), para que receitas, atestados, declarações e recibos saiam padronizados com a identidade da clínica.
+- **História:** Como **Administrador da Clínica**, quero cadastrar os dados legais, registros sanitários/profissionais, localização/endereço, contatos e logomarca do meu consultório (profissional individual ou organização), para que receitas, atestados, declarações e recibos saiam padronizados com a identidade da clínica.
 - **Rastreabilidade:** `RF-CLI-001`, `RF-CLI-002`, `RF-CLI-003`, `RF-CLI-004`, `RN-CLI-001`, `RN-CLI-002`, `RN-CLI-003`
 - **Critérios de Aceite:**
-  1. Suporta seleção entre **Pessoa Física** (CPF + CRO titular) e **Pessoa Jurídica** (Razão Social, Nome Fantasia, CNPJ, Inscrição Municipal, Regime Tributário, CRO-CL/EPAO e CNES).
+  1. Suporta seleção entre **Individual (PF)** e **Organização (PJ)** com validação de `tax_id` e campos específicos do país (`country_metadata_json`) delegados ao `CountryPack` ativo (no `MOD-LOC-BR`: CPF/CNPJ, Inscrição Municipal, Regime Tributário, CRO-CL/EPAO e CNES; no `GENERIC`: validação estrutural neutra).
   2. Permite upload de logomarca (PNG/SVG) com recorte, versão monocromática opcional para impressão P&B e texto de rodapé institucional.
-  3. Endereço oferece preenchimento automático via CEP (armazenando código IBGE do município) e exige vínculo de ao menos um Responsável Técnico com CRO válido para emissão de documentos clínicos.
+  3. Endereço utiliza formato postal internacional (com preenchimento automático via CEP + código IBGE quando `MOD-LOC-BR` ativo) e exige vínculo de ao menos um Responsável Técnico com registro profissional válido para emissão de documentos clínicos.
   4. Alterações de logomarca ou razão social afetam apenas novos documentos gerados; documentos históricos permanecem inalterados.
 
 ### `US-02-02` — Configuração de Jornada, Feriados, Salas/Cadeiras e Parâmetros Operacionais
@@ -93,8 +104,8 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
 - **História:** Como **Administrador da Clínica**, quero cadastrar funcionários e cirurgiões-dentistas (com CRO, especialidades, cor na agenda e assinatura digitalizada), para organizar a equipe e habilitar o atendimento clínico.
 - **Rastreabilidade:** `RF-USR-001`, `RF-USR-002`, `RF-USR-003`, `RF-USR-005`
 - **Critérios de Aceite:**
-  1. Permite cadastrar, editar, ativar, suspender e inativar usuários com validação de CPF e e-mail único no sistema.
-  2. Ao marcar o usuário como *Cirurgião-Dentista*, habilita os campos obrigatórios de CRO e UF do CRO, especialidades, cor identificadora na agenda e upload opcional de assinatura digitalizada.
+  1. Permite cadastrar, editar, ativar, suspender e inativar usuários com documento de identificação tipado (`national_id_type` + `national_id` validado pelo `CountryPack` ativo) e e-mail único no tenant.
+  2. Ao marcar o usuário como *Cirurgião-Dentista*, habilita os campos obrigatórios de licença profissional (`license_authority`, `license_region`, `license_number` — ex.: CRO + UF no `MOD-LOC-BR`), especialidades, cor identificadora na agenda e upload opcional de assinatura digitalizada.
   3. Novo usuário recebe convite por e-mail com link temporário seguro para definição da senha inicial (nenhuma senha trafega em texto claro).
   4. Usuários com histórico operacional nunca são excluídos fisicamente (*soft delete*), e sua inativação revoga imediatamente todas as sessões ativas.
 
@@ -150,20 +161,20 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
 ### `US-03-01` — Ficha Cadastral Completa do Paciente e Pré-Cadastro Rápido
 - **Prioridade:** `P0` | **Tamanho:** `M`
 - **História:** Como **Recepcionista**, quero cadastrar e atualizar a ficha completa do paciente (ou realizar pré-cadastro rápido com nome e telefone), para registrar atendimentos sem criar atrito no balcão.
-- **Rastreabilidade:** `RF-PAC-001`, `RN-PAC-001`, `RN-PAC-002`
+- **Rastreabilidade:** `RF-PAC-001`, `RF-LOC-004`, `RN-PAC-001`, `RN-PAC-002`, `RN-LOC-006`
 - **Critérios de Aceite:**
-  1. Ficha suporta número de prontuário sequencial automático, nome completo, nome social, CPF (com validação de dígitos), RG, data de nascimento, sexo/gênero, contatos/WhatsApp, e-mail, endereço via CEP, foto, dentista de referência, tags e status (`Ativo`, `Inativo`, `Em Tratamento`, `Abandonou`, `Óbito`).
+  1. Ficha suporta número de prontuário sequencial automático, nome completo, nome social, documento principal tipado (`national_id_type` + `national_id` validado pelo `CountryPack` ativo — ex.: CPF no `MOD-LOC-BR` — além de `PASSPORT`/`FOREIGN_ID` com normalização `<ISO>:<NUM>` para estrangeiros), documento secundário opcional, nacionalidade (`ISO 3166-1`), data de nascimento, sexo/gênero, contatos em `E.164`, e-mail, endereço em formato postal internacional (com busca de código postal quando suportada pelo `CountryPack`, ex.: CEP), foto, dentista de referência, tags e status (`Ativo`, `Inativo`, `Em Tratamento`, `Abandonou`, `Óbito`).
   2. Modo *Pré-cadastro rápido* exige apenas nome completo e telefone/WhatsApp, marcando a ficha com selo de *Cadastro Incompleto* para complementação na recepção.
-  3. Pacientes com histórico de atendimento não podem ser excluídos fisicamente (apenas inativados), respeitando guarda legal de 20 anos.
+  3. Pacientes com histórico de atendimento não podem ser excluídos fisicamente (apenas inativados), respeitando o prazo de guarda legal do `CountryPack` (`CompliancePolicy.RetentionYears` — 20 anos no `MOD-LOC-BR`).
 
 ### `US-03-02` — Vínculo de Responsável Legal / Financeiro
 - **Prioridade:** `P0` | **Tamanho:** `P`
-- **História:** Como **Recepcionista**, quero vincular um responsável legal ou financeiro ao paciente (especialmente para menores de 18 anos), para garantir validade em autorizações clínicas, recibos e exportação do Carnê-Leão.
-- **Rastreabilidade:** `RF-PAC-002`, `RN-PAC-001`
+- **História:** Como **Recepcionista**, quero vincular um responsável legal ou financeiro ao paciente (especialmente para menores de idade), para garantir validade em autorizações clínicas, recibos e exportações fiscais locais.
+- **Rastreabilidade:** `RF-PAC-002`, `RN-PAC-001`, `RN-LOC-006`
 - **Critérios de Aceite:**
-  1. Permite cadastrar dados do responsável (nome, CPF validado, parentesco, telefone) ou vincular a outro paciente já existente na clínica.
-  2. Para pacientes menores de 18 anos, o sistema destaca a obrigatoriedade de informar ao menos um responsável legal.
-  3. Permite indicar qual responsável é o pagador padrão (utilizado automaticamente nos recibos e Carnê-Leão se `MOD-FIN` estiver ativo).
+  1. Permite cadastrar dados do responsável (nome, documento tipado `national_id_type`/`national_id` validado pelo `CountryPack`, parentesco, telefone `E.164`) ou vincular a outro paciente já existente na clínica.
+  2. Para pacientes abaixo da maioridade civil configurada no `CountryPack` (`CompliancePolicy.AgeOfMajority` — ex.: 18 anos no `MOD-LOC-BR`), o sistema destaca a obrigatoriedade de informar ao menos um responsável legal.
+  3. Permite indicar qual responsável é o pagador padrão (utilizado automaticamente nos recibos e exportações fiscais `tax_exports` se `MOD-FIN` estiver ativo).
 
 ### `US-03-03` — Alertas Clínicos e Administrativos em Destaque
 - **Prioridade:** `P0` | **Tamanho:** `P`
@@ -176,11 +187,11 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
 
 ### `US-03-04` — Busca Rápida de Pacientes e Detecção de Duplicidade
 - **Prioridade:** `P0` | **Tamanho:** `P`
-- **História:** Como **Recepcionista**, quero localizar pacientes em menos de 1 segundo por nome, CPF, telefone ou nº do prontuário e ser alertada sobre possíveis cadastros duplicados, para evitar fragmentação de prontuários.
-- **Rastreabilidade:** `RF-PAC-005`, `RNF-DES-001`
+- **História:** Como **Recepcionista**, quero localizar pacientes em menos de 1 segundo por nome, documento de identificação, telefone ou nº do prontuário e ser alertada sobre possíveis cadastros duplicados, para evitar fragmentação de prontuários.
+- **Rastreabilidade:** `RF-PAC-005`, `RN-LOC-006`, `RNF-DES-001`
 - **Critérios de Aceite:**
-  1. Busca incremental (ignora acentos e formatação de CPF/telefone) responde em ≤ 300 ms em bases volumosas com paginação.
-  2. Ao informar CPF já cadastrado no tenant, o sistema bloqueia duplicidade e oferece atalho direto para abrir a ficha existente.
+  1. Busca incremental (ignora acentos e formatação de documento/telefone) responde em ≤ 300 ms em bases volumosas com paginação.
+  2. Ao informar `(national_id_type, national_id_normalized)` já cadastrado no tenant (incluindo `<ISO>:<NUM>` para passaportes estrangeiros), o sistema bloqueia duplicidade (`409 DUPLICATE_NATIONAL_ID`) e oferece atalho direto para abrir a ficha existente.
   3. Ao detectar mesmo nome + data de nascimento, exibe alerta de possível duplicidade antes de confirmar o salvamento.
 
 ### `US-03-05` — Anexos Gerais do Paciente e Registro de Consentimentos LGPD

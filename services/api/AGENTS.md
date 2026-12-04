@@ -11,6 +11,8 @@ Antes de criar ou alterar rotas, migrações ou regras de domínio, consulte:
 - [ADR-0004 — Monólito Modular Go, Huma v2 e sqlc](../../docs/adr/0004-monolito-modular-go-huma-types-first-e-sqlc.md)
 - [ADR-0005 — Cloud Storage e PDFs Server-Side](../../docs/adr/0005-storage-gcs-signed-urls-e-pdfs-server-side.md)
 - [ADR-0007 — Estratégia de Testes Automatizados e ATDD](../../docs/adr/0007-estrategia-testes-tdd-e-isolamento.md)
+- [ADR-0008 — Arquitetura Global-Ready e Módulos de Localização (`MOD-LOC-<ISO>`)](../../docs/adr/0008-arquitetura-global-ready-e-modulos-de-localizacao.md)
+- [Guia e Template de Módulos de Localização (`MOD-LOC-<ISO>`)](../../docs/arquitetura/guia-modulos-localizacao.md)
 - [Modelagem de Dados do MVP](../../docs/arquitetura/modelo-de-dados-mvp.md)
 - [Contratos de API REST (MVP)](../../docs/arquitetura/contratos-api-mvp.md)
 
@@ -22,8 +24,8 @@ services/api/
 │   ├── api/                # Servidor HTTP Cloud Run
 │   └── openapi-gen/        # Exporta contrato canônico para docs/api/openapi.yaml
 ├── internal/
-│   ├── platform/           # Infra compartilhada (db/pgx/rls, auth/idp, storage/gcs, pdf, audit, events, http)
-│   └── modules/            # Um pacote por domínio (core, patients, agenda, services, clinical, financial, reports)
+│   ├── platform/           # Infra compartilhada (db/pgx/rls, auth/idp, localization, storage/gcs, pdf, audit, events, http)
+│   └── modules/            # Um pacote por domínio (core, patients, agenda, services, clinical, financial, reports, loc/br)
 ├── migrations/             # Migrações SQL versionadas (goose — fonte única de schema para sqlc)
 ├── .golangci.yml           # Linter estrito v2
 └── sqlc.yaml               # Configuração sqlc apontando para migrations/
@@ -45,13 +47,13 @@ services/api/
    - **Proibido** usar `SET app.tenant_id` em escopo de sessão (risco de vazamento no `pgxpool`).
    - **Migrations:** toda alteração de schema deve ser feita exclusivamente via arquivo de migration versionado e reversível (`goose` up/down) em `migrations/`. **Nunca** altere o banco manualmente.
    - Toda nova tabela de domínio em `migrations/` deve usar `snake_case` no plural, incluir `tenant_id UUID NOT NULL`, chaves compostas `(tenant_id, id)` quando aplicável, **índices compostos iniciando por `tenant_id`** e política `ENABLE` + `FORCE ROW LEVEL SECURITY` para `odontobit_app`.
-   - Rotas públicas (`/public/v1/*`) nunca relaxam RLS: consultam exclusivamente `document_verifications`.
+   - Rotas públicas (`/public/v1/*`) nunca relaxam RLS: consultam exclusivamente `document_verifications` (QR Code) ou o `localization.Registry` em memória (`GET /public/v1/localization/countries`).
    - **Tipos obrigatórios:** use **UUIDv7** para chaves primárias (**nunca** exponha IDs sequenciais `SERIAL`/`INT` como PK nas APIs), `TIMESTAMPTZ` (UTC) para instantes, `NUMERIC(14,2)` (e tipo decimal exato em Go — **nunca `float32`/`float64`**) para moeda e `sqlc.narg(...)` para filtros opcionais.
 
 4. **Autenticação, Zero Trust, Ciclo de Assinatura, RBAC e Módulos (`ADR-0003`):**
    - **Zero Trust em inputs:** **NUNCA** confie em `tenant_id`, `user_id`, `role` ou `modules` enviados no *body*, *query string* ou *headers* customizados. Extraia `firebase_uid`, `tid` e `uid` exclusivamente do ID Token validado (`VerifyIDToken`) e resolva status, permissões e módulos a partir do PostgreSQL. O único escopo aceito por header é `X-Unit-Id`, obrigatoriamente validado contra `user_units`.
    - Valide em cadeia determinística: `AuthMiddleware` (ID Token) → `AccessContextMiddleware` (`user_sessions`, `X-Session-Id`, `X-Unit-Id`/`user_units`, status de usuário/tenant, entitlements e RBAC no PostgreSQL) → `ModuleGuard` → `RbacGuard` (*deny-by-default*).
-   - **Ciclo de vida da assinatura (`RN-MOD-004`):** em `tenants.status = 'READ_ONLY'`, bloqueie todas as mutações operacionais (`POST`, `PUT`, `PATCH`, `DELETE`, exceto gestão da própria sessão e troca obrigatória de senha) com `403 TENANT_READ_ONLY`, mantendo `GET`/`HEAD` e exportações legais de prontuários/documentos liberadas; em `PENDING_PAYMENT`/`SUSPENDED`, retorne `403 TENANT_SUSPENDED`.
+   - **Ciclo de vida da assinatura (`RN-MOD-004`):** em `tenants.status = 'READ_ONLY'`, bloqueie mutações operacionais com `403 TENANT_READ_ONLY`, mantendo liberadas via *allowlist* explícita (`AllowInReadOnly` na operação Huma v2) todas as leituras `GET`/`HEAD`, gestão da própria sessão, troca obrigatória de senha e rotas `POST` de exportação legal de prontuários, documentos, relatórios e obrigações fiscais (`reports/*/export`, `tax-exports/*`); em `PENDING_PAYMENT`/`SUSPENDED`, retorne `403 TENANT_SUSPENDED`.
    - **Revogação de 1 sessão (`POST /api/v1/sessions/{id}/revoke`):** atualiza apenas `user_sessions.revoked_at = now()`, **sem** chamar `RevokeRefreshTokens`.
    - **Revogação global / inativação de usuário:** revoga todas as `user_sessions` **e** chama `RevokeRefreshTokens(firebase_uid)`.
    - Integrações opcionais entre módulos (ex.: `MOD-CLIN` → `MOD-FIN`) devem usar interfaces opcionais ou eventos internos verificando se o módulo alvo está ativo (`RN-MOD-001`).
@@ -59,9 +61,14 @@ services/api/
 5. **Stateless (Cloud Run), Storage, PDFs Imutáveis e Auditoria (`ADR-0005`):**
    - **Stateless:** o serviço roda em contêineres efêmeros no Cloud Run — **nunca** armazene arquivos, sessões ou estado durável em disco local ou memória entre requisições.
    - **Uploads e Storage:** anexos e PDFs vão exclusivamente para GCS privado com acesso via Signed URLs V4 curtas após validar RBAC. Valide tipo MIME real, extensão permitida e tamanho máximo antes de emitir/confirmar uploads (fluxo em 2 fases via `staging/`).
-   - **PDFs oficiais:** renderizados *in-process* via `internal/platform/pdf.Renderer` (suportando layouts A4, A5 e papel timbrado), gravados com SHA-256 + espelho público em `document_verifications`.
-   - **Logs e privacidade:** use apenas `log/slog` estruturado — nunca logue senhas, tokens, CPF completo em claro ou conteúdo clínico de prontuários, nem vaze *stack traces* ou detalhes internos do PostgreSQL nas respostas RFC 9457.
+   - **PDFs oficiais:** renderizados *in-process* via `internal/platform/pdf.Renderer` (suportando layouts A4, A5, US Letter, Half-Letter e papel timbrado conforme `CountryPack`), gravados com SHA-256 + espelho público em `document_verifications`.
+   - **Logs e privacidade:** use apenas `log/slog` estruturado — nunca logue senhas, tokens, documentos de identificação completos em claro ou conteúdo clínico de prontuários, nem vaze *stack traces* ou detalhes internos do PostgreSQL nas respostas RFC 9457.
    - **Auditoria (`audit_logs`):** operações críticas (login/logout/falha, visualização/edição/exportação de prontuário, alteração de RBAC/módulos/status do tenant, alteração de tabelas de preço, estornos financeiros e ajustes de estoque) devem gravar registro *append-only* (`REVOKE` + trigger) com `tenant_id`, `unit_id`, `actor_user_id`, `actor_name`, `actor_role`, `module_code`, `action_type`, `entity_type`, `entity_id`, `before_state_json`, `after_state_json`, `ip_address`, `user_agent` e `justification` (quando aplicável).
+
+6. **Arquitetura Global-Ready e Interface `CountryPack` (`ADR-0008`):**
+   - **Zero hardcode de país no núcleo:** nunca valide CPF, CNPJ, CRO, CEP ou regras brasileiras diretamente em `core`, `patients`, `clinical`, `services` ou `financial`, e **nunca** importe `internal/modules/loc/...` a partir de módulos de domínio (regra validada via `depguard`). Resolva sempre via `localization.Registry.Resolve(coalesce(unit.CountryCode, tenant.CountryCode), enabledModules)` (com fallback automático para `GENERIC` — `RN-LOC-001`, `RN-LOC-005`).
+   - **Registro explícito (sem `init()`) e entrega faseada (ISP):** todo módulo de país (`MOD-LOC-<ISO>`, iniciando por `internal/modules/loc/br`) deve implementar `internal/platform/localization.CountryPack` (puro/sem I/O) + capacidades opcionais segregadas implementadas *just-in-time* por épico (`PostalLookupProvider`, `MetadataSchemaValidator`, `ControlledPrescriptionProvider`, `TaxExportProvider`, `AmountSpeller`), ser registrado explicitamente em `cmd/api` (nunca via *blank import*), retornar `*localization.ValidationError` traduzível e aprovar `RunCountryPackContractTests` (`RN-LOC-003`). Casas decimais de moeda (`ISO 4217`) são resolvidas na plataforma (`currency.MinorUnits`), nunca dentro de `CompliancePolicy`.
+   - **Estrangeiros e exportações genéricas:** `PASSPORT`/`FOREIGN_ID` são tratados centralmente pelo wrapper `localization.Service` com normalização `<ISO>:<NUM>` (`RF-LOC-004`, `RN-LOC-006`). Exportações fiscais usam a tabela genérica `tax_exports` e rotas `/api/v1/financial/tax-exports/{exportType}/validate|export`, exigindo o respectivo `MOD-LOC-<ISO>` ativo (`RN-LOC-002`).
 
 ## 4. Fluxo *Test-First* (ATDD) e Regra Anti-Regressão (`ADR-0007`)
 

@@ -651,6 +651,43 @@ Referência inválida logo abaixo: `RF-MOD-999`.
         self.assertEqual(code_err, 1, out_err)
         self.assertIn("Erros", out_err)
 
+    def test_country_localization_module_codes(self) -> None:
+        doc01 = self.root / "docs/especificacao-funcional/01-visao-geral-e-arquitetura-modular.md"
+        doc01.write_text(
+            doc01.read_text(encoding="utf-8").replace(
+                "| `MOD-FIN` | Financeiro | Opcional |",
+                "| `MOD-FIN` | Financeiro | Opcional |\n| `MOD-LOC-BR` | Localização Brasil (família `MOD-LOC-<ISO>`) | Opcional |",
+            ),
+            encoding="utf-8",
+        )
+        adr01 = self.root / "docs/adr/0001-arquitetura-inicial.md"
+        adr01.write_text(
+            adr01.read_text(encoding="utf-8").replace(
+                "`MOD-CORE`, `EP-01`",
+                "`MOD-CORE`, `MOD-LOC-BR`, `EP-01`",
+            ),
+            encoding="utf-8",
+        )
+        errors, warnings, _ = validator.validate(self.root)
+        self.assertEqual(errors, [])
+        self.assertEqual(warnings, [])
+
+        # Código de localização não cadastrado no catálogo deve falhar
+        adr01.write_text(
+            adr01.read_text(encoding="utf-8").replace("`MOD-LOC-BR`", "`MOD-LOC-XX`"),
+            encoding="utf-8",
+        )
+        errors, _, _ = validator.validate(self.root)
+        self.assertTrue(any("MOD-LOC-XX" in err for err in errors), errors)
+
+        # Sufixo extra indevido em código de localização também deve falhar inteiro
+        adr01.write_text(
+            adr01.read_text(encoding="utf-8").replace("`MOD-LOC-XX`", "`MOD-LOC-BR-EXTRA`"),
+            encoding="utf-8",
+        )
+        errors, _, _ = validator.validate(self.root)
+        self.assertTrue(any("MOD-LOC-BR-EXTRA" in err for err in errors), errors)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,7 +2,7 @@
 
 - **Status:** Aceito
 - **Data:** 2026-12-03
-- **Requisitos Relacionados:** `RF-MOD-003`, `RF-MOD-004`, `RF-PER-001`, `RF-PER-005`, `RNF-USA-001`, `RNF-USA-002`, `RNF-USA-003`, `RNF-DIS-002`, `RNF-ARQ-001`, `MOD-CORE`, `EP-01`
+- **Requisitos Relacionados:** `RF-MOD-003`, `RF-MOD-004`, `RF-LOC-001`, `RF-LOC-003`, `RF-PER-001`, `RF-PER-005`, `RNF-USA-001`, `RNF-USA-002`, `RNF-USA-003`, `RNF-DIS-002`, `RNF-ARQ-001`, `MOD-CORE`, `MOD-LOC-BR`, `EP-01`
 
 ---
 
@@ -36,7 +36,7 @@ O diretório `apps/manager/` contém atualmente um protótipo inicial em Flutter
    ```
    - *Nota de nomenclatura:* o módulo funcional `MOD-CORE` reside em `lib/features/clinic/` (em contraponto a `internal/modules/core/` no backend — `ADR-0004`) para evitar colisão semântica com a camada técnica compartilhada `lib/core/`.
 3. **Gerenciamento de Estado e Navegação Adaptativa:**
-   - **Riverpod** para injeção de dependências e estado reativo, com `sessionBootstrapProvider` carregando perfil, `entitlements` (`MOD-*` ativos) e permissões efetivas (`RBAC`) no login e sempre que invalidado.
+   - **Riverpod** para injeção de dependências e estado reativo, com `sessionBootstrapProvider` carregando perfil, `tenant_status`, `country_code`, `locale`, `currency_code`, metadados de localização (`localization` do `CountryPack` ativo — `ADR-0008`), `entitlements` (`MOD-*` ativos) e permissões efetivas (`RBAC`) no login e sempre que invalidado.
    - **GoRouter** com *route guards* declarativos que validam: (1) sessão autenticada, (2) módulo ativo no tenant e (3) permissão RBAC da rota — ocultando menus, abas, botões e cards do dashboard automaticamente quando um módulo é desativado (`RF-MOD-003`).
    - Interceptador **Dio** anexa automaticamente o ID Token (renovando quando próximo da expiração), `X-Session-Id` e `X-Unit-Id`, e trata respostas padronizadas RFC 9457 (incluindo `401` com redirecionamento ao login, `403 PASSWORD_EXPIRED` com redirecionamento para troca de senha, `403 MODULE_DISABLED` com atualização do estado de entitlements, `403 TENANT_READ_ONLY` com ativação do modo somente leitura preservando consulta/exportação de prontuários e `403 TENANT_SUSPENDED` com tela de assinatura suspensa).
 4. **Integração com OpenAPI 3.1 (`Types-First`) via `swagger_parser`:**
@@ -48,7 +48,7 @@ O diretório `apps/manager/` contém atualmente um protótipo inicial em Flutter
    - Os clientes `Retrofit` recebem a instância compartilhada do `Dio` (com interceptors de Auth/Session/RFC 9457) e são facilmente mockáveis com `mocktail` nos Widget Tests (`ADR-0007`). O `Huma.Downgrade()` para 3.0.3 (`ADR-0004`) permanece apenas como fallback opcional de segurança caso algum *edge case* de schema surja.
 5. **Resiliência Local Segura (LGPD) e Internacionalização (`RNF-DIS-002`, `RNF-SEG-003`, `RNF-USA-003`):**
    - Como navegadores **não** oferecem storage persistente criptografado nativo e consultórios frequentemente compartilham estações de trabalho, rascunhos temporários de evolução clínica e formulários longos **não** devem ser salvos em texto claro no `IndexedDB`/`localStorage`. Na Web, rascunhos são mantidos em **`sessionStorage`** (ou cifrados via **WebCrypto AES-GCM** com chave efêmera mantida apenas na sessão/memória + TTL curto), segregados por `tenant_id + user_id`, descartados ao fechar a aba e limpos imediatamente no logout ou bloqueio por inatividade (`RF-CLI-007`).
-   - Todas as strings de UI são externalizadas em arquivos `.arb` (`flutter_localizations`, padrão `pt_BR`).
+   - Todas as strings de UI são externalizadas em arquivos `.arb` (`flutter_localizations`, iniciando com `pt_BR` no MVP e estruturado para adicionar novos idiomas como `es`, `en` e `fr` sem refatoração). Toda formatação de data, hora e moeda usa `intl` parametrizado pelo `locale` e `currency_code` do tenant/usuário, e toda máscara/rótulo de documento é dirigida pelos metadados do `CountryPack` (`ADR-0008`, sem referências fixas ao Brasil nas telas).
 
 ## Alternativas Consideradas
 

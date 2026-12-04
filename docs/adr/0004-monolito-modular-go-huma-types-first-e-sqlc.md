@@ -2,14 +2,14 @@
 
 - **Status:** Aceito
 - **Data:** 2026-12-03
-- **Requisitos Relacionados:** `RF-MOD-002`, `RF-MOD-003`, `RF-MOD-004`, `RN-MOD-001`, `RNF-ARQ-001`, `RNF-DES-001`, `MOD-CORE`, `EP-01`, `US-01-03`
+- **Requisitos Relacionados:** `RF-MOD-002`, `RF-MOD-003`, `RF-MOD-004`, `RN-MOD-001`, `RF-LOC-001`, `RF-LOC-002`, `RN-LOC-001`, `RN-LOC-002`, `RNF-ARQ-001`, `RNF-DES-001`, `MOD-CORE`, `MOD-LOC-BR`, `EP-01`, `US-01-03`, `US-01-06`
 
 ---
 
 ## Contexto
 
 O backend em `services/api/` será desenvolvido em **Go** como um monólito modular rodando no **Cloud Run**. Ele precisa:
-- refletir de forma rigorosa as fronteiras dos 15 módulos (`MOD-CORE` a `MOD-MULTI`) evitando acoplamento indevido e dependências circulares (`RNF-ARQ-001`);
+- refletir de forma rigorosa as fronteiras dos 16 módulos (`MOD-CORE` a `MOD-MULTI` + família de localização `MOD-LOC-<ISO>`, iniciando por `MOD-LOC-BR` — `ADR-0008`) evitando acoplamento indevido e dependências circulares (`RNF-ARQ-001`);
 - garantir controle explícito de transações PostgreSQL para execução segura de RLS (`ADR-0002`);
 - expor contratos **REST + OpenAPI 3.1** estáveis e sem *drift* entre o código Go e o cliente Dart em `apps/manager/`.
 
@@ -22,18 +22,21 @@ O backend em `services/api/` será desenvolvido em **Go** como um monólito modu
    │   ├── api/            # Servidor HTTP (Cloud Run)
    │   └── openapi-gen/    # CLI que exporta o schema do Huma para docs/api/openapi.yaml
    ├── internal/
-   │   ├── platform/       # Infra compartilhada (db/pgx/rls, auth/idp, storage/gcs, pdf, events, audit, config)
-   │   └── modules/        # 7 módulos no MVP (Releases 2–4 adicionam módulos irmãos: crm, fiscal, conventions, stock, prosthesis, devices, audit, multi)
+   │   ├── platform/       # Infra compartilhada (db/pgx/rls, auth/idp, localization, storage/gcs, pdf, events, audit, config)
+   │   └── modules/        # 8 módulos no MVP (Releases 2–4 adicionam módulos irmãos: crm, fiscal, conventions, stock, prosthesis, devices, audit, multi e novos países em loc/<iso>)
    │       ├── core/       # MOD-CORE (tenants, units, clinic, users, rbac, sessions, entitlements)
    │       ├── patients/   # MOD-PAC
    │       ├── agenda/     # MOD-AGE
    │       ├── services/   # MOD-SERV
    │       ├── clinical/   # MOD-CLIN (anamnese, odontograma, evoluções, orçamentos, documentos)
-   │       ├── financial/  # MOD-FIN (contas, livro caixa, recibos, Carnê-Leão)
-   │       └── reports/    # MOD-REL
+   │       ├── financial/  # MOD-FIN (contas, livro caixa, recibos, engine genérica tax_exports)
+   │       ├── reports/    # MOD-REL
+   │       └── loc/
+   │           └── br/     # MOD-LOC-BR (implementação CountryPack + capacidades BR — ADR-0008)
    └── migrations/         # Migrações SQL versionadas (goose)
    ```
    - **Fronteira de Auditoria (`platform/audit` vs. `MOD-AUD`):** `internal/platform/audit` provê exclusivamente o *writer append-only* base exigido pelo `MOD-CORE` (autenticação, sessões, alterações de módulos/RBAC e eventos críticos). Os recursos avançados opcionais do `MOD-AUD` (trilha CRUD com diff completo, auditoria de leitura de prontuário, alertas de anomalia e dossiê LGPD — Release 2) viverão em um pacote próprio `internal/modules/audit/` sujeito ao `Module Entitlement Guard`.
+   - **Fronteira de Localização (`platform/localization` vs. `modules/loc/<iso>` — `ADR-0008`):** nenhum módulo de domínio (`core`, `patients`, `agenda`, `services`, `clinical`, `financial`, `reports`) pode importar `internal/modules/loc/...`. Todos consomem exclusivamente os contratos de `internal/platform/localization` (`CountryPack` e interfaces opcionais de capacidade). O registro de pacotes de país ocorre por **injeção explícita na raiz de composição (`cmd/api`)**, sem uso de `init()` ou *blank imports* (aderente ao `revive: blank-imports`).
    - **Enforcement estático de fronteiras:** cada módulo só pode importar `internal/platform/*` e interfaces/contratos explícitos expostos por módulos dos quais depende (conforme grafo de `01-visao-geral-e-arquitetura-modular.md`), validado automaticamente no CI por regras **`depguard`** em `services/api/.golangci.yml`.
    - **Semântica transacional das integrações opcionais:** integrações opcionais (ex.: aprovação de orçamento no `MOD-CLIN` criando contas a receber no `MOD-FIN`) ocorrem via **interfaces opcionais injetadas** ou **barramento de eventos síncrono/transacional interno**, executando **dentro da mesma `pgx.Tx`** (herdando `SET LOCAL app.tenant_id` e atomicidade transacional) e sempre verificando se o módulo destino está ativo no tenant antes de atuar (degradação graciosa — `RN-MOD-001`). Efeitos colaterais externos (ex.: envio de e-mail ou webhook) são enfileirados no Cloud Tasks apenas após o commit.
 2. **Camada de Dados com `pgx/v5` + `sqlc` + `goose`:**

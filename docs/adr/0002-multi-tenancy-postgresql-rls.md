@@ -23,7 +23,7 @@ Adotar o modelo **Banco Compartilhado + Schema Compartilhado** com defesa em pro
      O uso de `NULLIF(..., '')` é obrigatório porque, no PostgreSQL, uma GUC customizada já utilizada e redefinida para string vazia `''` lançaria erro de cast (`invalid input syntax for type uuid`) sem o `NULLIF`, quebrando o comportamento *fail-closed*.
    - **Exceções explícitas e tabelas sem coluna `tenant_id`:**
      - `tenants`: possui política RLS própria sobre a chave primária (`id = NULLIF(current_setting('app.tenant_id', true), '')::uuid`).
-     - `tuss_reference_catalog`: tabela de referência global, concedida apenas com `SELECT` para `odontobit_app` (sem escrita em runtime).
+     - `procedure_reference_catalog`: tabela de referência global (ex.: TUSS para `MOD-LOC-BR`, extensível para catálogos de outros países — `ADR-0008`), concedida apenas com `SELECT` para `odontobit_app` (sem escrita em runtime).
      - `provisioning_requests`: tabela interna sem acesso para `odontobit_app` (restrita exclusivamente a `odontobit_provisioner`).
      - `document_verifications`: tabela pública de verificação de autenticidade (`GET /public/v1/documents/verify/{verificationCode}`), protegida com `REVOKE UPDATE, DELETE` para `odontobit_app` + trigger *append-only* e coluna `tenant_id` (nunca exposta na resposta pública) com `WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)` na inserção, impedindo que um tenant altere ou sobrescreva códigos de outro tenant.
 4. **Roles do Cloud SQL e isolamento de pools de conexão:**

@@ -9,6 +9,8 @@ Antes de criar telas, providers ou integrações com a API, consulte:
 - [ADR-0003 — Identity Platform, RBAC e Sessões](../../docs/adr/0003-autenticacao-identity-platform-rbac-e-sessoes.md)
 - [ADR-0005 — Cloud Storage (Signed URLs) e PDFs Server-Side](../../docs/adr/0005-storage-gcs-signed-urls-e-pdfs-server-side.md)
 - [ADR-0007 — Estratégia de Testes Automatizados e ATDD](../../docs/adr/0007-estrategia-testes-tdd-e-isolamento.md)
+- [ADR-0008 — Arquitetura Global-Ready e Módulos de Localização (`MOD-LOC-<ISO>`)](../../docs/adr/0008-arquitetura-global-ready-e-modulos-de-localizacao.md)
+- [Guia e Template de Módulos de Localização (`MOD-LOC-<ISO>`)](../../docs/arquitetura/guia-modulos-localizacao.md)
 - [Contratos de API REST (MVP)](../../docs/arquitetura/contratos-api-mvp.md)
 - [Backlog MVP](../../docs/mvp/01-escopo-e-roadmap-mvp.md)
 
@@ -38,7 +40,7 @@ apps/manager/lib/
 ## 4. Regras Arquiteturais e de UI
 
 1. **Estado Reativo, Navegação e Degradação Graciosa:**
-   - Use **Riverpod** (preferencialmente `AsyncNotifier`) como gerenciamento de estado e injeção de dependências (`sessionBootstrapProvider` centraliza perfil, `tenant_status`, `enabled_modules`, permissões RBAC e unidade ativa). **Nunca** misture chamadas HTTP ou regras de negócio dentro de `Widget.build()`.
+   - Use **Riverpod** (preferencialmente `AsyncNotifier`) como gerenciamento de estado e injeção de dependências (`sessionBootstrapProvider` centraliza perfil, `tenant_status`, `country_code`, `locale`, `currency_code`, metadados `localization` do `CountryPack` ativo, `enabled_modules`, permissões RBAC e unidade ativa). **Nunca** misture chamadas HTTP ou regras de negócio dentro de `Widget.build()`.
    - Use **GoRouter** com *route guards* verificando sessão autenticada, `tenant_status`, módulo ativo no tenant e permissão RBAC (`RF-MOD-003`, `RN-MOD-004`, `RN-PER-003`). Quando `tenant_status == READ_ONLY`, exiba aviso persistente de modo somente leitura, desabilite ações de escrita na UI e mantenha consulta e exportação de prontuários/documentos acessíveis.
    - Uma feature em `lib/features/<mod>/` **não deve importar diretamente outra feature opcional**: pontos de extensão opcionais (ex.: botão *Registrar Recebimento* no checkout da agenda ou aprovação de orçamento) devem consultar `entitlements` + permissões via `core/` e desaparecer integralmente quando o módulo alvo estiver desativado (`RN-MOD-001`).
 
@@ -52,11 +54,11 @@ apps/manager/lib/
    - Uploads/downloads de anexos e PDFs oficiais ocorrem via **Signed URLs** obtidas do backend (`ADR-0005`, com fluxo em 2 fases para uploads). Não gere receitas, atestados ou recibos oficiais localmente no browser.
    - **Proibido** usar `print()` ou logar dados de pacientes/prontuários/tokens no console do navegador (`avoid_print: error` em `analysis_options.yaml`).
    - Rascunhos locais (`RNF-DIS-002` — evolução clínica/formulários longos) **não** devem ser salvos em texto claro no `IndexedDB`/`localStorage`: use `sessionStorage` (ou cifragem WebCrypto efêmera com TTL curto), segregados por `tenant_id + user_id` e apagados imediatamente no logout, fechamento da aba ou bloqueio por inatividade (`RF-CLI-007`).
-   - Externalize 100% dos textos visíveis em arquivos `.arb` (`pt_BR`, `RNF-USA-003`) e utilize `intl` para formatar datas (`dd/MM/yyyy`) e moeda (`R$ 1.234,56`) em `pt_BR` (**nunca** represente valores monetários finais com aritmética binária imprecisa de `double`).
+   - **Internacionalização, alternância regional e zero hardcode de país (`ADR-0008`):** externalize 100% dos textos visíveis em arquivos `.arb` (iniciando com `pt_BR` no MVP e pronto para adicionar `es`, `en`, `fr`, etc. sem refatoração). **Nunca** fixe `R$`, `BRL`, `dd/MM/yyyy`, máscaras de CPF/CNPJ/CEP ou `CRO` nas telas — formate datas e moedas com `intl` usando o `locale` e `currency_code` efetivos (`coalesce(unit, tenant)`), renderize tipos/máscaras/rótulos (`label_key` com `fallback_label`) e exportações fiscais a partir do DTO tipado `localization` recebido no bootstrap, e invalide `sessionBootstrapProvider` imediatamente após o Administrador alternar a região em `PUT /api/v1/clinic/localization` (`RF-LOC-005`, `RN-LOC-004`; **nunca** use aritmética binária imprecisa de `double` para valores monetários finais).
 
 ## 5. Fluxo *Test-First* Comportamental e Regra Anti-Regressão (`ADR-0007`)
 
-1. **Onde aplicar *Test-First* na UI:** escreva primeiro *unit tests* (`ProviderContainer` + `mocktail`) e *widget tests* comportamentais para: (a) degradação modular com `MOD-FIN`/`MOD-SERV` ativos vs. desativados, (b) ocultação por sigilo clínico/RBAC (`RF-PER-005`), (c) regras regulatórias (CID-10 desmarcado por padrão, alerta de alergia) e (d) interceptor Dio (`401` / `403 MODULE_DISABLED`) + limpeza de rascunhos no logout. Não engesse testes em detalhes cosméticos de layout.
+1. **Onde aplicar *Test-First* na UI:** escreva primeiro *unit tests* (`ProviderContainer` + `mocktail`) e *widget tests* comportamentais para: (a) degradação modular com `MOD-FIN`/`MOD-SERV` ativos vs. desativados e alternância regional via `PUT /api/v1/clinic/localization`, (b) ocultação por sigilo clínico/RBAC (`RF-PER-005`), (c) regras regulatórias (CID-10 desmarcado por padrão, alerta de alergia) e (d) interceptor Dio (`401`, `403 MODULE_DISABLED`, `403 PASSWORD_EXPIRED`, `403 TENANT_READ_ONLY`, `403 TENANT_SUSPENDED`) + limpeza de rascunhos no logout. Não engesse testes em detalhes cosméticos de layout.
 2. **Regra Anti-Regressão:** nunca relaxe, pule (`skip: true`) ou remova asserções de testes aprovados para forçar o `flutter test` a passar.
 
 ## 6. Verificação Obrigatória Antes de Concluir Qualquer Tarefa

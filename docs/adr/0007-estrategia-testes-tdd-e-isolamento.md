@@ -2,7 +2,7 @@
 
 - **Status:** Aceito
 - **Data:** 2026-12-03
-- **Requisitos Relacionados:** `RF-MOD-002`, `RF-MOD-003`, `RF-MOD-004`, `RN-MOD-001`, `RN-PER-002`, `RN-PER-003`, `RN-AUD-001`, `RF-AGE-006`, `RF-CLN-005`, `RF-DOC-009`, `RNF-SEG-001`, `RNF-DES-001`, `RNF-ARQ-001`, `RNF-LEG-001`, `EP-01`, `US-01-03`, `US-01-05`
+- **Requisitos Relacionados:** `RF-MOD-002`, `RF-MOD-003`, `RF-MOD-004`, `RN-MOD-001`, `RN-MOD-004`, `RF-LOC-001`, `RF-LOC-002`, `RF-LOC-005`, `RN-LOC-001`, `RN-LOC-002`, `RN-LOC-003`, `RN-LOC-004`, `RN-PER-002`, `RN-PER-003`, `RN-AUD-001`, `RF-AGE-006`, `RF-CLN-005`, `RF-DOC-009`, `RNF-SEG-001`, `RNF-DES-001`, `RNF-ARQ-001`, `RNF-LEG-001`, `MOD-LOC-BR`, `EP-01`, `US-01-03`, `US-01-05`, `US-01-06`
 
 ---
 
@@ -26,8 +26,8 @@ Para toda história de negócio ou segurança, a ordem padrão de execução ser
 
 ### 2. Arquitetura de Testes no Backend Go (`services/api/`)
 
-1. **Testes Unitários (rápidos, sem I/O):**
-   - Cobrem regras puras de domínio: validação de CPF/CNPJ/CRO, grafo de dependências (`RF-MOD-002`), máquina de estados da consulta (`RN-AGE-002`), regime de caixa/estornos (`RN-IR-001`), verificação de alergia medicamentosa (`RN-DOC-003`), layout Carnê-Leão (`RF-IR-003`) e renderização PDF (`pdf.Renderer` com SHA-256 determinístico).
+1. **Testes Unitários e de Contrato de Localização (rápidos, sem I/O):**
+   - Cobrem regras puras de domínio: suíte obrigatória `RunCountryPackContractTests(t, pack)` (`RN-LOC-003`, `ADR-0008`) executada por `GENERIC`, `MOD-LOC-BR` e todo novo `MOD-LOC-<ISO>` (validação/normalização/formatação de documentos, erros estruturados `ValidationError`, suporte central a `PASSPORT`/`FOREIGN_ID`, `ClientMetadata(locale)` em múltiplos idiomas e capacidades opcionais), grafo de dependências (`RF-MOD-002`), máquina de estados da consulta (`RN-AGE-002`), regime de caixa/estornos (`RN-IR-001`), verificação de alergia medicamentosa (`RN-DOC-003`), exportadores fiscais (`TaxExportProvider` / Carnê-Leão `RF-IR-003`) e renderização PDF (`pdf.Renderer` com SHA-256 determinístico).
 2. **Testes de Integração com PostgreSQL Real (`testcontainers-go`):**
    - **Proibido mockar o PostgreSQL** para validar RLS, constraints `EXCLUDE USING gist`, triggers de imutabilidade ou queries `sqlc`.
    - A suíte sobe uma instância descartável de PostgreSQL aplicando as migrations reais do `goose` com as roles `odontobit_migrator` e `odontobit_app` (`ADR-0002`), validando obrigatoriamente:
@@ -35,19 +35,20 @@ Para toda história de negócio ou segurança, a ordem padrão de execução ser
      - **Imutabilidade Legal:** `UPDATE` e `DELETE` em `audit_logs`, `clinical_evolutions` assinadas, `clinical_evolution_addenda`, `clinical_documents`, `financial_receipts` e `document_verifications` são rejeitados pelo banco.
      - **Concorrência, Idempotência e Migrações:** agendamentos concorrentes (mesmo dentista, sala ou paciente) retornam `409 APPOINTMENT_CONFLICT` (`RF-AGE-006`); chamadas simultâneas ou repetidas com a mesma `Idempotency-Key` em `api_idempotency_keys` não duplicam pagamentos ou documentos; retries de `POST /internal/v1/tenants/provision` após falha simulada no Identity Platform completam a transição `DB_PROVISIONED` → `COMPLETED` sem duplicidade; e a suíte valida ciclicamente **`goose up` → `goose down` → `goose up`** para garantir migrações reversíveis e idempotentes.
 3. **Testes HTTP de Contrato e Segurança (`httptest` sobre Huma v2 + `chi` + Postgres real + fakes de IdP/GCS):**
-   - Todo endpoint protegido em `/api/v1/*` deve cobrir a matriz mínima de **5 cenários**:
+   - Todo endpoint protegido em `/api/v1/*` deve cobrir a matriz mínima de **6 cenários**:
      1. Sem token ou com sessão revogada → `401` (`AUTH_TOKEN_INVALID` / `SESSION_REVOKED`).
-     2. Módulo dono desativado no tenant → `403 MODULE_DISABLED`.
+     2. Módulo dono desativado no tenant (incluindo tentativas de acionar `tax-exports` ou extensões de um país cujo `MOD-LOC-<ISO>` não está ativo) → `403 MODULE_DISABLED`.
      3. Perfil sem permissão, sem sigilo clínico (ex.: Recepcionista tentando acessar `MOD-CLIN`) ou senha expirada (`403 PASSWORD_EXPIRED`) → `403 PERMISSION_DENIED` / `PASSWORD_EXPIRED`.
-     4. Isolamento entre tenants (Tenant A tentando acessar/mutar recurso por ID do Tenant B) → `404` / `403` sem vazamento de metadados.
-     5. *Happy path* + casos negativos e validação de contrato OpenAPI.
+     4. Ciclo de assinatura (`RN-MOD-004`): `403 TENANT_READ_ONLY` em rotas operacionais de escrita (garantindo liberação de `GET` e rotas *allowlisted* de exportação legal em `READ_ONLY`) e `403 TENANT_SUSPENDED` quando `PENDING_PAYMENT`/`SUSPENDED`.
+     5. Isolamento entre tenants (Tenant A tentando acessar/mutar recurso por ID do Tenant B) → `404` / `403` sem vazamento de metadados.
+     6. *Happy path* + casos negativos e validação de contrato OpenAPI.
 4. **Benchmarks de Desempenho (`RNF-DES-001`):**
    - Pipeline dedicado (staging/*nightly*) executa testes de carga/query plan validando os SLAs numéricos: busca incremental de pacientes ≤ **300 ms** com até 100.000 registros/tenant (`pg_trgm` sobre `full_name_normalized`) e p95 ≤ **400 ms** nas consultas críticas da agenda.
 
 ### 3. Arquitetura de Testes no Frontend Flutter (`apps/manager/`)
 
 1. **Unit Tests (`flutter_test` + `ProviderContainer` do Riverpod + `mocktail`):**
-   - Testam `sessionBootstrapProvider`, avaliação de `entitlements` e RBAC, interceptor Dio (`401`, `403 MODULE_DISABLED`, headers `X-Session-Id`/`X-Unit-Id`/`Idempotency-Key`), validadores de formulário e limpeza imediata de rascunhos locais no logout/timeout (`RNF-DIS-002`).
+   - Testam `sessionBootstrapProvider`, avaliação de `entitlements`, `localization` (`ClientLocalizationMetadata`) e RBAC, interceptor Dio (`401`, `403 MODULE_DISABLED`, `403 PASSWORD_EXPIRED`, `403 TENANT_READ_ONLY`, `403 TENANT_SUSPENDED`, headers `X-Session-Id`/`X-Unit-Id`/`Idempotency-Key`), validadores de formulário e limpeza imediata de rascunhos locais no logout/timeout (`RNF-DIS-002`).
 2. **Widget Tests Comportamentais (rápidos, sem navegador):**
    - Mockando o cliente gerado em `lib/generated/`, validam:
      - **Degradação modular (`RNF-ARQ-001`):** Shell, Dashboard, Checkout e Aprovação de Orçamento com `MOD-FIN` e `MOD-SERV` **ativos vs. desativados** (menus, abas, botões e cards de módulos desativados não aparecem na árvore de widgets).
@@ -72,5 +73,5 @@ Para toda história de negócio ou segurança, a ordem padrão de execução ser
 
 ## Consequências
 
-- **Positivas:** validação real de RLS, triggers e concorrência no PostgreSQL; contrato executável para agentes no ciclo *Contract → Red → Green*; menor custo de manutenção que E2E pesado; e garantia contínua de degradação graciosa dos 15 módulos.
+- **Positivas:** validação real de RLS, triggers e concorrência no PostgreSQL; contrato executável para agentes no ciclo *Contract → Red → Green*; menor custo de manutenção que E2E pesado; e garantia contínua de degradação graciosa dos 16 módulos (incluindo alternância e fallback `GENERIC` vs. `MOD-LOC-<ISO>`).
 - **Trade-offs / Atenções:** o ambiente local e o CI precisam suportar Docker (ou instância PostgreSQL de teste) para rodar a suíte de integração do `services/api/`; testes de integração devem ser mantidos rápidos (reutilizando o container Postgres por pacote com isolamento por tenant/transação ou *truncate* controlado).

@@ -12,22 +12,22 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
 - **Objetivo:** Padronizar procedimentos, exames e consultas odontológicas (com código TUSS, duração e escopo anatômico) e manter a tabela de preços particular vigente da clínica.
 - **Requisitos cobertos:** `RF-SRV-001`, `RF-SRV-002`, `RF-SRV-003`, `RF-SRV-004` *(1 tabela vigente no MVP)*, `RN-SRV-001`, `RN-SRV-002`.
 
-### `US-05-01` — Catálogo de Consultas, Procedimentos e Exames (TUSS e Escopo Anatômico)
+### `US-05-01` — Catálogo de Consultas, Procedimentos e Exames (Códigos Externos e Escopo Anatômico)
 - **Prioridade:** `P1` | **Tamanho:** `M`
-- **História:** Como **Administrador da Clínica**, quero cadastrar e manter o catálogo de consultas, procedimentos odontológicos e exames (com código interno, código TUSS, especialidade, duração padrão e escopo anatômico), para padronizar agendamentos, orçamentos e solicitações de exames.
+- **História:** Como **Administrador da Clínica**, quero cadastrar e manter o catálogo de consultas, procedimentos odontológicos e exames (com código interno, código externo opcional conforme catálogo do país, especialidade, duração padrão e escopo anatômico), para padronizar agendamentos, orçamentos e solicitações de exames.
 - **Rastreabilidade:** `RF-SRV-001`, `RF-SRV-002`, `RF-SRV-003`
 - **Critérios de Aceite:**
-  1. Suporta classificação por tipo (`Consulta`, `Procedimento`, `Exame`, `Pacote/Combo`), especialidade odontológica, código TUSS e duração média em minutos.
+  1. Suporta classificação por tipo (`Consulta`, `Procedimento`, `Exame`, `Pacote/Combo`), especialidade odontológica, código externo (`external_code_system` + `external_code`, ex.: TUSS quando `MOD-LOC-BR` ativo), `fiscal_metadata_json` validado pelo `CountryPack` e duração média em minutos.
   2. Define escopo anatômico de aplicação (`Dente`, `Face(s)`, `Arcada`, `Quadrante` ou `Geral`).
   3. Itens inativados deixam de aparecer em novos agendamentos/orçamentos sem alterar registros históricos.
 
-### `US-05-02` — Carga Inicial da Tabela de Referência TUSS Odontológica
+### `US-05-02` — Carga Inicial da Tabela de Referência de Procedimentos (`procedure_reference_catalog`)
 - **Prioridade:** `P2` | **Tamanho:** `P`
-- **História:** Como **Administrador da Clínica**, quero contar com uma base pré-carregada de procedimentos e exames odontológicos no padrão TUSS para ativar apenas os que minha clínica oferece, evitando cadastro manual do zero.
-- **Rastreabilidade:** `RF-SRV-002`, `RN-SRV-002`, `RNF-LEG-002`
+- **História:** Como **Administrador da Clínica**, quero contar com uma base pré-carregada de procedimentos e exames odontológicos do catálogo oficial suportado pelo meu país (ex.: TUSS no `MOD-LOC-BR`) para ativar apenas os que minha clínica oferece, evitando cadastro manual do zero.
+- **Rastreabilidade:** `RF-SRV-002`, `RN-SRV-002`, `RN-LOC-001`, `RNF-LEG-002`
 - **Critérios de Aceite:**
-  1. Ao ativar `MOD-SERV`, o tenant pode importar/habilitar itens a partir do pacote versionado da tabela TUSS odontológica.
-  2. Permite busca rápida por código TUSS ou descrição e ativação individual ou por especialidade.
+  1. Ao ativar `MOD-SERV`, o tenant pode importar/habilitar itens a partir de `procedure_reference_catalog` filtrada pelos `reference_catalog_systems` do `CountryPack` ativo (ex.: `TUSS` no `MOD-LOC-BR`), ou operar com catálogo 100% próprio em modo `GENERIC`.
+  2. Permite busca rápida por código ou descrição e ativação individual ou por especialidade.
 
 ### `US-05-03` — Tabela de Preços Particular Vigente
 - **Prioridade:** `P1` | **Tamanho:** `P`
@@ -58,12 +58,12 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
 
 ### `US-06-02` — Evolução Clínica Imutável Pós-Assinatura e Adendos
 - **Prioridade:** `P0` | **Tamanho:** `M`
-- **História:** Como **Cirurgião-Dentista**, quero registrar a evolução clínica de cada atendimento (com rascunho resiliente) e finalizá-la/assiná-la tornando-a imutável, para garantir validade médico-legal conforme as normas do CFO.
-- **Rastreabilidade:** `RF-CLN-004`, `RF-CLN-005`, `RNF-LEG-001`, `RNF-DIS-002`
+- **História:** Como **Cirurgião-Dentista**, quero registrar a evolução clínica de cada atendimento (com rascunho resiliente) e finalizá-la/assiná-la tornando-a imutável, para garantir validade médico-legal conforme a legislação do país.
+- **Rastreabilidade:** `RF-CLN-004`, `RF-CLN-005`, `RN-LOC-006`, `RNF-LEG-001`, `RNF-DIS-002`
 - **Critérios de Aceite:**
   1. Permite registrar queixa principal, exame clínico, procedimentos realizados (do catálogo `MOD-SERV` ou texto livre se desativado), observações e anexos vinculados à consulta/paciente.
   2. Rascunhos em digitação são salvos localmente de forma temporária para evitar perda em oscilações breves de rede (`RNF-DIS-002`).
-  3. Após *Finalizar/Assinar Evolução* (identificada com nome, CRO e data/hora), o texto torna-se estritamente imutável; correções posteriores só podem ser feitas via **Adendo/Retificação** datado e identificado.
+  3. Após *Finalizar/Assinar Evolução* (identificada com nome, licença profissional formatada pelo `CountryPack` — ex.: CRO no `MOD-LOC-BR` — e data/hora), o texto torna-se estritamente imutável; correções posteriores só podem ser feitas via **Adendo/Retificação** datado e identificado.
   4. Perfis sem permissão de acesso clínico (`RN-PER-003` / `RF-PER-005`) não visualizam evoluções nem endpoints da API.
 
 ### `US-06-03` — Odontograma Gráfico Interativo (FDI Permanente e Decídua)
@@ -101,45 +101,45 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
 - **Critérios de Aceite:**
   1. Permite cadastrar medicamentos e criar **kits/protocolos favoritos** (ex.: *Pós-operatório Exodontia*) inseríveis em 1 clique e editáveis antes da emissão.
   2. Exibe alerta visual explícito antes da emissão caso o princípio ativo conste nas alergias registradas do paciente (`RN-DOC-003`).
-  3. Restrito a usuários cadastrados como Cirurgião-Dentista com CRO ativo (`RN-DOC-001`); gera documento com cabeçalho da clínica e dados/CRO do profissional.
+  3. Restrito a usuários cadastrados como Cirurgião-Dentista com registro/licença profissional ativa (`RN-DOC-001`); gera PDF com cabeçalho da clínica e licença formatada pelo `CountryPack` ativo (ex.: CRO no `MOD-LOC-BR`).
 
-### `US-07-02` — Receituário de Controle Especial e Antimicrobianos (2 Vias ANVISA)
+### `US-07-02` — Receituário de Controle Especial e Antimicrobianos (Regulamentação Local — 2 Vias ANVISA no `MOD-LOC-BR`)
 - **Prioridade:** `P0` | **Tamanho:** `M`
-- **História:** Como **Cirurgião-Dentista**, quero emitir receitas de controle especial e antimicrobianos automaticamente formatadas em 2 vias conforme normas da ANVISA, para evitar recusas em farmácias e garantir conformidade sanitária.
-- **Rastreabilidade:** `RF-DOC-002`, `RN-DOC-001`, `RN-DOC-003`
+- **História:** Como **Cirurgião-Dentista**, quero emitir receitas de controle especial e antimicrobianos formatadas conforme a regulamentação sanitária do meu pacote de país (no Brasil, 2 vias ANVISA via `MOD-LOC-BR`), para evitar recusas em farmácias e garantir conformidade sanitária.
+- **Rastreabilidade:** `RF-DOC-002`, `RN-DOC-001`, `RN-DOC-003`, `RN-LOC-002`
 - **Critérios de Aceite:**
-  1. Gera automaticamente **1ª Via (Retenção na Farmácia)** e **2ª Via (Orientação ao Paciente)** no layout regulamentar (Portaria 344/98 e RDC de antimicrobianos).
+  1. Habilitado quando o `CountryPack` ativo implementar `ControlledPrescriptionProvider` (no `MOD-LOC-BR`: gera automaticamente **1ª Via — Retenção na Farmácia** e **2ª Via — Orientação ao Paciente** conforme Portaria 344/98 e RDC de antimicrobianos); quando o país ativo não suportar esse layout (ex.: `GENERIC`), a opção é ocultada na UI e a rota específica retorna `403 MODULE_DISABLED` (`RN-LOC-002`).
   2. Inclui campos obrigatórios de identificação do emitente, endereço completo do paciente, validade da receita e quadros de identificação do comprador e do fornecedor.
-  3. Aplica a mesma verificação de alergias (`RN-DOC-003`) e restrição de CRO ativo (`RN-DOC-001`).
+  3. Aplica a mesma verificação de alergias (`RN-DOC-003`) e restrição de licença profissional ativa (`RN-DOC-001`).
 
 ### `US-07-03` — Emissão de Atestados Odontológicos com Controle Ético de CID-10
 - **Prioridade:** `P0` | **Tamanho:** `P`
-- **História:** Como **Cirurgião-Dentista**, quero emitir atestados odontológicos de afastamento (em horas ou dias) com inclusão estritamente opcional e autorizada de CID-10, para atender o paciente respeitando o Código de Ética Odontológica e a LGPD.
+- **História:** Como **Cirurgião-Dentista**, quero emitir atestados odontológicos de afastamento (em horas ou dias) com inclusão estritamente opcional e autorizada de CID-10, para atender o paciente respeitando o sigilo clínico e a privacidade.
 - **Rastreabilidade:** `RF-DOC-004`, `RN-DOC-001`, `RN-DOC-002`
 - **Critérios de Aceite:**
   1. Permite informar período de afastamento (horas ou dias corridos), data/hora do atendimento e texto padronizado/personalizável.
   2. O campo **CID-10** inicia sempre vazio/desmarcado e só é incluído no documento quando o dentista marca explicitamente a autorização do paciente (`RN-DOC-002`), imprimindo a declaração de autorização correspondente.
-  3. Restrito a Cirurgião-Dentista com CRO ativo (`RN-DOC-001`).
+  3. Restrito a Cirurgião-Dentista com registro/licença profissional ativa (`RN-DOC-001`).
 
 ### `US-07-04` — Emissão de Solicitações de Exames Complementares
 - **Prioridade:** `P0` | **Tamanho:** `M`
 - **História:** Como **Cirurgião-Dentista**, quero emitir solicitações estruturadas de exames de imagem, laboratoriais ou anatomopatológicos (usando o catálogo de exames, kits favoritos ou texto livre) e acompanhar seu status até o recebimento do resultado, para agilizar o diagnóstico complementar.
 - **Rastreabilidade:** `RF-DOC-010`, `RN-DOC-001`
 - **Critérios de Aceite:**
-  1. Suporta seleção de exames do catálogo `MOD-SERV` (com código TUSS quando ativo), kits favoritos de exames (ex.: *Pré-operatório Cirurgia Oral*, *Planejamento de Implantes*) ou descrição livre.
+  1. Suporta seleção de exames do catálogo `MOD-SERV` (com código externo do país quando ativo, ex.: TUSS), kits favoritos de exames (ex.: *Pré-operatório Cirurgia Oral*, *Planejamento de Implantes*) ou descrição livre.
   2. Contempla indicação/justificativa clínica, região/dente(s) opcionais, especificações técnicas (ex.: DICOM/PDF), caráter (`Eletivo`/`Urgência`), CID-10 opcional e clínica/laboratório parceiro sugerido (opcional).
   3. Mantém status do pedido (`Solicitado`, `Resultado Anexado`, `Avaliado`) com atalho para anexar o exame recebido na ficha do paciente.
-  4. Emissão restrita a Cirurgião-Dentista com CRO ativo (`RN-DOC-001`).
+  4. Emissão restrita a Cirurgião-Dentista com registro/licença profissional ativa (`RN-DOC-001`).
 
 ### `US-07-05` — Declarações, Templates com Variáveis, Formatos de Impressão e Histórico Imutável
 - **Prioridade:** `P1` | **Tamanho:** `M`
-- **História:** Como **Dentista ou Recepcionista**, quero emitir declarações de comparecimento e declarações genéricas a partir de modelos com variáveis dinâmicas, imprimir em A4/A5/papel timbrado e consultar o histórico imutável de todos os documentos emitidos, para padronizar a comunicação clínica e administrativa.
-- **Rastreabilidade:** `RF-DOC-005`, `RF-DOC-006`, `RF-DOC-007`, `RF-DOC-009`, `RN-DOC-001`, `RN-CLI-001`
+- **História:** Como **Dentista ou Recepcionista**, quero emitir declarações de comparecimento e declarações genéricas a partir de modelos com variáveis dinâmicas, imprimir nos formatos de papel do meu país (ou papel timbrado) e consultar o histórico imutável de todos os documentos emitidos, para padronizar a comunicação clínica e administrativa.
+- **Rastreabilidade:** `RF-DOC-005`, `RF-DOC-006`, `RF-DOC-007`, `RF-DOC-009`, `RN-DOC-001`, `RN-CLI-001`, `RN-LOC-006`
 - **Critérios de Aceite:**
   1. Declaração de comparecimento preenche automaticamente paciente (ou acompanhante) e horários de entrada/saída a partir do check-in/checkout da agenda; recepcionistas com permissão RBAC podem emiti-la.
-  2. Permite criar/editar templates de declarações genéricas, encaminhamentos e orientações pós-operatórias com variáveis dinâmicas (`{{paciente.nome}}`, `{{clinica.nome}}`, `{{dentista.cro}}`, etc.).
-  3. Suporta impressão/PDF em **A4**, **A5** e modo **papel timbrado físico** (ocultando cabeçalho/logo), gerando QR Code de verificação de autenticidade e opção de compartilhamento do PDF.
-  4. Todo documento emitido fica arquivado em snapshot/PDF imutável no prontuário (reimpressões marcadas como *2ª via*), preservando os dados da clínica da data de emissão (`RN-CLI-001`).
+  2. Permite criar/editar templates de declarações genéricas, encaminhamentos e orientações pós-operatórias com variáveis canônicas agnósticas (`{{paciente.nome}}`, `{{paciente.documento}}`, `{{clinica.nome}}`, `{{dentista.registro_profissional}}`, etc.).
+  3. Suporta impressão/PDF nos formatos de `SupportedPaperSizes()` do `CountryPack` ativo (**A4**, **A5**, **US Letter**, **Half-Letter** ou **papel timbrado físico** sem cabeçalho), gerando QR Code de verificação de autenticidade e opção de compartilhamento do PDF.
+  4. Todo documento emitido fica arquivado em snapshot/PDF imutável no bucket legal WORM (retenção via `CompliancePolicy.RetentionYears`), com reimpressões marcadas como *2ª via* e preservação dos dados da clínica da data de emissão (`RN-CLI-001`).
 
 ---
 
@@ -153,20 +153,20 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
 
 ### `US-08-01` — Cadastro de Contas Financeiras e Plano de Contas Odontológico
 - **Prioridade:** `P1` | **Tamanho:** `P`
-- **História:** Como **Administrador ou Dentista Autônomo**, quero configurar minhas contas/caixas e um plano de contas odontológico já sinalizando quais despesas são dedutíveis no Livro Caixa, para classificar corretamente entradas e saídas desde o início.
-- **Rastreabilidade:** `RF-FIN-001`, `RF-FIN-002`, `RF-IR-001`
+- **História:** Como **Administrador ou Dentista Autônomo**, quero configurar minhas contas/caixas multi-moeda e um plano de contas odontológico (com metadados fiscais locais quando aplicável), para classificar corretamente entradas e saídas desde o início.
+- **Rastreabilidade:** `RF-FIN-001`, `RF-FIN-002`, `RF-IR-001`, `RN-LOC-005`
 - **Critérios de Aceite:**
-  1. Permite cadastrar contas (Caixa Recepção, Conta Bancária, Maquininha/PIX) com saldo inicial, saldo atual em tempo real e transferências entre contas.
-  2. Fornece plano de contas padrão odontológico editável, com vínculo opcional de cada categoria de despesa à **Natureza de Despesa Dedutível da Receita Federal** (Carnê-Leão).
+  1. Permite cadastrar contas (Caixa Recepção, Conta Bancária, Adquirente/Cartão) com `currency_code` (imutável após primeira movimentação), saldo inicial, saldo atual em tempo real e transferências internas exclusivamente entre contas de mesma moeda (`409 CURRENCY_MISMATCH` se moedas distintas).
+  2. Fornece plano de contas padrão odontológico editável, com `tax_metadata_json` validado pelo `CountryPack` ativo (no `MOD-LOC-BR`, vínculo opcional de despesas à **Natureza de Despesa Dedutível** do Carnê-Leão).
 
 ### `US-08-02` — Contas a Receber, Recebimentos, Parcelamento e Recibo Odontológico
 - **Prioridade:** `P1` | **Tamanho:** `G`
 - **História:** Como **Recepcionista ou Gestor Financeiro**, quero lançar contas a receber (manuais ou a partir de orçamentos aprovados), registrar pagamentos parciais/parcelados em múltiplos meios e emitir Recibo Odontológico numerado, para controlar o faturamento com segurança.
-- **Rastreabilidade:** `RF-FIN-005`, `RF-FIN-006`, `RF-FIN-007`, `RF-FIN-008`, `RN-PAC-001`
+- **Rastreabilidade:** `RF-FIN-005`, `RF-FIN-006`, `RF-FIN-007`, `RF-FIN-008`, `RN-PAC-001`, `RN-LOC-005`
 - **Critérios de Aceite:**
-  1. Permite criar lançamentos à vista ou parcelados (manuais ou gerados a partir de orçamento aprovado no `MOD-CLIN`), informando pagador (CPF obrigatório para recibo/Carnê-Leão) e beneficiário (paciente).
-  2. Registra recebimentos em Dinheiro, PIX, Cartão Débito/Crédito, Boleto, Transferência ou pagamento misto.
-  3. Gera e imprime **Recibo Odontológico** numerado (A4/A5/PDF) contendo CPF/CNPJ e CRO da clínica/dentista, CPF do pagador e do beneficiário, descrição e valor por extenso.
+  1. Permite criar lançamentos à vista ou parcelados na moeda efetiva da unidade (manuais ou gerados a partir de orçamento aprovado no `MOD-CLIN`), informando pagador e beneficiário (com validação documental segundo `CountryPack` — ex.: CPF no `MOD-LOC-BR`).
+  2. Registra recebimentos nos meios universais e nos meios específicos expostos por `SupportedPaymentMethods()` do `CountryPack` ativo (ex.: PIX e Boleto no `MOD-LOC-BR`) ou pagamento misto, exigindo mesma moeda entre pagamento e conta.
+  3. Gera e imprime **Recibo Odontológico** numerado nos formatos de papel do `CountryPack` contendo `tax_id` e licença formatada da clínica/dentista, documentos do pagador e beneficiário, descrição e valor na moeda do pagamento (com valor por extenso quando `AmountSpeller` disponível).
   4. Estorno ou exclusão de lançamento liquidado exige permissão específica + justificativa obrigatória, ficando registrado em auditoria.
 
 ### `US-08-03` — Contas a Pagar e Despesas Recorrentes
@@ -186,14 +186,15 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
   2. Permite filtrar por período, conta, categoria, forma de pagamento, profissional e classificação *Dedutível / Não Dedutível*.
   3. Exporta o **Livro Caixa** formatado em PDF (com cabeçalho da clínica) e CSV.
 
-### `US-08-05` — Validador Pré-Exportação e Exportação para Carnê-Leão Web (IRPF)
+### `US-08-05` — Engine Genérica `tax_exports` e Exportação Carnê-Leão Web (`MOD-LOC-BR`)
 - **Prioridade:** `P1` | **Tamanho:** `G`
-- **História:** Como **Cirurgião-Dentista Pessoa Física**, quero validar minhas movimentações do mês e exportar o arquivo pronto para importação no **Carnê-Leão Web (e-CAC / Receita Federal)**, para reduzir horas de digitação manual e evitar erros na declaração do IRPF.
-- **Rastreabilidade:** `RF-IR-001`, `RF-IR-002`, `RF-IR-003`, `RN-IR-001`, `RN-IR-002`, `RN-IR-003`
+- **História:** Como **Cirurgião-Dentista Pessoa Física no Brasil (`MOD-LOC-BR`)**, quero validar minhas movimentações do mês e exportar o arquivo pronto para importação no **Carnê-Leão Web (e-CAC / Receita Federal)** por meio da engine genérica de exportações fiscais, para reduzir horas de digitação manual mantendo o `MOD-FIN` agnóstico para futuros países.
+- **Rastreabilidade:** `RF-IR-001`, `RF-IR-002`, `RF-IR-003`, `RN-IR-001`, `RN-IR-002`, `RN-IR-003`, `RN-LOC-002`
 - **Critérios de Aceite:**
-  1. **Validador pré-exportação** aponta todas as pendências da competência (recebimentos PF sem CPF do pagador ou do beneficiário, CPFs inválidos, despesas dedutíveis sem natureza fiscal mapeada) com atalho direto para correção.
-  2. Considera exclusivamente valores efetivamente recebidos/pagos na competência (`RN-IR-001`), separando por CPF/CRO do profissional quando houver rateio de consultório compartilhado (`RN-IR-002`).
-  3. Gera arquivo CSV/TXT no layout oficial de importação em lote do **Carnê-Leão Web** + relatório conferência em PDF/CSV, exibindo o aviso legal de conferência contábil (`RN-IR-003`).
+  1. `MOD-FIN` expõe rotas agnósticas (`GET /api/v1/financial/tax-exports`, `POST /api/v1/financial/tax-exports/{exportType}/validate` e `/export`) e persiste o histórico na tabela genérica `tax_exports`, despachando a execução ao `TaxExportProvider` do `CountryPack` ativo; chamadas com `exportType=br-carne-leao` quando `MOD-LOC-BR` não está ativo retornam `403 MODULE_DISABLED` (`RN-LOC-002`).
+  2. No `MOD-LOC-BR`, o **validador pré-exportação** aponta todas as pendências da competência (recebimentos PF sem CPF do pagador ou do beneficiário, CPFs inválidos, despesas dedutíveis sem natureza fiscal mapeada) com atalho direto para correção.
+  3. Considera exclusivamente valores efetivamente recebidos/pagos na competência (`RN-IR-001`), separando por CPF/CRO do profissional quando houver rateio de consultório compartilhado (`RN-IR-002`).
+  4. Gera arquivo CSV/TXT no layout oficial de importação em lote do **Carnê-Leão Web** + relatório conferência em PDF/CSV, exibindo o aviso legal de conferência contábil (`RN-IR-003`).
 
 ---
 

@@ -25,6 +25,7 @@ Fonte: `docs/especificacao-funcional/01-visao-geral-e-arquitetura-modular.md`.
 | `MOD-AUD` | Auditoria Avançada & Compliance | Opcional |
 | `MOD-REL` | Relatórios & Business Intelligence | Opcional |
 | `MOD-MULTI` | Multi-Unidade / Rede de Clínicas | Opcional |
+| `MOD-LOC-BR` | Localização & Conformidade Brasil *(família extensível `MOD-LOC-<ISO>`, com fallback `GENERIC` no `MOD-CORE`)* | Opcional (País) |
 
 ---
 
@@ -32,7 +33,7 @@ Fonte: `docs/especificacao-funcional/01-visao-geral-e-arquitetura-modular.md`.
 
 | Documento | Prefixos Atuais | Observações |
 | :--- | :--- | :--- |
-| `01-visao-geral-e-arquitetura-modular.md` | `RF-MOD`, `RN-MOD` | Modularização, entitlements e degradação graciosa |
+| `01-visao-geral-e-arquitetura-modular.md` | `RF-MOD`, `RN-MOD`, `RF-LOC`, `RN-LOC` | Modularização, entitlements, degradação graciosa e arquitetura multi-país (`MOD-LOC-<ISO>`) |
 | `02-nucleo-clinica-usuarios-auditoria.md` | `RF-CLI`, `RN-CLI`, `RF-USR`, `RF-PER`, `RN-PER`, `RF-AUD`, `RN-AUD` | `RF-PER`/`RN-PER` referem-se a **Perfis de Acesso (RBAC)** |
 | `03-pacientes-prontuario-e-documentos.md` | `RF-PAC`, `RN-PAC`, `RF-CLN`, `RF-DOC`, `RN-DOC` | Cadastro de pacientes, prontuário, odontograma e documentos |
 | `04-agenda-consultas-e-crm.md` | `RF-AGE`, `RN-AGE`, `RF-CON`, `RF-CRM`, `RN-CRM` | Calendário, ciclo de consultas e CRM |

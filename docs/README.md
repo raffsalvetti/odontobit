@@ -39,6 +39,7 @@ Este diretório centraliza a documentação oficial do **OdontoBit**, um sistema
 | :-: | :--- | :--- |
 | — | [Modelagem de Dados do MVP (PostgreSQL + RLS)](arquitetura/modelo-de-dados-mvp.md) | DER do MVP (`EP-01` a `EP-09`), tabelas por módulo, chaves compostas com `tenant_id`, políticas PostgreSQL RLS, triggers de imutabilidade e índices |
 | — | [Contratos de API REST e Workflow OpenAPI 3.1 (MVP)](arquitetura/contratos-api-mvp.md) | Workflow *Types-First* com Huma v2 (`docs/api/openapi.yaml` + `swagger_parser` 3.1), erros RFC 9457, handoff `Cloud Tasks → Cloud Run` e mapa de endpoints |
+| — | [Guia e Template de Módulos de Localização (`MOD-LOC-<ISO>`)](arquitetura/guia-modulos-localizacao.md) | Contratos `CountryPack` e capacidades opcionais (ISP), schema tipado de `ClientLocalizationMetadata`, erros estruturados e passo a passo para novos países |
 | `0001` | [ADR-0001: Arquitetura GCP e Onboarding via Firebase](adr/0001-arquitetura-gcp-cloud-run-go-e-onboarding-firebase.md) | Região `southamerica-east1`, Cloud Run (Go), Cloud SQL (fonte única), Firebase Onboarding, `BillingProvider` agnóstico e Cloud Tasks |
 | `0002` | [ADR-0002: Multi-Tenancy com PostgreSQL RLS](adr/0002-multi-tenancy-postgresql-rls.md) | Banco/schema compartilhados, `tenant_id` + `unit_id`, `SET LOCAL app.tenant_id` e role sem `BYPASSRLS` |
 | `0003` | [ADR-0003: Identity Platform, RBAC e Sessões Imediatas](adr/0003-autenticacao-identity-platform-rbac-e-sessoes.md) | Custom Claims enxutos (< 200B), validação imediata no PostgreSQL e interface plugável para Memorystore |
@@ -46,6 +47,7 @@ Este diretório centraliza a documentação oficial do **OdontoBit**, um sistema
 | `0005` | [ADR-0005: Cloud Storage e PDFs Server-Side Imutáveis](adr/0005-storage-gcs-signed-urls-e-pdfs-server-side.md) | GCS privado via Signed URLs, renderização server-side em Go, SHA-256, QR Code e preparação ICP-Brasil |
 | `0006` | [ADR-0006: Frontend Flutter Web Modular](adr/0006-frontend-flutter-web-modular-riverpod-gorouter.md) | Flutter Web no Firebase Hosting, *feature-first* espelhando `MOD-*`, Riverpod, GoRouter, Dio e codegen `swagger_parser` (Retrofit + Freezed) |
 | `0007` | [ADR-0007: Estratégia de Testes Automatizados e ATDD](adr/0007-estrategia-testes-tdd-e-isolamento.md) | Fluxo *Contract → Red → Green*, `testcontainers-go` com PostgreSQL real (RLS/triggers/concorrência), matriz de segurança HTTP e Widget Tests ON/OFF |
+| `0008` | [ADR-0008: Arquitetura Global-Ready e Módulos de Localização (`MOD-LOC-<ISO>`)](adr/0008-arquitetura-global-ready-e-modulos-de-localizacao.md) | Núcleo 100% agnóstico de país com fallback `GENERIC`, interface canônica `CountryPack`, primeiro pacote `MOD-LOC-BR`, suporte a estrangeiros (`PASSPORT`) e i18n/l10n dinâmica |
 
 ---
 
