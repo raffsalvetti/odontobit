@@ -1,6 +1,6 @@
 # Modelagem de Dados do MVP (PostgreSQL + RLS)
 
-Este documento define o modelo lógico/físico inicial do **Cloud SQL (PostgreSQL)** para a **Release 1 (MVP — `EP-01` a `EP-09`)**, em conformidade com a [Especificação Funcional](../especificacao-funcional/01-visao-geral-e-arquitetura-modular.md), o [Backlog MVP](../mvp/01-escopo-e-roadmap-mvp.md) e as decisões [ADR-0001](../adr/0001-arquitetura-gcp-cloud-run-go-e-onboarding-firebase.md) a [ADR-0005](../adr/0005-storage-gcs-signed-urls-e-pdfs-server-side.md).
+Este documento define o modelo lógico/físico inicial do **Cloud SQL (PostgreSQL)** para a **Release 1 (MVP — `EP-01` a `EP-09`)**, em conformidade com a [Especificação Funcional](../especificacao-funcional/01-visao-geral-e-arquitetura-modular.md), o [Backlog MVP](../mvp/01-escopo-e-roadmap-mvp.md) e as decisões [ADR-0001](../adr/0001-arquitetura-gcp-cloud-run-go-e-onboarding-firebase.md) a [ADR-0007](../adr/0007-estrategia-testes-tdd-e-isolamento.md).
 
 ---
 
@@ -24,7 +24,7 @@ Este documento define o modelo lógico/físico inicial do **Cloud SQL (PostgreSQ
 
 - `odontobit_migrator`: usada exclusivamente pelo `goose` nas migrações CI/CD.
 - `odontobit_app`: usada pelo serviço Go no Cloud Run (`NOSUPERUSER NOBYPASSRLS`).
-- `odontobit_provisioner`: usada exclusivamente no fluxo interno autenticado `POST /internal/v1/tenants/provision` (`ADR-0001`).
+- `odontobit_provisioner`: usada exclusivamente pelo pool isolado das rotas internas autenticadas via OIDC em `/internal/v1/*` (`POST /internal/v1/tenants/provision`, `PUT /internal/v1/tenants/{tenantId}/entitlements` e `POST /internal/v1/audit/auth-events` — `ADR-0001`, `ADR-0002`).
 
 ### 2.2. Template de Política RLS (aplicado a toda tabela com `tenant_id`)
 
@@ -43,12 +43,13 @@ CREATE POLICY tenant_isolation ON <tabela>
 
 ### 2.3. Triggers de Imutabilidade Legal
 
-Cinco tabelas exigem proteção física contra mutação/exclusão mesmo via SQL da aplicação:
+Seis tabelas exigem proteção física contra mutação/exclusão mesmo via SQL da aplicação:
 1. **`audit_logs` (`RN-AUD-001`):** `REVOKE UPDATE, DELETE` para `odontobit_app` + trigger `BEFORE UPDATE OR DELETE` levantando exceção (*append-only*).
 2. **`clinical_evolutions` (`RF-CLN-005`, `RNF-LEG-001`):** trigger `BEFORE UPDATE OR DELETE` bloqueia alteração ou exclusão quando `OLD.signed_at IS NOT NULL` (correções entram apenas em `clinical_evolution_addenda`).
 3. **`clinical_evolution_addenda` (`RF-CLN-005`, `RNF-LEG-001`):** trigger `BEFORE UPDATE OR DELETE` impede alteração ou exclusão após criação.
 4. **`clinical_documents` (`RF-DOC-009`, `RN-CLI-001`):** trigger `BEFORE UPDATE OR DELETE` impede alteração do `gcs_pdf_path`, `sha256_hash`, `snapshot_json` e `issued_at`.
 5. **`financial_receipts` (`RF-FIN-007`, `RN-CLI-001`):** trigger `BEFORE UPDATE OR DELETE` garante imutabilidade do recibo numerado emitido, seu `sha256_hash`, `snapshot_json` e `gcs_pdf_path`.
+6. **`document_verifications` (`RF-DOC-007`, `ADR-0002`, `ADR-0005`):** `REVOKE UPDATE, DELETE` para `odontobit_app` + trigger `BEFORE UPDATE OR DELETE` + `WITH CHECK` de `tenant_id` na inserção, impedindo que qualquer tenant sobrescreva ou invalide códigos de verificação alheios.
 
 ---
 
@@ -108,8 +109,8 @@ erDiagram
 
 | Tabela | RLS | Colunas Principais | Notas e Regras |
 | :--- | :---: | :--- | :--- |
-| `tenants` | Especial* | `id (PK)`, `slug (UK)`, `plan_code`, `status`, `person_type (PF/PJ)`, `created_at`, `updated_at` | `*` Lida pelo tenant atual via `id = app.tenant_id`. |
-| `provisioning_requests` | Não (interno) | `idempotency_key (PK)`, `onboarding_id (UK)`, `tenant_id`, `status`, `payload_json`, `created_at` | Garante idempotência do Cloud Tasks (`ADR-0001`). |
+| `tenants` | Especial* | `id (PK)`, `slug (UK)`, `plan_code`, `status`, `person_type (PF/PJ)`, `password_policy_json`, `password_expiration_days (nullable)`, `created_at`, `updated_at` | `*` Lida pelo tenant atual via `id = app.tenant_id`. `password_expiration_days = NULL` por padrão (NIST SP 800-63B — `RF-USR-004`, `ADR-0003`). |
+| `provisioning_requests` | Não (interno) | `idempotency_key (PK)`, `onboarding_id (UK)`, `tenant_id`, `status (PENDING/DB_PROVISIONED/COMPLETED)`, `payload_json`, `created_at`, `updated_at` | Garante idempotência e recuperação de falhas parciais entre PostgreSQL e Identity Platform (`ADR-0001`). |
 | `tenant_entitlements` | Sim | `(tenant_id, module_code) PK`, `contracted_enabled`, `operational_enabled`, `limits_json`, `valid_until`, `updated_at` | Módulo efetivo = `contracted_enabled AND operational_enabled` (`RF-MOD-001`, `RF-MOD-006`). |
 | `units` | Sim | `(tenant_id, id) PK`, `name`, `is_default`, `timezone`, `slot_minutes`, `default_appt_minutes`, `inactivity_timeout_min`, `operating_hours_json`, `status` | 1 unidade padrão criada no provisionamento (`RF-CLI-005`, `RF-CLI-007`). |
 | `clinic_profiles` | Sim | `(tenant_id, unit_id) PK`, `legal_name`, `trade_name`, `cpf_cnpj`, `municipal_reg`, `state_reg`, `tax_regime`, `cro_cl`, `cnes`, `sanitary_license_num`, `sanitary_license_expires_at`, `technical_director_user_id`, `address_json`, `ibge_city_code`, `contacts_json`, `logo_gcs_path`, `logo_mono_gcs_path`, `primary_color`, `footer_text` | `ibge_city_code` já armazenado para futura NFS-e (`RN-CLI-002`). |
@@ -117,12 +118,12 @@ erDiagram
 | `clinic_holidays` | Sim | `(tenant_id, id) PK`, `unit_id (nullable=global)`, `holiday_date`, `name`, `is_recurring` | Feriados e recessos (`RF-CLI-005`). |
 | `roles` | Sim | `(tenant_id, id) PK`, `code`, `name`, `is_system`, `data_scope (OWN/UNIT/TENANT)`, `can_view_clinical_data` | Perfis padrão + customizados (`RF-PER-001..005`). |
 | `role_permissions` | Sim | `(tenant_id, role_id, module_code, resource, action) PK` | Matriz granular `módulo:recurso:ação` (`RF-PER-003`). |
-| `users` | Sim | `(tenant_id, id) PK`, `firebase_uid (UK por tenant)`, `role_id`, `default_unit_id`, `full_name`, `display_name`, `cpf`, `email (UK por tenant)`, `phone`, `job_title`, `is_dentist`, `status (INVITED/ACTIVE/SUSPENDED/INACTIVE)`, `avatar_gcs_path`, `created_at`, `deactivated_at` | Soft delete obrigatório (`RF-USR-005`); `UNIQUE (tenant_id, firebase_uid)` (no MVP: 1 e-mail = 1 tenant, com suporte a múltiplas filiais via `user_units`); trigger/check impede desativar último admin (`RN-PER-001`). |
+| `users` | Sim | `(tenant_id, id) PK`, `firebase_uid (UK por tenant)`, `role_id`, `default_unit_id`, `full_name`, `display_name`, `cpf`, `email (UK por tenant)`, `phone`, `job_title`, `is_dentist`, `status (INVITED/ACTIVE/SUSPENDED/INACTIVE)`, `avatar_gcs_path`, `password_changed_at`, `created_at`, `deactivated_at` | Soft delete obrigatório (`RF-USR-005`); `password_changed_at` controla expiração opcional de senha (`RF-USR-004`, `ADR-0003`); `UNIQUE (tenant_id, firebase_uid)` (no MVP: 1 e-mail = 1 tenant, com suporte a múltiplas filiais via `user_units`); trigger/check impede desativar último admin (`RN-PER-001`). |
 | `user_units` | Sim | `(tenant_id, user_id, unit_id) PK`, `created_at` | Vincula um único usuário/e-mail a múltiplas filiais (`units`) do mesmo tenant para gestão multi-unidade (`MOD-MULTI`, header `X-Unit-Id`). |
 | `dentist_profiles` | Sim | `(tenant_id, user_id) PK`, `cro_number`, `cro_uf`, `specialties_json`, `calendar_color`, `signature_gcs_path`, `default_duration_min` | Obrigatório quando `users.is_dentist = true` (`RF-USR-002`, `RN-DOC-001`). |
-| `user_sessions` | Sim | `(tenant_id, id) PK`, `user_id`, `unit_id`, `ip_address`, `user_agent`, `created_at`, `last_seen_at`, `expires_at`, `revoked_at`, `revoked_by_user_id` | Validação imediata no Cloud Run (`ADR-0003`, `RF-AUD-002`). |
+| `user_sessions` | Sim | `(tenant_id, id) PK`, `user_id`, `unit_id`, `ip_address`, `user_agent`, `created_at`, `last_seen_at`, `expires_at`, `revoked_at`, `revoked_by_user_id` | Validação imediata no Cloud Run com *write-throttling* em `last_seen_at` (atualizar apenas se diferença ≥ 2–5 min — `ADR-0003`, `RF-AUD-002`). |
 | `api_idempotency_keys` | Sim | `(tenant_id, idempotency_key, route_key) PK`, `request_hash`, `status_code`, `response_body_json`, `created_at`, `expires_at` | Garante idempotência em pagamentos (`POST /api/v1/financial/payments`) e emissão de documentos (`POST /api/v1/clinical/documents/*`). |
-| `document_verifications` | Não (público)* | `verification_code (PK)`, `doc_category (CLINICAL/RECEIPT)`, `clinic_name`, `issuer_name`, `issuer_cro`, `issued_at`, `sha256_hash`, `is_valid` | `*` Espelho mínimo não-sigiloso para `GET /public/v1/documents/verify/{code}` sem relaxar RLS das tabelas clínicas/financeiras (`ADR-0002`, `ADR-0005`). |
+| `document_verifications` | Especial (público)* | `verification_code (PK)`, `tenant_id`, `doc_category (CLINICAL/RECEIPT)`, `clinic_name`, `issuer_name`, `issuer_cro`, `issued_at`, `sha256_hash`, `is_valid` | `*` Espelho mínimo não-sigiloso para `GET /public/v1/documents/verify/{code}` sem relaxar RLS das tabelas clínicas/financeiras (`ADR-0002`, `ADR-0005`). `tenant_id` nunca é exposto na API pública; `INSERT` exige `tenant_id = app.tenant_id` e `UPDATE`/`DELETE` são bloqueados (*append-only*). |
 | `audit_logs` | Sim | `(tenant_id, id) PK`, `unit_id`, `timestamp_utc`, `actor_user_id`, `actor_name`, `actor_role`, `module_code`, `action_type`, `entity_type`, `entity_id`, `before_state_json`, `after_state_json`, `ip_address`, `user_agent`, `justification` | **Append-only** via `REVOKE` + trigger (`RN-AUD-001`). Particionamento mensal opcional em escala. |
 
 ### 4.2. Pacientes e Conformidade LGPD (`MOD-PAC`)

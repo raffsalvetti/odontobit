@@ -2,7 +2,7 @@
 
 - **Status:** Aceito
 - **Data:** 2026-12-03
-- **Requisitos Relacionados:** `RF-MOD-002`, `RF-MOD-003`, `RF-MOD-004`, `RN-MOD-001`, `RN-PER-002`, `RN-PER-003`, `RN-AUD-001`, `RF-AGE-006`, `RF-CLN-005`, `RF-DOC-009`, `RNF-SEG-001`, `RNF-ARQ-001`, `RNF-LEG-001`, `EP-01`, `US-01-03`, `US-01-05`
+- **Requisitos Relacionados:** `RF-MOD-002`, `RF-MOD-003`, `RF-MOD-004`, `RN-MOD-001`, `RN-PER-002`, `RN-PER-003`, `RN-AUD-001`, `RF-AGE-006`, `RF-CLN-005`, `RF-DOC-009`, `RNF-SEG-001`, `RNF-DES-001`, `RNF-ARQ-001`, `RNF-LEG-001`, `EP-01`, `US-01-03`, `US-01-05`
 
 ---
 
@@ -31,15 +31,18 @@ Para toda história de negócio ou segurança, a ordem padrão de execução ser
 2. **Testes de Integração com PostgreSQL Real (`testcontainers-go`):**
    - **Proibido mockar o PostgreSQL** para validar RLS, constraints `EXCLUDE USING gist`, triggers de imutabilidade ou queries `sqlc`.
    - A suíte sobe uma instância descartável de PostgreSQL aplicando as migrations reais do `goose` com as roles `odontobit_migrator` e `odontobit_app` (`ADR-0002`), validando obrigatoriamente:
-     - **Isolamento Multi-Tenant (RLS):** Tenant A nunca lê, altera ou exclui registros do Tenant B; transação sem `SET LOCAL app.tenant_id` falha fechada (*fail-closed*).
-     - **Imutabilidade Legal:** `UPDATE` e `DELETE` em `audit_logs`, `clinical_evolutions` assinadas, `clinical_evolution_addenda`, `clinical_documents` e `financial_receipts` são rejeitados pelo banco.
-     - **Concorrência e Idempotência:** agendamentos concorrentes (mesmo dentista, sala ou paciente) retornam `409 APPOINTMENT_CONFLICT` (`RF-AGE-006`); chamadas repetidas com a mesma `Idempotency-Key` não duplicam pagamentos ou documentos.
+     - **Isolamento Multi-Tenant (RLS):** Tenant A nunca lê, altera ou exclui registros do Tenant B; transação sem `SET LOCAL app.tenant_id` (ou com string vazia `''`) falha fechada (*fail-closed*).
+     - **Imutabilidade Legal:** `UPDATE` e `DELETE` em `audit_logs`, `clinical_evolutions` assinadas, `clinical_evolution_addenda`, `clinical_documents`, `financial_receipts` e `document_verifications` são rejeitados pelo banco.
+     - **Concorrência, Idempotência e Migrações:** agendamentos concorrentes (mesmo dentista, sala ou paciente) retornam `409 APPOINTMENT_CONFLICT` (`RF-AGE-006`); chamadas simultâneas ou repetidas com a mesma `Idempotency-Key` em `api_idempotency_keys` não duplicam pagamentos ou documentos; retries de `POST /internal/v1/tenants/provision` após falha simulada no Identity Platform completam a transição `DB_PROVISIONED` → `COMPLETED` sem duplicidade; e a suíte valida ciclicamente **`goose up` → `goose down` → `goose up`** para garantir migrações reversíveis e idempotentes.
 3. **Testes HTTP de Contrato e Segurança (`httptest` sobre Huma v2 + `chi` + Postgres real + fakes de IdP/GCS):**
-   - Todo endpoint protegido em `/api/v1/*` deve cobrir a matriz mínima de **4 cenários**:
+   - Todo endpoint protegido em `/api/v1/*` deve cobrir a matriz mínima de **5 cenários**:
      1. Sem token ou com sessão revogada → `401` (`AUTH_TOKEN_INVALID` / `SESSION_REVOKED`).
      2. Módulo dono desativado no tenant → `403 MODULE_DISABLED`.
-     3. Perfil sem permissão ou sem sigilo clínico (ex.: Recepcionista tentando acessar `MOD-CLIN`) → `403 PERMISSION_DENIED`.
-     4. *Happy path* + casos negativos e validação de contrato OpenAPI.
+     3. Perfil sem permissão, sem sigilo clínico (ex.: Recepcionista tentando acessar `MOD-CLIN`) ou senha expirada (`403 PASSWORD_EXPIRED`) → `403 PERMISSION_DENIED` / `PASSWORD_EXPIRED`.
+     4. Isolamento entre tenants (Tenant A tentando acessar/mutar recurso por ID do Tenant B) → `404` / `403` sem vazamento de metadados.
+     5. *Happy path* + casos negativos e validação de contrato OpenAPI.
+4. **Benchmarks de Desempenho (`RNF-DES-001`):**
+   - Pipeline dedicado (staging/*nightly*) executa testes de carga/query plan validando os SLAs numéricos: busca incremental de pacientes ≤ **300 ms** com até 100.000 registros/tenant (`pg_trgm` sobre `full_name_normalized`) e p95 ≤ **400 ms** nas consultas críticas da agenda.
 
 ### 3. Arquitetura de Testes no Frontend Flutter (`apps/manager/`)
 
@@ -56,9 +59,10 @@ Para toda história de negócio ou segurança, a ordem padrão de execução ser
 ### 4. Integração Contínua (`US-01-05`)
 
 - O pipeline de CI executa obrigatoriamente em todo Pull Request:
-  - `docs/`: `validar_especificacao.py --strict`
-  - `services/api/`: `sqlc generate && sqlc vet`, `golangci-lint run`, `go test -race ./...` (incluindo integração Postgres) e `cmd/openapi-gen --check`
+  - `docs/`: `python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict` e (quando o validador mudar) `python3 -B -m unittest discover -s .agents/skills/especificacao-odontobit/tests -p "test_*.py" -v`
+  - `services/api/`: `sqlc generate && sqlc vet`, `golangci-lint run` (incluindo `depguard` de fronteiras modulares), `go test -race ./...` (incluindo integração Postgres) e `go run ./cmd/openapi-gen --check`
   - `apps/manager/`: `dart format --output=none --set-exit-if-changed .`, `flutter analyze` e `flutter test`
+  - `apps/landing-page/`: lint, build e testes automatizados das Cloud Functions de onboarding/webhooks (`ADR-0001`, assim que implementadas)
 
 ## Alternativas Consideradas
 

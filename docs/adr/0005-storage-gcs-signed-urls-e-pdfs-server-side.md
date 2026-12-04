@@ -15,23 +15,24 @@ O OdontoBit manipula arquivos sensíveis de saúde e documentos com valor médic
 
 ## Decisão
 
-1. **Google Cloud Storage (GCS) privado como repositório único de arquivos:**
-   - Buckets privados em `southamerica-east1` com acesso público bloqueado (*Public Access Prevention enforced*) e criptografia em repouso (AES-256 gerenciado pelo Google, com opção de CMEK via Cloud KMS em planos Enterprise).
-   - Organização lógica estrita por tenant:
-     - `tenants/{tenant_id}/branding/` (logomarcas e assets da clínica)
-     - `tenants/{tenant_id}/patients/{patient_id}/attachments/{attachment_id}` (anexos e exames externos)
-     - `tenants/{tenant_id}/documents/{document_id}.pdf` (PDFs clínicos/fiscais imutáveis emitidos)
-   - **Acesso exclusivo via Signed URLs V4 de curta duração (ex.: 5 a 15 minutos):** o cliente nunca possui credenciais diretas do GCS. Para fazer upload ou download, o `apps/manager/` solicita ao backend Go, que valida tenant, módulo ativo, permissão RBAC (`sigilo clínico` quando aplicável) e registra auditoria antes de emitir a URL assinada (ou stream seguro).
-   - Versionamento de objetos e política de retenção/arquivamento (*Lifecycle* para classes mais econômicas após inatividade longa) configurados para suportar a guarda legal de 20 anos.
-2. **Geração Server-Side de PDFs Imutáveis no Backend Go (in-process, baixa latência e mínimo custo):**
-   - Todos os documentos clínicos e recibos oficiais (`RF-DOC-001..010`, `RF-FIN-007`) são renderizados diretamente **em memória (*in-process*) no próprio binário Go** usando biblioteca nativa leve (ex.: **`maroto/v2` sobre `gofpdf`/`go-pdf/fpdf`**) encapsulada atrás da interface `internal/platform/pdf.Renderer`, com fontes TrueType licenciadas embarcadas via `go:embed`.
+1. **Google Cloud Storage (GCS) privado com separação entre bucket operacional e bucket legal WORM:**
+   - Buckets privados em `southamerica-east1` com acesso público bloqueado (*Public Access Prevention enforced*), *Uniform Bucket-Level Access* e criptografia em repouso (AES-256 gerenciado pelo Google, com opção de CMEK via Cloud KMS em planos Enterprise):
+     - **Bucket operacional (`odontobit-app-<env>`):** armazena branding, avatares e anexos de pacientes (`staging/` para uploads pendentes de confirmação, `tenants/{tenant_id}/branding/` e `tenants/{tenant_id}/patients/{patient_id}/attachments/{attachment_id}`), com versionamento e *Lifecycle* de expurgo automático em **24 horas** para objetos órfãos em `staging/` que nunca foram confirmados.
+     - **Bucket legal imutável (`odontobit-legal-<env>`):** armazena exclusivamente PDFs clínicos e recibos oficiais emitidos (`tenants/{tenant_id}/documents/{document_id}.pdf`) com **Object Retention Lock / Bucket Lock (WORM)** configurado para guarda legal de **20 anos** (`RNF-LEG-001`). Regras de *Lifecycle* só transicionam objetos para classes mais econômicas (*Nearline*/*Coldline*) após período de maturação adequado (ex.: ≥ 1 a 3 anos), evitando custos de *early deletion* ou latência/tarifa de leitura em reimpressões recentes.
+   - **Acesso exclusivo via Signed URLs V4 de curta duração (5 a 15 minutos) e upload em 2 fases (*Presign → Upload → Confirm*):**
+     - O cliente nunca possui credenciais diretas do GCS. Antes de emitir uma URL assinada de download ou upload, o backend Go valida tenant, módulo ativo, permissão RBAC (`sigilo clínico` quando aplicável) e registra auditoria.
+     - Para **upload** (anexos e logomarcas), o backend assina `Content-Type` e limite de tamanho (`x-goog-content-length-range`) apontando para `staging/{tenant_id}/{upload_id}`. Após o `PUT`, o cliente chama o endpoint de **confirmação**, no qual o backend verifica existência, tamanho, *magic bytes*/MIME real, calcula/valida o `sha256_hash` (`patient_attachments`), move o objeto para o caminho definitivo e persiste os metadados no PostgreSQL.
+     - Para logomarcas enviadas em **SVG** (`RF-CLI-003`), o backend sanitiza o SVG e gera automaticamente uma versão rasterizada **PNG em alta resolução (300 DPI)** no momento da confirmação para consumo determinístico pelo renderizador de PDF (que não renderiza SVG nativamente).
+2. **Geração Server-Side de PDFs Imutáveis no Backend Go (in-process, determinística, baixa latência e mínimo custo):**
+   - Todos os documentos clínicos e recibos oficiais (`RF-DOC-001..010`, `RF-FIN-007`) são renderizados diretamente **em memória (*in-process*) no próprio binário Go** usando biblioteca nativa leve (ex.: **`maroto/v2` sobre `gofpdf`/`go-pdf/fpdf`**) encapsulada atrás da interface `internal/platform/pdf.Renderer`, com fontes TrueType licenciadas embarcadas via `go:embed` e metadados fixados a partir de `issued_at` (`CreationDate` determinístico — exigido pela `ADR-0007`).
    - Essa abordagem elimina *spawn* de subprocessos ou navegadores *headless*, mantendo geração típica em **1–5 ms por PDF**, baixíssimo consumo de RAM/CPU e **custo monetário mínimo no Cloud Run** (mantendo instâncias com 256–512 MiB sem serviços auxiliares).
    - A renderização combina o snapshot dos dados da clínica, do profissional (nome, CRO/UF, assinatura) e do paciente no instante da emissão (`RN-CLI-001`).
-   - Ao emitir um documento:
-     1. O backend gera o PDF nos layouts suportados (**A4**, **A5** ou **papel timbrado** sem cabeçalho).
-     2. Calcula o **hash SHA-256** do arquivo gerado e embute um **QR Code de verificação de autenticidade** apontando para o endpoint público `GET /public/v1/documents/verify/{verificationCode}` (respaldado pela tabela dedicada `document_verifications`, sem expor dados clínicos sigilosos).
-     3. Grava o PDF de forma imutável no GCS (`tenants/{tenant_id}/documents/{document_id}.pdf`), registra metadados + `sha256` + snapshot JSON na tabela imutável (`clinical_documents` ou `financial_receipts`) e grava o espelho mínimo público em `document_verifications`.
-     4. Reimpressões posteriores devolvem o PDF original arquivado (ou cópia marcada como *2ª via* quando aplicável), sem jamais recompor o documento com dados alterados posteriormente.
+   - Ao emitir um documento, a sequência obrigatória é:
+     1. Gerar um `verification_code` opaco e criptograficamente aleatório (`crypto/rand`) e montar a URL pública `GET /public/v1/documents/verify/{verificationCode}`.
+     2. Renderizar o PDF nos layouts suportados (**A4**, **A5** ou **papel timbrado** sem cabeçalho) **já embutindo o QR Code** de verificação e fixando `CreationDate = issued_at` (garantindo reprodutibilidade binária).
+     3. Calcular o **hash SHA-256 dos bytes finais** do PDF renderizado (nunca antes de embutir o QR Code).
+     4. Gravar o PDF de forma imutável no bucket legal WORM do GCS (`tenants/{tenant_id}/documents/{document_id}.pdf`), registrar metadados + `sha256_hash` + snapshot JSON na tabela imutável (`clinical_documents` ou `financial_receipts`) e inserir o espelho mínimo não-sigiloso (*append-only*) em `document_verifications`.
+     5. Reimpressões posteriores devolvem o PDF original arquivado (ou cópia marcada como *2ª via* quando aplicável), sem jamais recompor o documento com dados alterados posteriormente.
 
 ## Alternativas Consideradas
 

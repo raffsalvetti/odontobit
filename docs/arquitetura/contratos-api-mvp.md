@@ -1,6 +1,6 @@
 # Contratos de API REST e Workflow OpenAPI 3.1 (MVP)
 
-Este documento define o workflow **"Types-First"** com **Huma v2**, as convenções globais da API REST do `services/api/` e o mapa de recursos/endpoints do **MVP (`EP-01` a `EP-09`)**, em conformidade com [ADR-0001](../adr/0001-arquitetura-gcp-cloud-run-go-e-onboarding-firebase.md) a [ADR-0006](../adr/0006-frontend-flutter-web-modular-riverpod-gorouter.md).
+Este documento define o workflow **"Types-First"** com **Huma v2**, as convenções globais da API REST do `services/api/` e o mapa de recursos/endpoints do **MVP (`EP-01` a `EP-09`)**, em conformidade com [ADR-0001](../adr/0001-arquitetura-gcp-cloud-run-go-e-onboarding-firebase.md) a [ADR-0007](../adr/0007-estrategia-testes-tdd-e-isolamento.md).
 
 ---
 
@@ -13,13 +13,13 @@ flowchart LR
     T["1. Definir/Editar structs e rotas<br/>no Huma v2 (Go)"] --> G["2. Rodar cmd/openapi-gen<br/>Gera docs/api/openapi.yaml (3.1)"]
     G --> R["3. Revisar diff do contrato<br/>em PR antes dos casos de uso"]
     R --> I["4. Implementar casos de uso<br/>(sqlc + RLS + testes)"]
-    R --> D["5. Gerar cliente Dart em apps/manager<br/>(opcional: Downgrade() para 3.0.3)"]
+    R --> D["5. Gerar cliente Dart em apps/manager<br/>(swagger_parser: Retrofit + Dio + Freezed)"]
 ```
 
 ### Regras do Workflow
 1. **Revisão de contrato antes da lógica:** toda nova funcionalidade ou mudança de payload começa pela definição dos tipos Go e registro da operação no Huma v2, gerando o diff de `docs/api/openapi.yaml` para revisão antes da implementação dos casos de uso e telas Flutter.
-2. **Fallback `Downgrade()` para 3.0.3 (Codegen Dart):** caso o gerador de cliente Dart escolhido no `apps/manager/` exija OpenAPI 3.0.3, `cmd/openapi-gen` gera um artefato derivado via `api.OpenAPI().DowngradeYAML()` apenas para o pipeline de geração Dart, mantendo `docs/api/openapi.yaml` (3.1) como contrato oficial.
-3. **Verificação de Drift no CI:** o pipeline executa `cmd/openapi-gen --check` e falha caso `docs/api/openapi.yaml` esteja desatualizado em relação ao código Go.
+2. **Geração de Cliente Dart (`swagger_parser`) + Fallback `Downgrade()`:** o `apps/manager/` gera clientes `Retrofit`/`Dio` e DTOs `Freezed` em `lib/generated/` diretamente a partir de `docs/api/openapi.yaml` (3.1) via `swagger_parser` (`ADR-0006`, 100% Dart, sem JVM/Docker). O `cmd/openapi-gen` mantém suporte opcional a `api.OpenAPI().DowngradeYAML()` (3.0.3) apenas como fallback para ferramentas externas que ainda exijam 3.0.3.
+3. **Verificação de Drift no CI:** o pipeline executa `go run ./cmd/openapi-gen --check` e falha caso `docs/api/openapi.yaml` esteja desatualizado em relação ao código Go.
 
 ---
 
@@ -65,6 +65,7 @@ Todas as respostas `4xx`/`5xx` seguem o padrão nativo do Huma v2 (`application/
 | `401` | `AUTH_TOKEN_INVALID` / `SESSION_REVOKED` | Token expirado/inválido ou sessão revogada remotamente (`RF-AUD-002`). |
 | `403` | `MODULE_DISABLED` | Tentativa de acessar rota de módulo desativado no tenant (`RF-MOD-004`). |
 | `403` | `PERMISSION_DENIED` | Perfil RBAC sem permissão ou acesso bloqueado por sigilo clínico (`RN-PER-003`, `RF-PER-005`). |
+| `403` | `PASSWORD_EXPIRED` | Senha do usuário vencida conforme política opcional do tenant (`RF-USR-004`, `ADR-0003`); somente troca de senha e logout permanecem liberados. |
 | `409` | `MODULE_DEPENDENCY_CONFLICT` | Ativação sem dependência obrigatória ou desativação com dependente ativo (`RF-MOD-002`). |
 | `409` | `DUPLICATE_CPF` | CPF já existente em outro paciente do mesmo tenant (`RF-PAC-005`). |
 | `409` | `APPOINTMENT_CONFLICT` | Sobreposição de horário para dentista, sala ou paciente sem permissão de encaixe (`RF-AGE-006`). |
@@ -116,10 +117,11 @@ Acionado exclusivamente pelo **Cloud Tasks** após confirmação de pagamento no
     }
   }
   ```
-- **Comportamento idempotente:**
-  1. Se `Idempotency-Key` já foi processada com sucesso em `provisioning_requests`, retorna `200 OK` com o mesmo payload de resultado (sem duplicar tenant nem usuário).
-  2. Caso contrário, executa em transação atômica: cria `tenants`, `units` (default), `clinic_profiles`, `tenant_entitlements` (validando grafo de dependências `RF-MOD-002`), `roles` padrão, `users` (perfil `ADMIN`), vínculo em `user_units` e `dentist_profiles` (se `is_dentist`), grava `provisioning_requests` e define Custom Claims enxutos (`{"tid","uid"}`) no Identity Platform.
-  3. Retorna `201 Created` com `{ "tenant_id": "...", "unit_id": "...", "master_user_id": "...", "enabled_modules": [...] }`.
+- **Comportamento idempotente e tolerante a falhas parciais (`PENDING` → `DB_PROVISIONED` → `COMPLETED`):**
+  1. Se `Idempotency-Key` já consta em `provisioning_requests` com `status = 'COMPLETED'`, retorna `200 OK` com o mesmo payload de resultado (sem duplicar tenant nem usuário).
+  2. Se consta como `DB_PROVISIONED` (falha anterior ao gravar Custom Claims no Identity Platform), reaplica de forma idempotente os Custom Claims (`{"tid","uid"}`), promove para `COMPLETED` e retorna `200 OK`.
+  3. Caso contrário, executa em transação atômica: cria `tenants`, `units` (default), `clinic_profiles`, `tenant_entitlements` (validando grafo de dependências `RF-MOD-002`), `roles` padrão, `users` (perfil `ADMIN`), vínculo em `user_units`, `dentist_profiles` (se `is_dentist`) e registra `provisioning_requests` como `DB_PROVISIONED`. Após o commit, define Custom Claims enxutos (`{"tid","uid"}`) no Identity Platform e promove para `COMPLETED`.
+  4. Retorna `201 Created` com `{ "tenant_id": "...", "unit_id": "...", "master_user_id": "...", "enabled_modules": [...] }`.
 
 ### `PUT /internal/v1/tenants/{tenantId}/entitlements`
 
@@ -128,7 +130,7 @@ Acionado pelo operador SaaS ou pelo webhook de upgrade/downgrade do `BillingProv
 
 ### `POST /internal/v1/audit/auth-events`
 
-Acionado de forma assíncrona via Cloud Tasks a partir de *Blocking Function* / Cloud Audit Logs do Identity Platform para registrar eventos `LOGIN_FAILED` e bloqueios por força bruta na tabela imutável `audit_logs` (`ADR-0003`, `RF-AUD-001`, `US-02-06`).
+Acionado de forma assíncrona via **Cloud Audit Logs (Identity Toolkit API) → Log Sink → Cloud Tasks** para registrar eventos `LOGIN_FAILED` e bloqueios por força bruta de usuários cadastrados na tabela imutável `audit_logs` (`ADR-0003`, `RF-AUD-001`, `US-02-06`). Tentativas com e-mails inexistentes ficam apenas no Cloud Logging.
 
 ---
 
@@ -138,9 +140,10 @@ Acionado de forma assíncrona via Cloud Tasks a partir de *Blocking Function* / 
 
 | Método e Rota | Módulo | Permissão RBAC | Escopo / História |
 | :--- | :---: | :--- | :--- |
-| `POST /api/v1/auth/sessions` | `MOD-CORE` | *(autenticado)* | Cria sessão em `user_sessions`, registra `LOGIN` em `audit_logs` e retorna bootstrap (perfil, `enabled_modules`, `permissions`, unidade). (`US-02-04`, `US-02-06`) |
+| `POST /api/v1/auth/sessions` | `MOD-CORE` | *(autenticado — bootstrap sem `X-Session-Id`)* | Cria sessão em `user_sessions`, registra `LOGIN` em `audit_logs` e retorna `session_id` + bootstrap (perfil, `enabled_modules`, `permissions`, unidade). (`US-02-04`, `US-02-06`, `ADR-0003`) |
 | `DELETE /api/v1/auth/sessions/current` | `MOD-CORE` | *(autenticado)* | Encerra sessão atual e registra `LOGOUT`. (`US-02-04`) |
 | `GET /api/v1/auth/me` | `MOD-CORE` | *(autenticado)* | Retorna contexto atualizado de usuário, `enabled_modules` e permissões efetivas. (`US-01-03`) |
+| `PUT /api/v1/auth/password` | `MOD-CORE` | *(autenticado — liberado mesmo em `PASSWORD_EXPIRED`)* | Valida força contra `tenants.password_policy_json`, atualiza senha no Identity Platform, grava `users.password_changed_at`, revoga demais sessões e audita evento. (`US-02-04`, `RF-USR-004`, `ADR-0003`) |
 | `GET /api/v1/sessions` | `MOD-CORE` | `core:sessions:view` *(ou próprias)* | Lista sessões ativas (próprias ou de toda a clínica para Admin). (`US-02-07`) |
 | `POST /api/v1/sessions/{id}/revoke` | `MOD-CORE` | `core:sessions:revoke` *(ou própria)* | Revoga **somente** a sessão `{id}` no PostgreSQL (`revoked_at = now()`, sem derrubar outros dispositivos do usuário). (`US-02-07`, `ADR-0003`) |
 | `POST /api/v1/sessions/revoke-all` | `MOD-CORE` | `core:sessions:revoke` *(ou próprias)* | Encerra todas as sessões ativas do usuário alvo no PostgreSQL **e** invoca `RevokeRefreshTokens` no IdP. (`US-02-07`, `RF-USR-005`) |
@@ -148,7 +151,7 @@ Acionado de forma assíncrona via Cloud Tasks a partir de *Blocking Function* / 
 | `PATCH /api/v1/modules/{code}` | `MOD-CORE` | `core:modules:configure` | Alterna ativação operacional (`RF-MOD-006`) validando dependências (`RF-MOD-002`). (`US-01-04`) |
 | `GET / PUT /api/v1/clinic/profile` | `MOD-CORE` | `core:clinic:view` / `edit` | Consulta e atualiza dados institucionais PF/PJ, CRO-CL, CNES, endereço e rodapé. (`US-02-01`) |
 | `POST /api/v1/clinic/logo/upload-url` | `MOD-CORE` | `core:clinic:edit` | Emite Signed URL temporária no GCS para upload de logomarca/monocromática. (`US-02-01`, `ADR-0005`) |
-| `GET / PUT /api/v1/clinic/settings` | `MOD-CORE` | `core:clinic:view` / `configure` | Jornada de funcionamento, slot padrão, duração default e timeout de inatividade. (`US-02-02`) |
+| `GET / PUT /api/v1/clinic/settings` | `MOD-CORE` | `core:clinic:view` / `configure` | Jornada de funcionamento, slot padrão, duração default, timeout de inatividade e política configurável de força/expiração opcional de senha (`RF-CLI-007`, `RF-USR-004`). (`US-02-02`, `US-02-04`) |
 | `GET / POST / PATCH /api/v1/clinic/rooms` | `MOD-CORE` | `core:rooms:*` | CRUD de salas/cadeiras odontológicas. (`US-02-02`) |
 | `GET / POST / DELETE /api/v1/clinic/holidays` | `MOD-CORE` | `core:clinic:configure` | Gestão de feriados e recessos. (`US-02-02`) |
 | `GET / POST / PATCH /api/v1/users` | `MOD-CORE` | `core:users:*` | CRUD de usuários, convite seguro, dados de dentista (CRO) e soft delete (`deactivate`). (`US-02-03`) |
@@ -163,7 +166,7 @@ Acionado de forma assíncrona via Cloud Tasks a partir de *Blocking Function* / 
 | `GET / PATCH /api/v1/patients/{id}` | `MOD-PAC` | `patients:records:view` / `edit` | Ficha 360° (adaptada aos módulos ativos e permissões) e inativação (*soft delete*). (`US-03-01`) |
 | `GET / POST / PATCH / DELETE /api/v1/patients/{id}/guardians` | `MOD-PAC` | `patients:records:edit` | Responsáveis legais e pagador financeiro padrão. (`US-03-02`) |
 | `GET / POST / PATCH /api/v1/patients/{id}/alerts` | `MOD-PAC` | `patients:alerts:*` | Alertas clínicos (alergias/comorbidades) e administrativos. (`US-03-03`) |
-| `GET / POST / DELETE /api/v1/patients/{id}/attachments` | `MOD-PAC` | `patients:attachments:*` | Listagem, emissão de Signed URL para upload/download seguro no GCS e remoção lógica. (`US-03-05`) |
+| `GET / POST / DELETE /api/v1/patients/{id}/attachments` | `MOD-PAC` | `patients:attachments:*` | Listagem, upload em 2 fases (*Presign* Signed URL → confirmação com validação MIME/SHA-256), download via Signed URL e remoção lógica (`ADR-0005`). (`US-03-05`) |
 | `GET / POST /api/v1/patients/{id}/consents` | `MOD-PAC` | `patients:records:edit` | Registro versionado de consentimentos LGPD (`opt-in`/`opt-out`). (`US-03-05`) |
 | `GET /api/v1/patients/{id}/timeline` | `MOD-PAC` | `patients:records:view` | Linha do tempo cronológica filtrada por módulos ativos e sigilo clínico. (`US-03-05`) |
 

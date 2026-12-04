@@ -102,10 +102,11 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
 - **História:** Como **usuário do sistema**, quero autenticar-me de forma segura com política de senha forte, proteção contra força bruta e bloqueio automático por inatividade, para proteger o acesso aos dados sensíveis da clínica.
 - **Rastreabilidade:** `RF-USR-004`, `RNF-SEG-002`, `RNF-SEG-004`
 - **Critérios de Aceite:**
-  1. Autenticação gerenciada pelo **Google Cloud Identity Platform / Firebase Auth** (`ADR-0003`) com política de senha forte, emissão de ID Token (Custom Claims enxutos `< 200B`) e registro/validação imediata da sessão em `user_sessions` no backend Go (`X-Session-Id`).
-  2. Bloqueio temporário progressivo após tentativas falhas consecutivas (*rate limiting*), com registro de motivo no log de acesso (`LOGIN_FAILED` encaminhado do Identity Platform para `audit_logs`).
-  3. Fluxo seguro de redefinição de senha via token com expiração e uso único (gerenciado pelo Identity Platform).
-  4. Tela bloqueia automaticamente após o tempo de inatividade configurado em `RF-CLI-007`, exigindo reautenticação para retomar.
+  1. Autenticação gerenciada pelo **Google Cloud Identity Platform / Firebase Auth** (`ADR-0003`) com transporte via `Authorization: Bearer <ID_Token>` (Custom Claims enxutos `< 200B`) e registro/validação imediata da sessão em `user_sessions` no backend Go (`X-Session-Id`, com *write-throttling* em `last_seen_at`).
+  2. Política de senha forte configurável pelo tenant (`tenants.password_policy_json`) e expiração opcional (`tenants.password_expiration_days` + `users.password_changed_at`), retornando `403 PASSWORD_EXPIRED` quando vencida e exigindo troca via `PUT /api/v1/auth/password` (que revoga demais sessões e registra auditoria).
+  3. Bloqueio temporário progressivo após tentativas falhas consecutivas (*rate limiting*), com registro de motivo no log de acesso (`LOGIN_FAILED` encaminhado do Identity Platform para `audit_logs`).
+  4. Fluxo seguro de redefinição de senha via token com expiração e uso único (gerenciado pelo Identity Platform).
+  5. Tela bloqueia automaticamente após o tempo de inatividade configurado em `RF-CLI-007`, exigindo reautenticação para retomar.
 
 ### `US-02-05` — Perfis de Acesso (RBAC Granular), Escopo de Dados e Sigilo Clínico
 - **Prioridade:** `P0` | **Tamanho:** `G`

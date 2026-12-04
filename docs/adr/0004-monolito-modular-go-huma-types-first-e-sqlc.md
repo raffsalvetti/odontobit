@@ -15,7 +15,7 @@ O backend em `services/api/` será desenvolvido em **Go** como um monólito modu
 
 ## Decisão
 
-1. **Estrutura de Monólito Modular por Domínio (`services/api/internal/modules/`):**
+1. **Estrutura de Monólito Modular por Domínio (`services/api/internal/modules/` — escopo MVP e expansão):**
    ```text
    services/api/
    ├── cmd/
@@ -23,7 +23,7 @@ O backend em `services/api/` será desenvolvido em **Go** como um monólito modu
    │   └── openapi-gen/    # CLI que exporta o schema do Huma para docs/api/openapi.yaml
    ├── internal/
    │   ├── platform/       # Infra compartilhada (db/pgx/rls, auth/idp, storage/gcs, pdf, events, audit, config)
-   │   └── modules/
+   │   └── modules/        # 7 módulos no MVP (Releases 2–4 adicionam módulos irmãos: crm, fiscal, conventions, stock, prosthesis, devices, audit, multi)
    │       ├── core/       # MOD-CORE (tenants, units, clinic, users, rbac, sessions, entitlements)
    │       ├── patients/   # MOD-PAC
    │       ├── agenda/     # MOD-AGE
@@ -33,8 +33,9 @@ O backend em `services/api/` será desenvolvido em **Go** como um monólito modu
    │       └── reports/    # MOD-REL
    └── migrations/         # Migrações SQL versionadas (goose)
    ```
-   - Cada módulo só pode importar `internal/platform/*` e interfaces/contratos explícitos expostos por módulos dos quais depende (conforme grafo de `01-visao-geral-e-arquitetura-modular.md`).
-   - Integrações opcionais (ex.: aprovação de orçamento no `MOD-CLIN` criando contas a receber no `MOD-FIN`) ocorrem via **interfaces opcionais injetadas** ou **barramento de eventos síncrono/transacional interno**, verificando se o módulo destino está ativo no tenant (degradação graciosa — `RN-MOD-001`).
+   - **Fronteira de Auditoria (`platform/audit` vs. `MOD-AUD`):** `internal/platform/audit` provê exclusivamente o *writer append-only* base exigido pelo `MOD-CORE` (autenticação, sessões, alterações de módulos/RBAC e eventos críticos). Os recursos avançados opcionais do `MOD-AUD` (trilha CRUD com diff completo, auditoria de leitura de prontuário, alertas de anomalia e dossiê LGPD — Release 2) viverão em um pacote próprio `internal/modules/audit/` sujeito ao `Module Entitlement Guard`.
+   - **Enforcement estático de fronteiras:** cada módulo só pode importar `internal/platform/*` e interfaces/contratos explícitos expostos por módulos dos quais depende (conforme grafo de `01-visao-geral-e-arquitetura-modular.md`), validado automaticamente no CI por regras **`depguard`** em `services/api/.golangci.yml`.
+   - **Semântica transacional das integrações opcionais:** integrações opcionais (ex.: aprovação de orçamento no `MOD-CLIN` criando contas a receber no `MOD-FIN`) ocorrem via **interfaces opcionais injetadas** ou **barramento de eventos síncrono/transacional interno**, executando **dentro da mesma `pgx.Tx`** (herdando `SET LOCAL app.tenant_id` e atomicidade transacional) e sempre verificando se o módulo destino está ativo no tenant antes de atuar (degradação graciosa — `RN-MOD-001`). Efeitos colaterais externos (ex.: envio de e-mail ou webhook) são enfileirados no Cloud Tasks apenas após o commit.
 2. **Camada de Dados com `pgx/v5` + `sqlc` + `goose`:**
    - **`pgx/v5` (`pgxpool`):** driver nativo de alta performance para PostgreSQL com controle direto de `pgx.Tx` para `SET LOCAL app.tenant_id`.
    - **`sqlc`:** gera código Go fortemente tipado a partir de queries SQL puras por módulo, eliminando erros de SQL em tempo de execução e evitando abstrações ocultas de ORM.
@@ -43,8 +44,8 @@ O backend em `services/api/` será desenvolvido em **Go** como um monólito modu
    - As operações HTTP, parâmetros, DTOs de entrada/saída, códigos de status e erros padronizados (**RFC 9457 Problem Details**) são definidos primeiro como **tipos Go tipados no Huma v2**.
    - Um utilitário (`cmd/openapi-gen`) exporta e versiona o contrato canônico em **`docs/api/openapi.yaml`** (OpenAPI 3.1).
    - **Fluxo de revisão antes da implementação:** ao criar ou alterar endpoints, o desenvolvedor define/atualiza os tipos e assinaturas no Huma, regenera `docs/api/openapi.yaml` e **revisa o diff do contrato** antes de implementar os casos de uso e o consumo no Flutter.
-   - **Compatibilidade com gerador Dart (`Downgrade()`):** caso o gerador de cliente Dart escolhido em `apps/manager/` ainda exija OpenAPI 3.0.3, o comando `openapi-gen` também suporta exportar um artefato derivado via `api.OpenAPI().DowngradeYAML()` (3.0.3) exclusivamente para consumo do codegen Dart, preservando `docs/api/openapi.yaml` (3.1) como contrato canônico.
-   - **Proteção de Drift no CI:** o pipeline executa `openapi-gen` e falha o build caso haja diferença não commitada em `docs/api/openapi.yaml`.
+   - **Consumo nativo OpenAPI 3.1 no Flutter + fallback `Downgrade()`:** o cliente Dart em `apps/manager/` consome **`docs/api/openapi.yaml` (3.1) diretamente via `swagger_parser`** (`ADR-0006`), dispensando artefatos intermediários no fluxo padrão. O comando `openapi-gen` mantém suporte opcional a `api.OpenAPI().DowngradeYAML()` (3.0.3) apenas como fallback para ferramentas ou integradores externos que ainda exijam 3.0.3.
+   - **Proteção de Drift no CI:** o pipeline executa `go run ./cmd/openapi-gen --check` e falha o build caso haja diferença não commitada em `docs/api/openapi.yaml`.
 
 ## Alternativas Consideradas
 

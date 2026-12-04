@@ -38,13 +38,13 @@ Este diretório centraliza a documentação oficial do **OdontoBit**, um sistema
 | # | Documento | Escopo Principal |
 | :-: | :--- | :--- |
 | — | [Modelagem de Dados do MVP (PostgreSQL + RLS)](arquitetura/modelo-de-dados-mvp.md) | DER do MVP (`EP-01` a `EP-09`), tabelas por módulo, chaves compostas com `tenant_id`, políticas PostgreSQL RLS, triggers de imutabilidade e índices |
-| — | [Contratos de API REST e Workflow OpenAPI 3.1 (MVP)](arquitetura/contratos-api-mvp.md) | Workflow *Types-First* com Huma v2 (`docs/api/openapi.yaml` + `Downgrade()` 3.0.3), erros RFC 9457, handoff `Cloud Tasks → Cloud Run` e mapa de endpoints |
+| — | [Contratos de API REST e Workflow OpenAPI 3.1 (MVP)](arquitetura/contratos-api-mvp.md) | Workflow *Types-First* com Huma v2 (`docs/api/openapi.yaml` + `swagger_parser` 3.1), erros RFC 9457, handoff `Cloud Tasks → Cloud Run` e mapa de endpoints |
 | `0001` | [ADR-0001: Arquitetura GCP e Onboarding via Firebase](adr/0001-arquitetura-gcp-cloud-run-go-e-onboarding-firebase.md) | Região `southamerica-east1`, Cloud Run (Go), Cloud SQL (fonte única), Firebase Onboarding, `BillingProvider` agnóstico e Cloud Tasks |
 | `0002` | [ADR-0002: Multi-Tenancy com PostgreSQL RLS](adr/0002-multi-tenancy-postgresql-rls.md) | Banco/schema compartilhados, `tenant_id` + `unit_id`, `SET LOCAL app.tenant_id` e role sem `BYPASSRLS` |
 | `0003` | [ADR-0003: Identity Platform, RBAC e Sessões Imediatas](adr/0003-autenticacao-identity-platform-rbac-e-sessoes.md) | Custom Claims enxutos (< 200B), validação imediata no PostgreSQL e interface plugável para Memorystore |
 | `0004` | [ADR-0004: Monólito Modular Go, Huma v2 e sqlc](adr/0004-monolito-modular-go-huma-types-first-e-sqlc.md) | Fronteiras por módulo, `pgx/v5` + `sqlc` + `goose`, OpenAPI 3.1 *Types-First* e verificação de drift no CI |
 | `0005` | [ADR-0005: Cloud Storage e PDFs Server-Side Imutáveis](adr/0005-storage-gcs-signed-urls-e-pdfs-server-side.md) | GCS privado via Signed URLs, renderização server-side em Go, SHA-256, QR Code e preparação ICP-Brasil |
-| `0006` | [ADR-0006: Frontend Flutter Web Modular](adr/0006-frontend-flutter-web-modular-riverpod-gorouter.md) | Flutter Web no Firebase Hosting, *feature-first* espelhando `MOD-*`, Riverpod, GoRouter, Dio e cliente OpenAPI |
+| `0006` | [ADR-0006: Frontend Flutter Web Modular](adr/0006-frontend-flutter-web-modular-riverpod-gorouter.md) | Flutter Web no Firebase Hosting, *feature-first* espelhando `MOD-*`, Riverpod, GoRouter, Dio e codegen `swagger_parser` (Retrofit + Freezed) |
 | `0007` | [ADR-0007: Estratégia de Testes Automatizados e ATDD](adr/0007-estrategia-testes-tdd-e-isolamento.md) | Fluxo *Contract → Red → Green*, `testcontainers-go` com PostgreSQL real (RLS/triggers/concorrência), matriz de segurança HTTP e Widget Tests ON/OFF |
 
 ---
@@ -64,10 +64,10 @@ Este diretório centraliza a documentação oficial do **OdontoBit**, um sistema
 
 ## Validação Automatizada da Documentação
 
-Sempre que alterar arquivos em `docs/especificacao-funcional/` ou `docs/mvp/`, execute o validador estrutural a partir da raiz do repositório:
+Sempre que alterar arquivos em `docs/especificacao-funcional/`, `docs/mvp/`, `docs/arquitetura/` ou `docs/adr/`, execute o validador estrutural a partir da raiz do repositório:
 
 ```bash
 python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict
 ```
 
-O script verifica integridade de IDs (`RF-*`, `RN-*`, `RNF-*`, `EP-*`, `US-*`), catálogo de módulos (`MOD-*`), prioridades MoSCoW, sincronia de índices (`docs/README.md` e `docs/mvp/README.md`) e **rastreabilidade cruzada completa entre a especificação funcional e o backlog em `docs/mvp/`**.
+O script verifica integridade de IDs (`RF-*`, `RN-*`, `RNF-*`, `EP-*`, `US-*`, `ADR-*`), catálogo de módulos (`MOD-*`), prioridades MoSCoW, template obrigatório de ADRs (metadados e seções), links relativos internos, sincronia completa de índices (`docs/README.md` e `docs/mvp/README.md`) e **rastreabilidade cruzada completa entre especificação funcional, backlog MVP, arquitetura técnica e ADRs**.

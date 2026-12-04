@@ -2,7 +2,7 @@
 
 - **Status:** Aceito
 - **Data:** 2026-12-03
-- **Requisitos Relacionados:** `RF-MOD-001`, `RF-MOD-002`, `RNF-SEG-001`, `RNF-SEG-002`, `RNF-SEG-003`, `RNF-DIS-001`, `RNF-ARQ-001`, `MOD-CORE`, `EP-01`, `US-01-01`, `US-01-05`
+- **Requisitos Relacionados:** `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-005`, `RNF-SEG-001`, `RNF-SEG-002`, `RNF-SEG-003`, `RNF-DIS-001`, `RNF-ARQ-001`, `MOD-CORE`, `EP-01`, `US-01-01`, `US-01-02`, `US-01-05`
 
 ---
 
@@ -17,11 +17,16 @@ O **OdontoBit** é um SaaS modular para consultórios e clínicas odontológicas
 2. **Separação de responsabilidades entre Onboarding (Firebase) e Core Operacional (GCP):**
    - **`apps/landing-page/` + Firebase (Firestore + Cloud Functions):** responsável exclusivamente pela captação comercial, pré-cadastro do usuário master (titular/dono da clínica), seleção de plano/add-ons e orquestração do checkout com um adaptador agnóstico **`BillingProvider`** (Asaas ou Stripe como primeiros candidatos).
    - **`services/api/` (Monólito Modular em Go no Cloud Run) + Cloud SQL (PostgreSQL):** após confirmação do pagamento, o **PostgreSQL** torna-se a **única fonte da verdade** para o tenant, entitlements, usuários, RBAC, prontuários, agenda e financeiro. O Firestore não é consultado durante a operação normal do `apps/manager/`.
-3. **Handoff assíncrono e idempotente via Cloud Tasks:**
+3. **Handoff assíncrono, idempotente e resiliente a falhas parciais via Cloud Tasks:**
    - Ao receber o webhook de pagamento aprovado, a Cloud Function registra o evento no Firestore e enfileira uma tarefa no **Cloud Tasks** (autenticada via **OIDC Service Account** + header `Idempotency-Key`) direcionada ao endpoint interno `POST /internal/v1/tenants/provision` no Cloud Run.
-   - O Cloud Run provisiona de forma transacional e idempotente o tenant, a unidade padrão (`unit_id`), os entitlements do plano e o usuário master no PostgreSQL, grava os Custom Claims enxutos no Identity Platform e devolve o status de conclusão.
-4. **Operação, CI/CD e Backups (`US-01-05` / `RNF-DIS-001`):**
-   - Cloud SQL configurado com backups diários automatizados criptografados (AES-256) e **Point-in-Time Recovery (PITR)** atendendo às metas **RPO ≤ 15 min** e **RTO ≤ 2 horas**, além de segredos gerenciados exclusivamente via **Secret Manager** e telemetria no **Cloud Logging / Cloud Monitoring**.
+   - Como o provisionamento envolve dois sistemas externos sem transação distribuída 2PC (**PostgreSQL** e **Identity Platform**), a tabela `provisioning_requests` controla a máquina de estados **`PENDING` → `DB_PROVISIONED` → `COMPLETED`**:
+     1. Em transação SQL atômica, o Cloud Run provisiona `tenants`, unidade padrão (`unit_id`), `clinic_profiles`, `tenant_entitlements`, `roles`, usuário master (`users` + `user_units` + `dentist_profiles`) e registra `provisioning_requests.status = 'DB_PROVISIONED'`.
+     2. Em seguida, grava os Custom Claims enxutos (`{"tid","uid"}`) no Identity Platform (chamada idempotente) e só então atualiza `provisioning_requests.status = 'COMPLETED'`.
+     3. Se ocorrer falha entre o `COMMIT` e o Identity Platform, a retentativa do Cloud Tasks com a mesma `Idempotency-Key` detecta `DB_PROVISIONED`, reaplica apenas os Custom Claims pendentes e promove para `COMPLETED` — evitando retorno prematuro de `200 OK` com usuário master quebrado.
+   - **Ciclo de vida da assinatura (upgrade, downgrade, suspensão e reativação):** webhooks subsequentes do `BillingProvider` também passam via Cloud Tasks + OIDC + `Idempotency-Key` para `PUT /internal/v1/tenants/{tenantId}/entitlements` (`US-01-02`, `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-005`), validando o grafo de dependências e preservando dados históricos. Tarefas que esgotarem as retentativas exponenciais disparam alerta operacional imediato no Cloud Monitoring para reconciliação.
+4. **Rede Privada, Alta Disponibilidade, CI/CD e Backups (`US-01-05` / `RNF-DIS-001`):**
+   - Comunicação **Cloud Run ↔ Cloud SQL** feita exclusivamente via **Private IP (Direct VPC Egress / Cloud SQL Auth Proxy)**, sem exposição de IP público no banco de dados.
+   - Cloud SQL provisionado em **High Availability (regional / multi-zona)** em produção para sustentar o SLA alvo **≥ 99,5%** em horário comercial e failover automático, combinado com backups diários automatizados criptografados (AES-256) e **Point-in-Time Recovery (PITR)** atendendo às metas **RPO ≤ 15 min** e **RTO ≤ 2 horas**, segredos exclusivamente no **Secret Manager** e telemetria no **Cloud Logging / Cloud Monitoring**.
 
 ```mermaid
 flowchart LR
@@ -30,8 +35,8 @@ flowchart LR
     BP -- "Webhook Pagamento" --> CF["Cloud Functions"]
     CF --> FS
     CF -- "Enfileira (OIDC + Idempotency-Key)" --> CT["Cloud Tasks"]
-    CT -- "POST /internal/v1/tenants/provision" --> CR["services/api (Go)<br/>Cloud Run"]
-    CR --> PG["Cloud SQL (PostgreSQL)<br/>Única Fonte da Verdade"]
+    CT -- "POST /internal/v1/tenants/provision<br/>PUT /internal/v1/tenants/{id}/entitlements" --> CR["services/api (Go)<br/>Cloud Run"]
+    CR --> PG["Cloud SQL (PostgreSQL HA)<br/>Private IP · Única Fonte da Verdade"]
     CR --> IDP["Identity Platform<br/>(Custom Claims < 200B)"]
 ```
 
@@ -44,4 +49,4 @@ flowchart LR
 ## Consequências
 
 - **Positivas:** stack 100% coesa no ecossistema Google Cloud, escala automática com custo proporcional ao uso no Cloud Run, fronteira cristalina entre captação comercial e sistema clínico/financeiro, e residência de dados no Brasil.
-- **Trade-offs / Atenções:** exige manter o contrato `POST /internal/v1/tenants/provision` estritamente idempotente e monitorar *cold start* do Cloud Run (com `min-instances=1` em produção quando o tráfego de clínicas crescer). O adaptador `BillingProvider` deverá ser concretizado antes do lançamento comercial da `apps/landing-page/`.
+- **Trade-offs / Atenções:** exige manter `POST /internal/v1/tenants/provision` e `PUT /internal/v1/tenants/{tenantId}/entitlements` estritamente idempotentes com estados intermediários (`DB_PROVISIONED` → `COMPLETED`), monitorar alertas de falhas esgotadas no Cloud Tasks e *cold start* do Cloud Run (com `min-instances=1` em produção quando o tráfego de clínicas crescer). O adaptador `BillingProvider` deverá ser concretizado antes do lançamento comercial da `apps/landing-page/`.
