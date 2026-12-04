@@ -1,6 +1,6 @@
 # Backlog Estruturado e Escopo do MVP — OdontoBit
 
-Este diretório transforma a [Especificação Funcional](../especificacao-funcional/01-visao-geral-e-arquitetura-modular.md) do **OdontoBit** (158 `RF`, 43 `RN` e 14 `RNF` distribuídos em 16 módulos, incluindo a família de localização por país `MOD-LOC-<ISO>` com `MOD-LOC-BR` no MVP) em um **backlog ágil estruturado por Épicos (`EP-*`) e Histórias de Usuário (`US-*`)**, com definição objetiva do **escopo ideal do MVP (Release 1)** e do roadmap de evolução (**Releases 2 a 4**).
+Este diretório transforma a [Especificação Funcional](../especificacao-funcional/01-visao-geral-e-arquitetura-modular.md) do **OdontoBit** (159 `RF`, 45 `RN` e 14 `RNF` distribuídos em 16 módulos, incluindo a família de localização por país `MOD-LOC-<ISO>` com `MOD-LOC-BR` no MVP) em um **backlog ágil estruturado por Épicos (`EP-*`) e Histórias de Usuário (`US-*`)**, com definição objetiva do **escopo ideal do MVP (Release 1)** e do roadmap de evolução (**Releases 2 a 4**).
 
 ---
 
@@ -22,7 +22,7 @@ Este diretório transforma a [Especificação Funcional](../especificacao-funcio
   1. Operação diária completa de **agenda individual e global**, **cadastro de pacientes com alertas clínicos** e **prontuário com odontograma, evoluções imutáveis e orçamentos**.
   2. Emissão rápida e padronizada de **receitas (simples e controle especial 2 vias), atestados, solicitações de exames e declarações** com identidade visual da clínica.
   3. **Prova real da arquitetura modular:** módulo financeiro (`MOD-FIN`) — com livro caixa, recibos e exportação **Carnê-Leão** — totalmente ativável/desativável sem qualquer impacto na agenda, nos pacientes ou no prontuário.
-- **Módulos no MVP:** `MOD-CORE`, `MOD-PAC`, `MOD-AGE`, `MOD-SERV` *(essencial)*, `MOD-CLIN` *(essencial)*, `MOD-FIN` *(opcional — básico + Carnê-Leão)* e `MOD-REL` *(essencial adaptativo)*.
+- **Módulos no MVP:** `MOD-CORE`, `MOD-LOC-BR` *(incluso automático — pacote de país)*, `MOD-PAC`, `MOD-AGE`, `MOD-SERV` *(essencial)*, `MOD-CLIN` *(essencial)*, `MOD-FIN` *(opcional — básico + Carnê-Leão)* e `MOD-REL` *(essencial adaptativo)*.
 - **Fora do MVP (Releases 2–4):** `MOD-CRM`, `MOD-FISC` (NFS-e/NF-e), `MOD-CONV` (TISS/glosas), `MOD-EST`, `MOD-PROT`, `MOD-PER` (Device Bridge/drivers de raio-X), `MOD-AUD` avançado e `MOD-MULTI`.
 
 ---

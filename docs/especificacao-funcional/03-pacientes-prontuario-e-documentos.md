@@ -20,6 +20,7 @@
 | `RF-PAC-006` | **Anexos Gerais do Paciente:** Permitir anexar documentos diversos (identidade/passaporte, carteirinha, exames externos em PDF/JPEG/PNG) com categorização, data e descrição. | Essencial |
 | `RF-PAC-007` | **Gestão de Consentimentos de Privacidade (LGPD / Global):** Registrar aceite datado e versionado dos termos de privacidade (aderente ao arcabouço legal do `CountryPack` ativo — ex.: LGPD no `MOD-LOC-BR`, PIPEDA, GDPR ou termo padrão), autorização de uso de imagem clínica (para fins científicos/marketing, sempre opcional) e preferência de canais de comunicação (opt-in/opt-out de lembretes e campanhas). | Essencial |
 | `RF-PAC-008` | **Linha do Tempo Unificada do Paciente:** Exibir cronologicamente todos os marcos relevantes do paciente (consultas, evoluções, documentos emitidos, orçamentos, interações de CRM e pagamentos, conforme módulos ativos e permissão do usuário). | Importante |
+| `RF-PAC-009` | **Exportação do Prontuário / Dossiê do Paciente (LGPD / CFO):** Permitir gerar e baixar de forma assíncrona e auditada um pacote exportável completo (ZIP com resumo estruturado/PDF + documentos emitidos originais + anexos) contendo ficha cadastral, responsáveis, alertas, consentimentos, histórico de consultas e — quando `MOD-CLIN` estiver ativo e o perfil tiver permissão de sigilo clínico — anamneses, odontograma, evoluções assinadas e adendos, atendendo ao direito de acesso/portabilidade do titular (`RNF-SEG-003`) e permanecendo acessível em modo `READ_ONLY` (`RN-MOD-004`). | Essencial |
 
 ### 1.2. Regras de Negócio
 

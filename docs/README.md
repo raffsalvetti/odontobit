@@ -33,6 +33,16 @@ Este diretório centraliza a documentação oficial do **OdontoBit**, um sistema
 
 ---
 
+## Execução por Sprints (Fatias Executáveis + Gherkin)
+
+| Documento | Escopo Principal |
+| :--- | :--- |
+| [Padrão Global de Execução por Fatias (`docs/sprints/`)](sprints/README.md) | Convenção única para todas as sprints (1 fatia = 1 branch = 1 PR), padrão Gherkin atômico (`Regra:`, `CA-NN`, tags `ADR-0007`), protocolo *Contract → Red → Green* e checklist de validação humana (*HITL*) |
+| [Template Oficial de Fatia](sprints/_template-fatia.md) | Modelo padronizado para criar novas fatias em `docs/sprints/sprint-NN/` |
+| [Sprint 1 — Sequenciamento de Fatias](sprints/sprint-01/README.md) | Fatiamento operacional *Just-in-Time* da Sprint 1 (`EP-01` e início de `EP-02`) |
+
+---
+
 ## Arquitetura Técnica e ADRs
 
 | # | Documento | Escopo Principal |
@@ -40,6 +50,7 @@ Este diretório centraliza a documentação oficial do **OdontoBit**, um sistema
 | — | [Modelagem de Dados do MVP (PostgreSQL + RLS)](arquitetura/modelo-de-dados-mvp.md) | DER do MVP (`EP-01` a `EP-09`), tabelas por módulo, chaves compostas com `tenant_id`, políticas PostgreSQL RLS, triggers de imutabilidade e índices |
 | — | [Contratos de API REST e Workflow OpenAPI 3.1 (MVP)](arquitetura/contratos-api-mvp.md) | Workflow *Types-First* com Huma v2 (`docs/api/openapi.yaml` + `swagger_parser` 3.1), erros RFC 9457, handoff `Cloud Tasks → Cloud Run` e mapa de endpoints |
 | — | [Guia e Template de Módulos de Localização (`MOD-LOC-<ISO>`)](arquitetura/guia-modulos-localizacao.md) | Contratos `CountryPack` e capacidades opcionais (ISP), schema tipado de `ClientLocalizationMetadata`, erros estruturados e passo a passo para novos países |
+| — | [Ambiente de Desenvolvimento Local](arquitetura/ambiente-desenvolvimento-local.md) | Setup local sem GCP (`docker-compose` com PostgreSQL 16 + 3 roles, Firebase Auth Emulator, Mailpit, adaptadores locais `storage/local` e `tasks/inline` e `dev-seed` via `admin-cli`) |
 | `0001` | [ADR-0001: Arquitetura GCP e Onboarding via Firebase](adr/0001-arquitetura-gcp-cloud-run-go-e-onboarding-firebase.md) | Região `southamerica-east1`, Cloud Run (Go), Cloud SQL (fonte única), Firebase Onboarding, `BillingProvider` agnóstico e Cloud Tasks |
 | `0002` | [ADR-0002: Multi-Tenancy com PostgreSQL RLS](adr/0002-multi-tenancy-postgresql-rls.md) | Banco/schema compartilhados, `tenant_id` + `unit_id`, `SET LOCAL app.tenant_id` e role sem `BYPASSRLS` |
 | `0003` | [ADR-0003: Identity Platform, RBAC e Sessões Imediatas](adr/0003-autenticacao-identity-platform-rbac-e-sessoes.md) | Custom Claims enxutos (< 200B), validação imediata no PostgreSQL e interface plugável para Memorystore |
@@ -48,6 +59,7 @@ Este diretório centraliza a documentação oficial do **OdontoBit**, um sistema
 | `0006` | [ADR-0006: Frontend Flutter Web Modular](adr/0006-frontend-flutter-web-modular-riverpod-gorouter.md) | Flutter Web no Firebase Hosting, *feature-first* espelhando `MOD-*`, Riverpod, GoRouter, Dio e codegen `swagger_parser` (Retrofit + Freezed) |
 | `0007` | [ADR-0007: Estratégia de Testes Automatizados e ATDD](adr/0007-estrategia-testes-tdd-e-isolamento.md) | Fluxo *Contract → Red → Green*, `testcontainers-go` com PostgreSQL real (RLS/triggers/concorrência), matriz de segurança HTTP e Widget Tests ON/OFF |
 | `0008` | [ADR-0008: Arquitetura Global-Ready e Módulos de Localização (`MOD-LOC-<ISO>`)](adr/0008-arquitetura-global-ready-e-modulos-de-localizacao.md) | Núcleo 100% agnóstico de país com fallback `GENERIC`, interface canônica `CountryPack`, primeiro pacote `MOD-LOC-BR`, suporte a estrangeiros (`PASSPORT`) e i18n/l10n dinâmica |
+| `0009` | [ADR-0009: Operação SaaS (`admin-cli`), `Mailer` (Resend), Rate Limiting e Perfis de Infra](adr/0009-operacao-saas-mailer-rate-limiting-e-infra-piloto.md) | `cmd/admin-cli` via OIDC/IAM sem acesso a prontuários, `Mailer` com Resend + Mailpit local, `RateLimiter` em PostgreSQL `UNLOGGED` e perfis Piloto (zonal com PITR) vs. Produção Comercial (HA) |
 
 ---
 
@@ -66,10 +78,10 @@ Este diretório centraliza a documentação oficial do **OdontoBit**, um sistema
 
 ## Validação Automatizada da Documentação
 
-Sempre que alterar arquivos em `docs/especificacao-funcional/`, `docs/mvp/`, `docs/arquitetura/` ou `docs/adr/`, execute o validador estrutural a partir da raiz do repositório:
+Sempre que alterar arquivos em `docs/especificacao-funcional/`, `docs/mvp/`, `docs/arquitetura/`, `docs/adr/` ou `docs/sprints/`, execute o validador estrutural a partir da raiz do repositório:
 
 ```bash
 python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict
 ```
 
-O script verifica integridade de IDs (`RF-*`, `RN-*`, `RNF-*`, `EP-*`, `US-*`, `ADR-*`), catálogo de módulos (`MOD-*`), prioridades MoSCoW, template obrigatório de ADRs (metadados e seções), links relativos internos, sincronia completa de índices (`docs/README.md` e `docs/mvp/README.md`) e **rastreabilidade cruzada completa entre especificação funcional, backlog MVP, arquitetura técnica e ADRs**.
+O script verifica integridade de IDs (`RF-*`, `RN-*`, `RNF-*`, `EP-*`, `US-*`, `ADR-*`), catálogo de módulos (`MOD-*`), prioridades MoSCoW, template obrigatório de ADRs (metadados e seções), padrão Gherkin/estrutura das fatias em `docs/sprints/`, links relativos internos, sincronia completa de índices (`docs/README.md`, `docs/mvp/README.md` e `docs/sprints/sprint-NN/README.md`) e **rastreabilidade cruzada completa entre especificação funcional, backlog MVP, arquitetura técnica, ADRs e sprints**.

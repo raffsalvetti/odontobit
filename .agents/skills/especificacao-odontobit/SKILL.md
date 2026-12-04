@@ -35,7 +35,7 @@ Use esta skill para manter `docs/` coerente, rastreável e pronta para orientar 
 
 Ao revisar um ou mais arquivos de `docs/`, produza o parecer organizado nesta ordem:
 
-1. **Validação estrutural automatizada:** execute o script de validação (Seção 4) e reporte primeiro qualquer erro objetivo (IDs duplicados, lacunas de numeração, códigos `MOD-*` inválidos, metadados/seções/status de ADRs fora do padrão em `docs/adr/`, referências cruzadas órfãs em `docs/mvp/`, `docs/arquitetura/` ou `docs/adr/`, e links quebrados ou fora de sincronia em `docs/README.md`).
+1. **Validação estrutural automatizada:** execute o script de validação (Seção 4) e reporte primeiro qualquer erro objetivo (IDs duplicados, lacunas de numeração, códigos `MOD-*` inválidos, metadados/seções/status de ADRs fora do padrão em `docs/adr/`, estrutura/Gherkin fora do padrão em `docs/sprints/`, referências cruzadas órfãs em `docs/mvp/`, `docs/arquitetura/`, `docs/adr/` ou `docs/sprints/`, e links quebrados ou fora de sincronia em `docs/README.md`).
 2. **Coerência arquitetural e modular:** verifique aderência à matriz de dependências e à degradação graciosa em `01-visao-geral-e-arquitetura-modular.md`.
 3. **Cobertura de regras de negócio e casos de borda:** aponte requisitos sem `RN-*` para estados inválidos, concorrência, cancelamento/estorno, multi-tenancy, offline ou conformidade regulatória brasileira.
 4. **Ambiguidades para decisão:** liste perguntas objetivas para o autor antes de reescrever regras de negócio por conta própria.
@@ -49,6 +49,6 @@ python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py
 ```
 
 - **Saída `0`:** sem erros estruturais bloqueantes (avalie eventuais avisos exibidos).
-- **Saída `1`:** corrija ou reporte explicitamente os erros encontrados (como colisões de IDs, códigos `MOD-*` desconhecidos, prioridades fora do padrão MoSCoW, metadados/seções faltantes em ADRs, referências cruzadas órfãs em `docs/mvp/`, `docs/arquitetura/` ou `docs/adr/`, ou links quebrados/divergentes em `docs/README.md`).
+- **Saída `1`:** corrija ou reporte explicitamente os erros encontrados (como colisões de IDs, códigos `MOD-*` desconhecidos, prioridades fora do padrão MoSCoW, metadados/seções faltantes em ADRs, estrutura/Gherkin fora do padrão em `docs/sprints/`, referências cruzadas órfãs em `docs/mvp/`, `docs/arquitetura/`, `docs/adr/` ou `docs/sprints/`, ou links quebrados/divergentes em `docs/README.md`).
 - Para tratar avisos também como falha, use `--strict`.
 - Ao alterar o próprio validador, execute também sua suíte de testes: `python3 -B -m unittest discover -s .agents/skills/especificacao-odontobit/tests -p "test_*.py" -v`.

@@ -26,9 +26,19 @@ Verifica:
      relativos .md em todos os arquivos (inclusive docs/adr/README.md, se existir).
 4. Arquitetura técnica (docs/arquitetura/):
    - Referências cruzadas (RF-*, RN-*, RNF-*, MOD-*, EP-*, US-*, ADR-*) e links relativos .md.
-5. Sincronia de docs/README.md:
+5. Fatias de Sprints (docs/sprints/):
+   - Referências cruzadas (RF-*, RN-*, RNF-*, MOD-*, EP-*, US-*, ADR-*) e links
+     relativos .md em docs/sprints/README.md, sprint-NN/README.md e fatias.
+   - Padrão de nome de fatia (NN-US-XX-YY[a-z]-slug.md) com história-mãe válida,
+     seções obrigatórias (Objetivo, Regras, Casos de Borda, Gherkin, DoD, HITL).
+   - Blocos Gherkin (# language: pt, Funcionalidade, cenários atômicos sem
+     'Mas quando' nem 'Quando' após 'Então', IDs CA-NN únicos, tags oficiais
+     com ao menos uma tag de camada, e Exemplos em Esquema do Cenário).
+   - Sincronia de índices em docs/sprints/README.md e sprint-NN/README.md.
+6. Sincronia de docs/README.md:
    - Todos os arquivos em especificacao-funcional/, mvp/, arquitetura/ e adr/ listados
-     (aviso se faltando) e sem links quebrados (erro).
+     (aviso se faltando), link para sprints/README.md (quando existir) e sem links
+     quebrados (erro).
    - Consistência entre rótulo ADR-NNNN / coluna # (com ou sem backticks) e arquivo
      linkado na tabela de ADRs.
 """
@@ -51,6 +61,35 @@ REQUIRED_ADR_SECTIONS = (
     "Alternativas Consideradas",
     "Consequências",
 )
+
+# Sprints e Gherkin (docs/sprints/)
+SPRINT_DIR_RE = re.compile(r"^sprint-\d{2}$")
+SPRINT_SLICE_FILENAME_RE = re.compile(
+    r"^\d{2}-(US-\d{2}-\d{2})[a-z]?-[a-z0-9]+(?:-[a-z0-9]+)*\.md$"
+)
+REQUIRED_SPRINT_SECTION_PREFIXES = (
+    ("1. Objetivo", "1. Objetivo"),
+    ("2. Regras de Negócio", "2. Regras de Negócio e Invariantes"),
+    ("3. Casos de Borda", "3. Casos de Borda Obrigatórios"),
+    ("4. Critérios de Aceite", "4. Critérios de Aceite (Gherkin)"),
+    ("5. Definition of Done", "5. Definition of Done (DoD) e Evidência do Agente"),
+    ("6. Checklist de Validação Humana", "6. Checklist de Validação Humana (HITL)"),
+)
+GHERKIN_LAYER_TAGS = {"@unit", "@integration-db", "@http-contract", "@widget"}
+VALID_GHERKIN_TAGS = GHERKIN_LAYER_TAGS | {"@security", "@modular"}
+GHERKIN_TAG_LINE_RE = re.compile(r"^\s*(?:@[a-zA-Z0-9_-]+\s*)+$")
+GHERKIN_TAG_RE = re.compile(r"@[a-zA-Z0-9_-]+")
+GHERKIN_FEATURE_RE = re.compile(r"^\s*Funcionalidade:\s*\S+")
+GHERKIN_RULE_RE = re.compile(r"^\s*Regra:\s*\S+")
+GHERKIN_SCENARIO_RE = re.compile(
+    r"^\s*(Esquema do Cenário|Cenário):\s*(.+?)\s*$"
+)
+GHERKIN_CA_ID_RE = re.compile(r"^(CA-(\d{2}))\s+(?:—|-|:)\s+\S+")
+GHERKIN_WHEN_RE = re.compile(r"^\s*Quando\s+")
+GHERKIN_THEN_RE = re.compile(r"^\s*Então\s+")
+GHERKIN_MAS_QUANDO_RE = re.compile(r"^\s*Mas\s+quando\b", re.IGNORECASE)
+GHERKIN_EXAMPLES_RE = re.compile(r"^\s*Exemplos:\s*$")
+GHERKIN_TABLE_ROW_RE = re.compile(r"^\s*\|.*\|\s*$")
 
 # Blocos de código cercados (``` ou ~~~)
 FENCE_OPEN_RE = re.compile(r"^\s*(`{3,}|~{3,})")
@@ -688,6 +727,406 @@ def validate_architecture(
     return {"arch_files": len(arch_files)}
 
 
+def iter_gherkin_blocks(
+    lines: list[str],
+) -> Iterator[list[tuple[int, str]]]:
+    """Extrai blocos de código cercados cujo info string começa com 'gherkin'."""
+    fence_char: str | None = None
+    fence_len = 0
+    in_gherkin = False
+    current_block: list[tuple[int, str]] = []
+
+    for lineno, line in enumerate(lines, start=1):
+        if fence_char is None:
+            match = FENCE_OPEN_RE.match(line)
+            if match:
+                marker = match.group(1)
+                info_string = line[match.end() :]
+                if marker[0] != "`" or "`" not in info_string:
+                    fence_char = marker[0]
+                    fence_len = len(marker)
+                    lang = info_string.strip().split()[0].lower() if info_string.strip() else ""
+                    in_gherkin = lang == "gherkin"
+                    if in_gherkin:
+                        current_block = []
+        else:
+            stripped = line.strip()
+            if (
+                stripped
+                and all(ch == fence_char for ch in stripped)
+                and len(stripped) >= fence_len
+            ):
+                if in_gherkin:
+                    yield current_block
+                fence_char = None
+                fence_len = 0
+                in_gherkin = False
+                current_block = []
+            elif in_gherkin:
+                current_block.append((lineno, line))
+
+
+def validate_gherkin_blocks(
+    rel_name: str,
+    lines: list[str],
+    errors: list[str],
+    warnings: list[str],
+) -> int:
+    """Valida blocos Gherkin em uma fatia de sprint. Retorna quantidade de cenários."""
+    blocks = list(iter_gherkin_blocks(lines))
+    if not blocks:
+        errors.append(
+            f"{rel_name}: nenhum bloco ```gherkin encontrado na fatia"
+        )
+        return 0
+
+    ca_locations: dict[str, list[int]] = defaultdict(list)
+    ca_nums: set[int] = set()
+    total_scenarios = 0
+
+    for block in blocks:
+        non_empty = [(ln, txt) for ln, txt in block if txt.strip()]
+        if not non_empty:
+            errors.append(f"{rel_name}: bloco ```gherkin vazio")
+            continue
+
+        first_ln, first_txt = non_empty[0]
+        if first_txt.strip() != "# language: pt":
+            errors.append(
+                f"{rel_name}:{first_ln}: bloco Gherkin deve iniciar com '# language: pt'"
+            )
+
+        has_feature = False
+        feature_tags: set[str] = set()
+        rule_tags: set[str] = set()
+        pending_tags: list[tuple[int, str]] = []
+
+        # Estado do cenário atual
+        current_kind: str | None = None
+        current_title: str = ""
+        current_line: int = 0
+        seen_when = False
+        seen_then = False
+        in_examples = False
+        examples_rows = 0
+
+        def finalize_scenario() -> None:
+            nonlocal current_kind, current_title, current_line
+            nonlocal seen_when, seen_then, in_examples, examples_rows
+            if current_kind is None:
+                return
+            if not seen_when:
+                errors.append(
+                    f"{rel_name}:{current_line}: {current_kind} '{current_title}' "
+                    "não possui passo 'Quando'"
+                )
+            if not seen_then:
+                errors.append(
+                    f"{rel_name}:{current_line}: {current_kind} '{current_title}' "
+                    "não possui passo 'Então'"
+                )
+            if current_kind == "Esquema do Cenário":
+                if not in_examples:
+                    errors.append(
+                        f"{rel_name}:{current_line}: Esquema do Cenário '{current_title}' "
+                        "deve possuir seção 'Exemplos:'"
+                    )
+                elif examples_rows < 2:
+                    errors.append(
+                        f"{rel_name}:{current_line}: Esquema do Cenário '{current_title}' "
+                        "deve possuir cabeçalho e ao menos 1 linha de dados em 'Exemplos:'"
+                    )
+            current_kind = None
+            current_title = ""
+            current_line = 0
+            seen_when = False
+            seen_then = False
+            in_examples = False
+            examples_rows = 0
+
+        for lineno, raw_line in block:
+            stripped = raw_line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+
+            if GHERKIN_MAS_QUANDO_RE.match(raw_line):
+                errors.append(
+                    f"{rel_name}:{lineno}: construção inválida 'Mas quando' em Gherkin "
+                    "(quebre em cenários independentes)"
+                )
+                continue
+
+            if GHERKIN_TAG_LINE_RE.match(raw_line):
+                tags = GHERKIN_TAG_RE.findall(raw_line)
+                for tag in tags:
+                    if tag not in VALID_GHERKIN_TAGS:
+                        errors.append(
+                            f"{rel_name}:{lineno}: tag Gherkin desconhecida '{tag}' "
+                            f"(permitidas: {', '.join(sorted(VALID_GHERKIN_TAGS))})"
+                        )
+                    pending_tags.append((lineno, tag))
+                continue
+
+            if GHERKIN_FEATURE_RE.match(raw_line):
+                finalize_scenario()
+                has_feature = True
+                feature_tags = {t for _, t in pending_tags}
+                rule_tags = set()
+                pending_tags = []
+                continue
+
+            if GHERKIN_RULE_RE.match(raw_line):
+                finalize_scenario()
+                rule_tags = {t for _, t in pending_tags}
+                pending_tags = []
+                continue
+
+            scen_match = GHERKIN_SCENARIO_RE.match(raw_line)
+            if scen_match:
+                finalize_scenario()
+                total_scenarios += 1
+                current_kind = scen_match.group(1)
+                current_title = scen_match.group(2)
+                current_line = lineno
+
+                effective_tags = (
+                    feature_tags | rule_tags | {t for _, t in pending_tags}
+                )
+                pending_tags = []
+                if not (effective_tags & GHERKIN_LAYER_TAGS):
+                    errors.append(
+                        f"{rel_name}:{lineno}: {current_kind} '{current_title}' "
+                        "deve possuir ao menos uma tag de camada "
+                        f"({', '.join(sorted(GHERKIN_LAYER_TAGS))})"
+                    )
+
+                ca_match = GHERKIN_CA_ID_RE.match(current_title)
+                if not ca_match:
+                    errors.append(
+                        f"{rel_name}:{lineno}: {current_kind} deve iniciar com "
+                        "ID 'CA-NN — <descrição>' "
+                        f"(encontrado: '{current_title}')"
+                    )
+                else:
+                    ca_id = ca_match.group(1)
+                    ca_locations[ca_id].append(lineno)
+                    ca_nums.add(int(ca_match.group(2)))
+                continue
+
+            if current_kind is not None:
+                if GHERKIN_EXAMPLES_RE.match(raw_line):
+                    in_examples = True
+                    examples_rows = 0
+                    pending_tags = []
+                    continue
+                if in_examples:
+                    if GHERKIN_TABLE_ROW_RE.match(raw_line):
+                        examples_rows += 1
+                    continue
+                if GHERKIN_WHEN_RE.match(raw_line):
+                    if seen_then:
+                        errors.append(
+                            f"{rel_name}:{lineno}: cenário não atômico '{current_title}' "
+                            "(novo 'Quando' após 'Então' — divida em cenários "
+                            "independentes ou use 'Esquema do Cenário')"
+                        )
+                    seen_when = True
+                elif GHERKIN_THEN_RE.match(raw_line):
+                    seen_then = True
+
+        finalize_scenario()
+
+        if not has_feature:
+            errors.append(
+                f"{rel_name}:{first_ln}: bloco Gherkin sem declaração 'Funcionalidade:'"
+            )
+
+    if total_scenarios == 0:
+        errors.append(
+            f"{rel_name}: bloco Gherkin não possui nenhum 'Cenário:' ou 'Esquema do Cenário:'"
+        )
+
+    for ca_id, linenos in sorted(ca_locations.items()):
+        if len(linenos) > 1:
+            loc_str = ", ".join(str(ln) for ln in linenos)
+            errors.append(
+                f"{rel_name}: identificador Gherkin duplicado '{ca_id}' nas linhas {loc_str}"
+            )
+
+    if ca_nums:
+        missing_cas = sorted(set(range(1, max(ca_nums) + 1)) - ca_nums)
+        if missing_cas:
+            fmt = ", ".join(f"CA-{n:02d}" for n in missing_cas)
+            warnings.append(
+                f"{rel_name}: lacuna na numeração sequencial de cenários Gherkin: faltando {fmt}"
+            )
+
+    return total_scenarios
+
+
+def validate_sprints(
+    repo_root: Path,
+    sprints_dir: Path,
+    canonical_req_ids: set[str],
+    canonical_modules: set[str],
+    canonical_eps: set[str] | None,
+    canonical_uss: set[str] | None,
+    canonical_adrs: set[str] | None,
+    errors: list[str],
+    warnings: list[str],
+) -> dict[str, int]:
+    root_readme = sprints_dir / "README.md"
+    if root_readme.exists():
+        root_lines = root_readme.read_text(encoding="utf-8").splitlines()
+        validate_cross_references(
+            root_readme,
+            root_lines,
+            repo_root,
+            canonical_req_ids,
+            canonical_modules,
+            canonical_eps,
+            canonical_uss,
+            canonical_adrs,
+            errors,
+        )
+    else:
+        warnings.append("Arquivo docs/sprints/README.md não encontrado")
+
+    # Templates (_*.md) validam apenas links relativos .md (contêm placeholders de IDs)
+    for tmpl_path in sorted(sprints_dir.glob("_*.md")):
+        validate_relative_md_links(
+            tmpl_path,
+            tmpl_path.read_text(encoding="utf-8").splitlines(),
+            repo_root,
+            errors,
+        )
+
+    sprint_dirs: list[Path] = []
+    for candidate in sorted(p for p in sprints_dir.iterdir() if p.is_dir()):
+        if candidate.name.startswith("."):
+            continue
+        if SPRINT_DIR_RE.match(candidate.name):
+            sprint_dirs.append(candidate)
+        else:
+            errors.append(
+                f"docs/sprints/{candidate.name}: subdiretório de sprint fora do padrão 'sprint-NN'"
+            )
+
+    root_readme_non_code = (
+        "\n".join(
+            line
+            for _, line in iter_non_code_lines(
+                root_readme.read_text(encoding="utf-8").splitlines()
+            )
+        )
+        if root_readme.exists()
+        else ""
+    )
+
+    total_slices = 0
+    total_scenarios = 0
+
+    for sprint_dir in sprint_dirs:
+        sprint_readme = sprint_dir / "README.md"
+        rel_sprint_readme = f"{sprint_dir.name}/README.md"
+
+        if root_readme.exists() and f"({rel_sprint_readme})" not in root_readme_non_code:
+            warnings.append(
+                f"Sprint '{rel_sprint_readme}' não está listada em docs/sprints/README.md"
+            )
+
+        sprint_readme_non_code = ""
+        if sprint_readme.exists():
+            sprint_readme_lines = sprint_readme.read_text(encoding="utf-8").splitlines()
+            sprint_readme_non_code = "\n".join(
+                line for _, line in iter_non_code_lines(sprint_readme_lines)
+            )
+            validate_cross_references(
+                sprint_readme,
+                sprint_readme_lines,
+                repo_root,
+                canonical_req_ids,
+                canonical_modules,
+                canonical_eps,
+                canonical_uss,
+                canonical_adrs,
+                errors,
+            )
+        else:
+            warnings.append(f"Arquivo docs/sprints/{rel_sprint_readme} não encontrado")
+
+        slice_files = sorted(
+            p
+            for p in sprint_dir.glob("*.md")
+            if p.name != "README.md" and not p.name.startswith("_")
+        )
+        total_slices += len(slice_files)
+
+        for slice_path in slice_files:
+            rel_name = slice_path.relative_to(repo_root).as_posix()
+            lines = slice_path.read_text(encoding="utf-8").splitlines()
+
+            if sprint_readme.exists() and f"({slice_path.name})" not in sprint_readme_non_code:
+                warnings.append(
+                    f"Fatia '{sprint_dir.name}/{slice_path.name}' não está linkada "
+                    f"em docs/sprints/{rel_sprint_readme}"
+                )
+
+            fn_match = SPRINT_SLICE_FILENAME_RE.match(slice_path.name)
+            if not fn_match:
+                errors.append(
+                    f"{rel_name}: nome de fatia fora do padrão "
+                    "'NN-US-XX-YY[a-z]-slug.md'"
+                )
+            elif canonical_uss is not None:
+                parent_us = fn_match.group(1)
+                if parent_us not in canonical_uss:
+                    errors.append(
+                        f"{rel_name}: nome da fatia referencia história-mãe "
+                        f"inexistente '{parent_us}' (não definida em docs/mvp/)"
+                    )
+
+            # Seções H2 obrigatórias
+            h2_headings: list[str] = []
+            for _, line in iter_non_code_lines(lines):
+                h2_match = H2_RE.match(line)
+                if h2_match:
+                    h2_headings.append(h2_match.group(1))
+
+            missing_sections = [
+                label
+                for prefix, label in REQUIRED_SPRINT_SECTION_PREFIXES
+                if not any(h.startswith(prefix) for h in h2_headings)
+            ]
+            if missing_sections:
+                errors.append(
+                    f"{rel_name}: seção(ões) obrigatória(s) de fatia ausente(s): "
+                    f"{', '.join(missing_sections)}"
+                )
+
+            validate_cross_references(
+                slice_path,
+                lines,
+                repo_root,
+                canonical_req_ids,
+                canonical_modules,
+                canonical_eps,
+                canonical_uss,
+                canonical_adrs,
+                errors,
+            )
+
+            total_scenarios += validate_gherkin_blocks(
+                rel_name, lines, errors, warnings
+            )
+
+    return {
+        "sprints": len(sprint_dirs),
+        "sprint_slices": total_slices,
+        "gherkin_scenarios": total_scenarios,
+    }
+
+
 def check_readme_subdir_sync(
     readme_text: str,
     subdir: str,
@@ -752,6 +1191,7 @@ def validate(repo_root: Path) -> tuple[list[str], list[str], dict[str, int]]:
     mvp_dir = docs_dir / "mvp"
     adr_dir = docs_dir / "adr"
     arch_dir = docs_dir / "arquitetura"
+    sprints_dir = docs_dir / "sprints"
     readme_path = docs_dir / "README.md"
 
     spec_files = sorted(spec_dir.glob("*.md"))
@@ -883,7 +1323,22 @@ def validate(repo_root: Path) -> tuple[list[str], list[str], dict[str, int]]:
         )
         counts.update(arch_counts)
 
-    # Checa sincronia com docs/README.md (especificacao-funcional/, mvp/, arquitetura/, adr/)
+    # Checa fatias executáveis de sprints em docs/sprints/ (quando presente)
+    if sprints_dir.is_dir():
+        sprint_counts = validate_sprints(
+            repo_root,
+            sprints_dir,
+            canonical_req_ids,
+            canonical_modules,
+            canonical_eps,
+            canonical_uss,
+            canonical_adrs,
+            errors,
+            warnings,
+        )
+        counts.update(sprint_counts)
+
+    # Checa sincronia com docs/README.md (especificacao-funcional/, mvp/, arquitetura/, adr/, sprints/)
     if readme_path.exists():
         readme_text = readme_path.read_text(encoding="utf-8")
         readme_lines = readme_text.splitlines()
@@ -920,6 +1375,10 @@ def validate(repo_root: Path) -> tuple[list[str], list[str], dict[str, int]]:
         check_readme_subdir_sync(
             readme_non_code, "adr", actual_adr, errors, warnings
         )
+        if (sprints_dir / "README.md").exists() and "(sprints/README.md)" not in readme_non_code:
+            warnings.append(
+                "Arquivo 'sprints/README.md' não está listado em docs/README.md"
+            )
         validate_readme_adr_rows(readme_lines, errors)
         validate_relative_md_links(readme_path, readme_lines, repo_root, errors)
 
@@ -935,7 +1394,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
             "Valida consistência estrutural e rastreabilidade cruzada da "
-            "documentação do OdontoBit (especificação, MVP, arquitetura e ADRs)."
+            "documentação do OdontoBit (especificação, MVP, arquitetura, ADRs e sprints)."
         )
     )
     parser.add_argument(
@@ -980,6 +1439,12 @@ def main() -> int:
             f"Arquitetura:   {counts.get('arch_files', 0)} arquivos | "
             f"ADRs: {counts.get('adr_files', 0)}"
         )
+    if "sprints" in counts:
+        print(
+            f"Sprints:       {counts.get('sprints', 0)} sprints | "
+            f"Fatias: {counts.get('sprint_slices', 0)} | "
+            f"Cenários Gherkin: {counts.get('gherkin_scenarios', 0)}"
+        )
 
     if warnings:
         print(f"\nAvisos ({len(warnings)}):")
@@ -993,7 +1458,7 @@ def main() -> int:
 
     if not errors and not warnings:
         print(
-            "\n[OK] Documentação (especificação, backlog MVP, arquitetura e ADRs) "
+            "\n[OK] Documentação (especificação, backlog MVP, arquitetura, ADRs e sprints) "
             "íntegra e consistente."
         )
 

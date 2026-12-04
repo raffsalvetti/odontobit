@@ -2,7 +2,7 @@
 
 - **Status:** Aceito
 - **Data:** 2026-12-03
-- **Requisitos Relacionados:** `RF-CLI-003`, `RN-CLI-001`, `RF-PAC-006`, `RF-DOC-001`, `RF-DOC-002`, `RF-DOC-004`, `RF-DOC-005`, `RF-DOC-007`, `RF-DOC-008`, `RF-DOC-009`, `RF-DOC-010`, `RF-FIN-007`, `RF-LOC-001`, `RF-LOC-002`, `RN-LOC-006`, `RNF-SEG-002`, `RNF-LEG-001`, `MOD-CORE`, `MOD-PAC`, `MOD-CLIN`, `MOD-FIN`, `MOD-LOC-BR`, `EP-07`, `US-07-05`
+- **Requisitos Relacionados:** `RF-CLI-003`, `RN-CLI-001`, `RF-PAC-006`, `RF-PAC-009`, `RF-DOC-001`, `RF-DOC-002`, `RF-DOC-004`, `RF-DOC-005`, `RF-DOC-007`, `RF-DOC-008`, `RF-DOC-009`, `RF-DOC-010`, `RF-FIN-007`, `RF-LOC-001`, `RF-LOC-002`, `RN-LOC-006`, `RNF-SEG-002`, `RNF-LEG-001`, `MOD-CORE`, `MOD-PAC`, `MOD-CLIN`, `MOD-FIN`, `MOD-LOC-BR`, `EP-07`, `US-07-05`
 
 ---
 
@@ -17,7 +17,7 @@ O OdontoBit manipula arquivos sensíveis de saúde e documentos com valor médic
 
 1. **Google Cloud Storage (GCS) privado com separação entre bucket operacional e bucket legal WORM:**
    - Buckets privados em `southamerica-east1` com acesso público bloqueado (*Public Access Prevention enforced*), *Uniform Bucket-Level Access* e criptografia em repouso (AES-256 gerenciado pelo Google, com opção de CMEK via Cloud KMS em planos Enterprise):
-     - **Bucket operacional (`odontobit-app-<env>`):** armazena branding, avatares e anexos de pacientes (`staging/` para uploads pendentes de confirmação, `tenants/{tenant_id}/branding/` e `tenants/{tenant_id}/patients/{patient_id}/attachments/{attachment_id}`), com versionamento e *Lifecycle* de expurgo automático em **24 horas** para objetos órfãos em `staging/` que nunca foram confirmados.
+     - **Bucket operacional (`odontobit-app-<env>`):** armazena branding, avatares, anexos de pacientes e arquivos de exportação (`staging/` para uploads pendentes de confirmação, `tenants/{tenant_id}/branding/`, `tenants/{tenant_id}/patients/{patient_id}/attachments/{attachment_id}`, `tenants/{tenant_id}/exports/` para pacotes ZIP temporários de `patient_exports` — `RF-PAC-009` — e `tenants/{tenant_id}/tax-exports/` para arquivos regulatórios gerados em `tax_exports`), com versionamento e *Lifecycle* de expurgo automático em **24 horas** tanto para objetos órfãos em `staging/` quanto para pacotes temporários em `exports/`.
      - **Bucket legal imutável (`odontobit-legal-<env>`):** armazena exclusivamente PDFs clínicos e recibos oficiais emitidos (`tenants/{tenant_id}/documents/{document_id}.pdf`) com **Object-Level Retention Lock (WORM por objeto)** habilitado no bucket, calculando `retainUntilTime` dinamicamente na gravação a partir de `pack.CompliancePolicy().RetentionYears` do `CountryPack` vigente na emissão (`RN-LOC-006`, `RNF-LEG-001` — mínimo de **20 anos** no `MOD-LOC-BR`, evitando engessamento global de *Bucket Lock* para países com prazos distintos ou restrições de retenção excessiva tipo GDPR). Regras de *Lifecycle* só transicionam objetos para classes mais econômicas (*Nearline*/*Coldline*) após período de maturação adequado (ex.: ≥ 1 a 3 anos), evitando custos de *early deletion* ou latência/tarifa de leitura em reimpressões recentes.
    - **Acesso exclusivo via Signed URLs V4 de curta duração (5 a 15 minutos) e upload em 2 fases (*Presign → Upload → Confirm*):**
      - O cliente nunca possui credenciais diretas do GCS. Antes de emitir uma URL assinada de download ou upload, o backend Go valida tenant, módulo ativo, permissão RBAC (`sigilo clínico` quando aplicável) e registra auditoria.

@@ -688,6 +688,279 @@ Referência inválida logo abaixo: `RF-MOD-999`.
         errors, _, _ = validator.validate(self.root)
         self.assertTrue(any("MOD-LOC-BR-EXTRA" in err for err in errors), errors)
 
+    def _setup_valid_sprints(self) -> Path:
+        write_text(
+            self.root / "docs/README.md",
+            (self.root / "docs/README.md").read_text(encoding="utf-8")
+            + "- [Sprints](sprints/README.md)\n",
+        )
+        write_text(
+            self.root / "docs/sprints/README.md",
+            "# Sprints\n\n- [Sprint 1](sprint-01/README.md)\n",
+        )
+        write_text(
+            self.root / "docs/sprints/_template-fatia.md",
+            """# `<US-XX-YYa>` — Template
+
+Placeholders não devem disparar erro: `RF-FAKE-999`, `MOD-FAKE`, `US-99-99`.
+Link válido: [Guia](README.md).
+""",
+        )
+        write_text(
+            self.root / "docs/sprints/sprint-01/README.md",
+            "# Sprint 1\n\n- [Fatia 01](01-US-01-01a-provisionamento-base.md)\n",
+        )
+        slice_path = (
+            self.root / "docs/sprints/sprint-01/01-US-01-01a-provisionamento-base.md"
+        )
+        write_text(
+            slice_path,
+            """# `US-01-01a` — Provisionamento Base
+
+- **Fatia:** `US-01-01a` (`US-01-01`, `EP-01`, `MOD-CORE`)
+- **Rastreabilidade:** `RF-MOD-001`, `RN-MOD-001`, `RNF-SEG-001`, `ADR-0001`
+
+## 1. Objetivo
+Entregar base de provisionamento.
+
+## 2. Regras de Negócio e Invariantes
+- Isolamento (`RNF-SEG-001`).
+
+## 3. Casos de Borda Obrigatórios
+1. Tenant inexistente → `CA-02`.
+
+## 4. Critérios de Aceite (Gherkin)
+
+```gherkin
+# language: pt
+Funcionalidade: Provisionamento base
+  Como operador SaaS
+  Quero provisionar um tenant
+  Para isolar os dados da clínica
+
+  Regra: Isolamento inicial
+
+    @integration-db @security
+    Cenário: CA-01 — Provisionamento cria tenant isolado
+      Dado um PostgreSQL real
+      Quando provisiono o tenant "t1"
+      Então o tenant "t1" deve existir isolado por RLS
+
+    @unit
+    Esquema do Cenário: CA-02 — Validação de entradas de provisionamento
+      Dado um payload de provisionamento
+      Quando envio código "<codigo>"
+      Então o resultado deve ser "<status>"
+
+      Exemplos:
+        | codigo | status |
+        | ok     | valido |
+        | vazio  | erro   |
+```
+
+## 5. Definition of Done (DoD) e Evidência do Agente
+- [ ] Testes `CA-01..CA-02` verdes.
+
+## 6. Checklist de Validação Humana (HITL)
+- [ ] Conferir diff de contrato.
+""",
+        )
+        return slice_path
+
+    def test_valid_sprints_structure_passes_without_errors_or_warnings(self) -> None:
+        self._setup_valid_sprints()
+        errors, warnings, counts = validator.validate(self.root)
+        self.assertEqual(errors, [])
+        self.assertEqual(warnings, [])
+        self.assertEqual(counts.get("sprints"), 1)
+        self.assertEqual(counts.get("sprint_slices"), 1)
+        self.assertEqual(counts.get("gherkin_scenarios"), 2)
+
+    def test_sprint_slice_invalid_filename_missing_sections_and_unknown_refs(self) -> None:
+        self._setup_valid_sprints()
+        bad_slice = self.root / "docs/sprints/sprint-01/bad_slice_name.md"
+        write_text(
+            bad_slice,
+            """# Fatia Quebrada
+
+Referências inválidas: `RF-MOD-999`, `MOD-NOPE`, `ADR-0099`.
+
+## 1. Objetivo
+Sem as outras 5 seções nem Gherkin.
+""",
+        )
+        # Also test valid filename shape with nonexistent parent US-99-99
+        orphan_us = self.root / "docs/sprints/sprint-01/02-US-99-99a-orfa.md"
+        write_text(
+            orphan_us,
+            (
+                self.root
+                / "docs/sprints/sprint-01/01-US-01-01a-provisionamento-base.md"
+            ).read_text(encoding="utf-8"),
+        )
+        errors, warnings, _ = validator.validate(self.root)
+        joined_errors = "\n".join(errors)
+        joined_warnings = "\n".join(warnings)
+        self.assertIn("nome de fatia fora do padrão", joined_errors)
+        self.assertIn("RF-MOD-999", joined_errors)
+        self.assertIn("MOD-NOPE", joined_errors)
+        self.assertIn("ADR-0099", joined_errors)
+        self.assertIn("seção(ões) obrigatória(s) de fatia ausente(s)", joined_errors)
+        self.assertIn("nenhum bloco ```gherkin", joined_errors)
+        self.assertIn("história-mãe inexistente 'US-99-99'", joined_errors)
+        self.assertIn("bad_slice_name.md", joined_warnings)
+
+    def test_sprint_gherkin_atomicity_tags_ca_ids_and_examples_validation(self) -> None:
+        slice_path = self._setup_valid_sprints()
+        write_text(
+            slice_path,
+            """# `US-01-01a` — Gherkin com Múltiplas Violações
+
+## 1. Objetivo
+O
+
+## 2. Regras de Negócio e Invariantes
+R
+
+## 3. Casos de Borda Obrigatórios
+B
+
+## 4. Critérios de Aceite (Gherkin)
+
+```gherkin
+Funcionalidade: Violações
+  @security @tag-invalida
+  Cenário: CA-01 — Cenário sem tag de camada e não atômico
+    Dado estado inicial
+    Quando executo ação 1
+    Então vejo resultado 1
+    Quando executo ação 2
+    Então vejo resultado 2
+    Mas quando tento de novo
+    Então falha
+
+  @unit
+  Cenário: CA-01 — ID duplicado
+    Dado estado
+    Quando ação
+    Então resultado
+
+  @unit
+  Cenário: Sem prefixo CA
+    Dado estado
+    Quando ação
+    Então resultado
+
+  @unit
+  Esquema do Cenário: CA-03 — Esquema sem exemplos e com lacuna CA-02
+    Dado estado
+    Quando ação "<x>"
+    Então resultado
+```
+
+## 5. Definition of Done (DoD) e Evidência do Agente
+D
+
+## 6. Checklist de Validação Humana (HITL)
+H
+""",
+        )
+        errors, warnings, _ = validator.validate(self.root)
+        joined_errors = "\n".join(errors)
+        joined_warnings = "\n".join(warnings)
+        self.assertIn("# language: pt", joined_errors)
+        self.assertIn("tag Gherkin desconhecida '@tag-invalida'", joined_errors)
+        self.assertIn("ao menos uma tag de camada", joined_errors)
+        self.assertIn("cenário não atômico", joined_errors)
+        self.assertIn("Mas quando", joined_errors)
+        self.assertIn("identificador Gherkin duplicado 'CA-01'", joined_errors)
+        self.assertIn("deve iniciar com ID 'CA-NN — <descrição>'", joined_errors)
+        self.assertIn("deve possuir seção 'Exemplos:'", joined_errors)
+        self.assertIn("faltando CA-02", joined_warnings)
+
+    def test_sprint_invalid_subdir_and_gherkin_tag_scope_isolation(self) -> None:
+        slice_path = self._setup_valid_sprints()
+        # Subdiretório fora do padrão sprint-NN deve gerar erro em vez de ser ignorado
+        (self.root / "docs/sprints/sprint-1").mkdir(parents=True, exist_ok=True)
+
+        # Tags em Exemplos: e em Regra: anterior não podem vazar para o próximo cenário/funcionalidade
+        write_text(
+            slice_path,
+            """# `US-01-01a` — Isolamento de Tags Gherkin
+
+## 1. Objetivo
+O
+
+## 2. Regras de Negócio e Invariantes
+R
+
+## 3. Casos de Borda Obrigatórios
+B
+
+## 4. Critérios de Aceite (Gherkin)
+
+```gherkin
+# language: pt
+Funcionalidade: Primeira funcionalidade
+
+  Regra: Regra sem tag para testar vazamento via Exemplos
+
+    @unit
+    Esquema do Cenário: CA-01 — Esquema com tag no bloco de exemplos
+      Dado entrada "<x>"
+      Quando processo "<x>"
+      Então resultado "<y>"
+
+      @http-contract
+      Exemplos:
+        | x | y |
+        | a | b |
+
+    Cenário: CA-02 — Não deve herdar tag dos Exemplos anteriores
+      Dado estado limpo
+      Quando executo ação
+      Então deve falhar por falta de tag de camada
+
+  @unit
+  Regra: Regra com tag de camada
+
+    Cenário: CA-03 — Herda tag da regra
+      Dado estado
+      Quando executo
+      Então ok
+
+Funcionalidade: Segunda funcionalidade sem tag de camada
+
+  Cenário: CA-04 — Não deve herdar tag da Regra da funcionalidade anterior
+    Dado estado limpo
+    Quando executo ação
+    Então deve falhar por falta de tag de camada
+```
+
+## 5. Definition of Done (DoD) e Evidência do Agente
+D
+
+## 6. Checklist de Validação Humana (HITL)
+H
+""",
+        )
+        errors, _, _ = validator.validate(self.root)
+        joined_errors = "\n".join(errors)
+        self.assertIn("docs/sprints/sprint-1", joined_errors)
+        self.assertIn("subdiretório de sprint fora do padrão 'sprint-NN'", joined_errors)
+        self.assertTrue(
+            any("CA-02" in err and "ao menos uma tag de camada" in err for err in errors),
+            errors,
+        )
+        self.assertTrue(
+            any("CA-04" in err and "ao menos uma tag de camada" in err for err in errors),
+            errors,
+        )
+        self.assertFalse(
+            any("CA-01" in err or "CA-03" in err for err in errors),
+            errors,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

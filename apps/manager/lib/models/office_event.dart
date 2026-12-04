@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-
 class OfficeEvent {
   final String userName;
   final String profileImageUrl;

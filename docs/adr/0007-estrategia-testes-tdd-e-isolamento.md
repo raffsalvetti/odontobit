@@ -2,7 +2,7 @@
 
 - **Status:** Aceito
 - **Data:** 2026-12-03
-- **Requisitos Relacionados:** `RF-MOD-002`, `RF-MOD-003`, `RF-MOD-004`, `RN-MOD-001`, `RN-MOD-004`, `RF-LOC-001`, `RF-LOC-002`, `RF-LOC-005`, `RN-LOC-001`, `RN-LOC-002`, `RN-LOC-003`, `RN-LOC-004`, `RN-PER-002`, `RN-PER-003`, `RN-AUD-001`, `RF-AGE-006`, `RF-CLN-005`, `RF-DOC-009`, `RNF-SEG-001`, `RNF-DES-001`, `RNF-ARQ-001`, `RNF-LEG-001`, `MOD-LOC-BR`, `EP-01`, `US-01-03`, `US-01-05`, `US-01-06`
+- **Requisitos Relacionados:** `RF-MOD-002`, `RF-MOD-003`, `RF-MOD-004`, `RN-MOD-001`, `RN-MOD-004`, `RN-MOD-005`, `RN-MOD-006`, `RF-LOC-001`, `RF-LOC-002`, `RF-LOC-005`, `RN-LOC-001`, `RN-LOC-002`, `RN-LOC-003`, `RN-LOC-004`, `RF-USR-003`, `RN-PER-002`, `RN-PER-003`, `RN-AUD-001`, `RF-PAC-009`, `RF-AGE-006`, `RF-CLN-005`, `RF-DOC-009`, `RNF-SEG-001`, `RNF-SEG-004`, `RNF-DES-001`, `RNF-ARQ-001`, `RNF-LEG-001`, `MOD-LOC-BR`, `EP-01`, `US-01-03`, `US-01-05`, `US-01-06`
 
 ---
 
@@ -32,23 +32,29 @@ Para toda história de negócio ou segurança, a ordem padrão de execução ser
    - **Proibido mockar o PostgreSQL** para validar RLS, constraints `EXCLUDE USING gist`, triggers de imutabilidade ou queries `sqlc`.
    - A suíte sobe uma instância descartável de PostgreSQL aplicando as migrations reais do `goose` com as roles `odontobit_migrator` e `odontobit_app` (`ADR-0002`), validando obrigatoriamente:
      - **Isolamento Multi-Tenant (RLS):** Tenant A nunca lê, altera ou exclui registros do Tenant B; transação sem `SET LOCAL app.tenant_id` (ou com string vazia `''`) falha fechada (*fail-closed*).
-     - **Imutabilidade Legal:** `UPDATE` e `DELETE` em `audit_logs`, `clinical_evolutions` assinadas, `clinical_evolution_addenda`, `clinical_documents`, `financial_receipts` e `document_verifications` são rejeitados pelo banco.
-     - **Concorrência, Idempotência e Migrações:** agendamentos concorrentes (mesmo dentista, sala ou paciente) retornam `409 APPOINTMENT_CONFLICT` (`RF-AGE-006`); chamadas simultâneas ou repetidas com a mesma `Idempotency-Key` em `api_idempotency_keys` não duplicam pagamentos ou documentos; retries de `POST /internal/v1/tenants/provision` após falha simulada no Identity Platform completam a transição `DB_PROVISIONED` → `COMPLETED` sem duplicidade; e a suíte valida ciclicamente **`goose up` → `goose down` → `goose up`** para garantir migrações reversíveis e idempotentes.
-3. **Testes HTTP de Contrato e Segurança (`httptest` sobre Huma v2 + `chi` + Postgres real + fakes de IdP/GCS):**
+     - **Imutabilidade Legal:** `UPDATE` e `DELETE` em `audit_logs`, `platform_admin_audit_logs`, `tenant_legal_acceptances`, `clinical_evolutions` assinadas, `clinical_evolution_addenda`, `clinical_documents`, `financial_receipts` e `document_verifications` são rejeitados pelo banco.
+     - **Concorrência, Sequências por Tenant, Limites, Idempotência e Migrações:**
+       - agendamentos concorrentes (mesmo dentista, sala ou paciente) retornam `409 APPOINTMENT_CONFLICT` (`RF-AGE-006`);
+       - criação concorrente de pacientes, planos de tratamento ou recibos no mesmo tenant incrementa `tenant_sequences` sem `unique_violation` e sem vazamento entre tenants;
+       - `PATCH`/`PUT` concorrentes com `If-Match` desatualizado nas entidades versionadas (`patients`, `appointments`, `treatment_plans`, etc.) retornam `412 PRECONDITION_FAILED` (`CONCURRENT_MODIFICATION`), prevenindo *lost updates*;
+       - criação concorrente de usuários/dentistas respeita `plan_limits_json` (`403 PLAN_LIMIT_EXCEEDED`) e cenários de downgrade preservam usuários existentes bloqueando apenas novos cadastros (`RN-MOD-005`);
+       - fluxo completo `INVITED → ACTIVE` no primeiro login, `POST /api/v1/users/{id}/resend-invite` (com `429 RATE_LIMIT_EXCEEDED`) e troca de e-mail sincronizada com fake de IdP (`ADR-0003`);
+       - chamadas simultâneas ou repetidas com a mesma `Idempotency-Key` em `api_idempotency_keys` não duplicam pagamentos ou documentos; retries de `POST /internal/v1/tenants/provision` após falha simulada no Identity Platform completam a transição `DB_PROVISIONED` → `COMPLETED` sem duplicidade; e a suíte valida ciclicamente **`goose up` → `goose down` → `goose up`** para garantir migrações reversíveis e idempotentes.
+3. **Testes HTTP de Contrato e Segurança (`httptest` sobre Huma v2 + `chi` + Postgres real + fakes de IdP/GCS/Mailer):**
    - Todo endpoint protegido em `/api/v1/*` deve cobrir a matriz mínima de **6 cenários**:
      1. Sem token ou com sessão revogada → `401` (`AUTH_TOKEN_INVALID` / `SESSION_REVOKED`).
      2. Módulo dono desativado no tenant (incluindo tentativas de acionar `tax-exports` ou extensões de um país cujo `MOD-LOC-<ISO>` não está ativo) → `403 MODULE_DISABLED`.
-     3. Perfil sem permissão, sem sigilo clínico (ex.: Recepcionista tentando acessar `MOD-CLIN`) ou senha expirada (`403 PASSWORD_EXPIRED`) → `403 PERMISSION_DENIED` / `PASSWORD_EXPIRED`.
-     4. Ciclo de assinatura (`RN-MOD-004`): `403 TENANT_READ_ONLY` em rotas operacionais de escrita (garantindo liberação de `GET` e rotas *allowlisted* de exportação legal em `READ_ONLY`) e `403 TENANT_SUSPENDED` quando `PENDING_PAYMENT`/`SUSPENDED`.
+     3. Perfil sem permissão, sem sigilo clínico (ex.: Recepcionista tentando acessar `MOD-CLIN`), senha expirada (`403 PASSWORD_EXPIRED`) ou Termos/DPA pendentes (`403 LEGAL_ACCEPTANCE_REQUIRED`) → `403`.
+     4. Ciclo de assinatura (`RN-MOD-004`): `403 TENANT_READ_ONLY` em rotas operacionais de escrita (garantindo liberação de `GET` e rotas *allowlisted* de exportação legal, incluindo `POST /api/v1/patients/{id}/export`, `reports/*/export` e `tax-exports/*`, em `READ_ONLY`) e `403 TENANT_SUSPENDED` quando `PENDING_PAYMENT`/`SUSPENDED`.
      5. Isolamento entre tenants (Tenant A tentando acessar/mutar recurso por ID do Tenant B) → `404` / `403` sem vazamento de metadados.
-     6. *Happy path* + casos negativos e validação de contrato OpenAPI.
+     6. *Happy path* + casos negativos (incluindo `If-Match`/`412` e `403 PLAN_LIMIT_EXCEEDED` onde aplicável) e validação de contrato OpenAPI.
 4. **Benchmarks de Desempenho (`RNF-DES-001`):**
    - Pipeline dedicado (staging/*nightly*) executa testes de carga/query plan validando os SLAs numéricos: busca incremental de pacientes ≤ **300 ms** com até 100.000 registros/tenant (`pg_trgm` sobre `full_name_normalized`) e p95 ≤ **400 ms** nas consultas críticas da agenda.
 
 ### 3. Arquitetura de Testes no Frontend Flutter (`apps/manager/`)
 
 1. **Unit Tests (`flutter_test` + `ProviderContainer` do Riverpod + `mocktail`):**
-   - Testam `sessionBootstrapProvider`, avaliação de `entitlements`, `localization` (`ClientLocalizationMetadata`) e RBAC, interceptor Dio (`401`, `403 MODULE_DISABLED`, `403 PASSWORD_EXPIRED`, `403 TENANT_READ_ONLY`, `403 TENANT_SUSPENDED`, headers `X-Session-Id`/`X-Unit-Id`/`Idempotency-Key`), validadores de formulário e limpeza imediata de rascunhos locais no logout/timeout (`RNF-DIS-002`).
+   - Testam `sessionBootstrapProvider`, avaliação de `entitlements`, `localization` (`ClientLocalizationMetadata`) e RBAC, interceptor Dio (`401`, `403 MODULE_DISABLED`, `403 PASSWORD_EXPIRED`, `403 LEGAL_ACCEPTANCE_REQUIRED`, `403 PLAN_LIMIT_EXCEEDED`, `403 TENANT_READ_ONLY`, `403 TENANT_SUSPENDED`, `412 CONCURRENT_MODIFICATION`, `429 RATE_LIMIT_EXCEEDED`, headers `X-Session-Id`/`X-Unit-Id`/`If-Match`/`Idempotency-Key`), validadores de formulário e limpeza imediata de rascunhos locais no logout/timeout (`RNF-DIS-002`).
 2. **Widget Tests Comportamentais (rápidos, sem navegador):**
    - Mockando o cliente gerado em `lib/generated/`, validam:
      - **Degradação modular (`RNF-ARQ-001`):** Shell, Dashboard, Checkout e Aprovação de Orçamento com `MOD-FIN` e `MOD-SERV` **ativos vs. desativados** (menus, abas, botões e cards de módulos desativados não aparecem na árvore de widgets).

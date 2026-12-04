@@ -2,7 +2,7 @@
 
 - **Status:** Aceito
 - **Data:** 2026-12-03
-- **Requisitos Relacionados:** `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-005`, `RN-MOD-004`, `RF-LOC-001`, `RF-LOC-002`, `RNF-SEG-001`, `RNF-SEG-002`, `RNF-SEG-003`, `RNF-DIS-001`, `RNF-ARQ-001`, `MOD-CORE`, `MOD-LOC-BR`, `EP-01`, `US-01-01`, `US-01-02`, `US-01-05`, `US-01-06`
+- **Requisitos Relacionados:** `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-005`, `RN-MOD-004`, `RN-MOD-005`, `RN-MOD-006`, `RF-LOC-001`, `RF-LOC-002`, `RNF-SEG-001`, `RNF-SEG-002`, `RNF-SEG-003`, `RNF-DIS-001`, `RNF-ARQ-001`, `MOD-CORE`, `MOD-LOC-BR`, `EP-01`, `US-01-01`, `US-01-02`, `US-01-05`, `US-01-06`
 
 ---
 
@@ -25,9 +25,10 @@ O **OdontoBit** é um SaaS modular **global-ready (multi-país)** para consultó
      2. Em seguida, grava os Custom Claims enxutos (`{"tid","uid"}`) no Identity Platform (chamada idempotente) e só então atualiza `provisioning_requests.status = 'COMPLETED'`.
      3. Se ocorrer falha entre o `COMMIT` e o Identity Platform, a retentativa do Cloud Tasks com a mesma `Idempotency-Key` detecta `DB_PROVISIONED`, reaplica apenas os Custom Claims pendentes e promove para `COMPLETED` — evitando retorno prematuro de `200 OK` com usuário master quebrado.
    - **Ciclo de vida da assinatura (upgrade, downgrade, carência, modo somente leitura, suspensão e reativação):** webhooks subsequentes do `BillingProvider` (também validados criptograficamente e deduplicados por `event_id`) passam via Cloud Tasks + OIDC + `Idempotency-Key` para `PUT /internal/v1/tenants/{tenantId}/entitlements` (`US-01-02`, `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-005`, `RN-MOD-004`), atualizando o plano, os módulos contratados e o status do tenant (`PENDING_PAYMENT`, `ACTIVE`, `GRACE_PERIOD`, `READ_ONLY`, `SUSPENDED`) com validação do grafo de dependências e preservação dos dados históricos. No estado `READ_ONLY` (inadimplência pós-carência), o sistema bloqueia escrita preservando consulta e exportação legal de prontuários. Tarefas que esgotarem as retentativas exponenciais disparam alerta operacional imediato no Cloud Monitoring para reconciliação.
-4. **Rede Privada, Alta Disponibilidade, CI/CD e Backups (`US-01-05` / `RNF-DIS-001`):**
+   - **Provisionamento assistido no Piloto (`ADR-0009`):** enquanto `apps/landing-page/` e o adaptador `BillingProvider` não estiverem em produção (e também para operações comerciais assistidas), o provisionamento e a gestão de entitlements podem ser acionados via **`services/api/cmd/admin-cli`** autenticada por IAM/OIDC contra os mesmos endpoints `/internal/v1/*` (com suporte a `send_invite: true` para criar o usuário master em `INVITED` e disparar o convite seguro por e-mail).
+4. **Rede Privada, Perfis de Infraestrutura (Piloto vs. Produção Comercial), CI/CD e Backups (`US-01-05` / `RNF-DIS-001` / `ADR-0009`):**
    - Comunicação **Cloud Run ↔ Cloud SQL** feita exclusivamente via **Private IP (Direct VPC Egress / Cloud SQL Auth Proxy)**, sem exposição de IP público no banco de dados.
-   - Cloud SQL provisionado em **High Availability (regional / multi-zona)** em produção para sustentar o SLA alvo **≥ 99,5%** em horário comercial e failover automático, combinado com backups diários automatizados criptografados (AES-256) e **Point-in-Time Recovery (PITR)** atendendo às metas **RPO ≤ 15 min** e **RTO ≤ 2 horas**, segredos exclusivamente no **Secret Manager** e telemetria no **Cloud Logging / Cloud Monitoring**.
+   - **Perfis de ambiente na mesma definição IaC (`ADR-0009`):** no perfil **Piloto/Staging**, o Cloud SQL roda em instância **zonal econômica** mantendo obrigatórios os **backups diários automatizados criptografados (AES-256) e Point-in-Time Recovery (PITR)** (`RPO ≤ 15 min` e `RTO ≤ 2 horas`); no perfil **Produção Comercial**, promove-se via parâmetro IaC para **High Availability (regional / multi-zona)** com failover automático, `min-instances >= 1` no Cloud Run e Cloud Armor na borda para sustentar o SLA alvo **≥ 99,5%** em horário comercial. Segredos permanecem exclusivamente no **Secret Manager** e telemetria no **Cloud Logging / Cloud Monitoring**.
 
 ```mermaid
 flowchart LR
@@ -37,7 +38,7 @@ flowchart LR
     CF --> FS
     CF -- "Enfileira (OIDC + Idempotency-Key)" --> CT["Cloud Tasks"]
     CT -- "POST /internal/v1/tenants/provision<br/>PUT /internal/v1/tenants/{id}/entitlements" --> CR["services/api (Go)<br/>Cloud Run"]
-    CR --> PG["Cloud SQL (PostgreSQL HA)<br/>Private IP · Única Fonte da Verdade"]
+    CR --> PG["Cloud SQL (Zonal no Piloto / HA em Prod)<br/>Private IP · Única Fonte da Verdade"]
     CR --> IDP["Identity Platform<br/>(Custom Claims < 200B)"]
 ```
 

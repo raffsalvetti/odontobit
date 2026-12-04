@@ -12,6 +12,8 @@ Antes de criar ou alterar rotas, migrações ou regras de domínio, consulte:
 - [ADR-0005 — Cloud Storage e PDFs Server-Side](../../docs/adr/0005-storage-gcs-signed-urls-e-pdfs-server-side.md)
 - [ADR-0007 — Estratégia de Testes Automatizados e ATDD](../../docs/adr/0007-estrategia-testes-tdd-e-isolamento.md)
 - [ADR-0008 — Arquitetura Global-Ready e Módulos de Localização (`MOD-LOC-<ISO>`)](../../docs/adr/0008-arquitetura-global-ready-e-modulos-de-localizacao.md)
+- [ADR-0009 — Operação SaaS (`admin-cli`), `Mailer`, Rate Limiting e Perfis de Infra](../../docs/adr/0009-operacao-saas-mailer-rate-limiting-e-infra-piloto.md)
+- [Ambiente de Desenvolvimento Local](../../docs/arquitetura/ambiente-desenvolvimento-local.md)
 - [Guia e Template de Módulos de Localização (`MOD-LOC-<ISO>`)](../../docs/arquitetura/guia-modulos-localizacao.md)
 - [Modelagem de Dados do MVP](../../docs/arquitetura/modelo-de-dados-mvp.md)
 - [Contratos de API REST (MVP)](../../docs/arquitetura/contratos-api-mvp.md)
@@ -22,9 +24,10 @@ Antes de criar ou alterar rotas, migrações ou regras de domínio, consulte:
 services/api/
 ├── cmd/
 │   ├── api/                # Servidor HTTP Cloud Run
+│   ├── admin-cli/          # CLI operacional do Superadmin via OIDC/IAM (ADR-0009)
 │   └── openapi-gen/        # Exporta contrato canônico para docs/api/openapi.yaml
 ├── internal/
-│   ├── platform/           # Infra compartilhada (db/pgx/rls, auth/idp, localization, storage/gcs, pdf, audit, events, http)
+│   ├── platform/           # Infra compartilhada (db/pgx/rls, auth/idp, localization, storage, pdf, mailer, tasks, ratelimit, audit, events, http)
 │   └── modules/            # Um pacote por domínio (core, patients, agenda, services, clinical, financial, reports, loc/br)
 ├── migrations/             # Migrações SQL versionadas (goose — fonte única de schema para sqlc)
 ├── .golangci.yml           # Linter estrito v2
@@ -48,12 +51,12 @@ services/api/
    - **Migrations:** toda alteração de schema deve ser feita exclusivamente via arquivo de migration versionado e reversível (`goose` up/down) em `migrations/`. **Nunca** altere o banco manualmente.
    - Toda nova tabela de domínio em `migrations/` deve usar `snake_case` no plural, incluir `tenant_id UUID NOT NULL`, chaves compostas `(tenant_id, id)` quando aplicável, **índices compostos iniciando por `tenant_id`** e política `ENABLE` + `FORCE ROW LEVEL SECURITY` para `odontobit_app`.
    - Rotas públicas (`/public/v1/*`) nunca relaxam RLS: consultam exclusivamente `document_verifications` (QR Code) ou o `localization.Registry` em memória (`GET /public/v1/localization/countries`).
-   - **Tipos obrigatórios:** use **UUIDv7** para chaves primárias (**nunca** exponha IDs sequenciais `SERIAL`/`INT` como PK nas APIs), `TIMESTAMPTZ` (UTC) para instantes, `NUMERIC(14,2)` (e tipo decimal exato em Go — **nunca `float32`/`float64`**) para moeda e `sqlc.narg(...)` para filtros opcionais.
+   - **Tipos obrigatórios e concorrência:** use **UUIDv7** para chaves primárias (**nunca** exponha IDs sequenciais `SERIAL`/`INT` como PK nas APIs), `tenant_sequences` para numeração sequencial por tenant (`record_number`, `plan_number`, `receipt_number` — nunca `MAX() + 1`), `version INT` + `ETag`/`If-Match` (`412 CONCURRENT_MODIFICATION`, expondo `ETag` no CORS) em entidades mutáveis críticas, `TIMESTAMPTZ` (UTC) para instantes, `NUMERIC(14,2)` (e tipo decimal exato em Go — **nunca `float32`/`float64`**) para moeda e `sqlc.narg(...)` para filtros opcionais.
 
 4. **Autenticação, Zero Trust, Ciclo de Assinatura, RBAC e Módulos (`ADR-0003`):**
    - **Zero Trust em inputs:** **NUNCA** confie em `tenant_id`, `user_id`, `role` ou `modules` enviados no *body*, *query string* ou *headers* customizados. Extraia `firebase_uid`, `tid` e `uid` exclusivamente do ID Token validado (`VerifyIDToken`) e resolva status, permissões e módulos a partir do PostgreSQL. O único escopo aceito por header é `X-Unit-Id`, obrigatoriamente validado contra `user_units`.
    - Valide em cadeia determinística: `AuthMiddleware` (ID Token) → `AccessContextMiddleware` (`user_sessions`, `X-Session-Id`, `X-Unit-Id`/`user_units`, status de usuário/tenant, entitlements e RBAC no PostgreSQL) → `ModuleGuard` → `RbacGuard` (*deny-by-default*).
-   - **Ciclo de vida da assinatura (`RN-MOD-004`):** em `tenants.status = 'READ_ONLY'`, bloqueie mutações operacionais com `403 TENANT_READ_ONLY`, mantendo liberadas via *allowlist* explícita (`AllowInReadOnly` na operação Huma v2) todas as leituras `GET`/`HEAD`, gestão da própria sessão, troca obrigatória de senha e rotas `POST` de exportação legal de prontuários, documentos, relatórios e obrigações fiscais (`reports/*/export`, `tax-exports/*`); em `PENDING_PAYMENT`/`SUSPENDED`, retorne `403 TENANT_SUSPENDED`.
+   - **Ciclo de vida da assinatura, primeiro login e Termos/DPA (`RN-MOD-004`, `RN-MOD-006`, `ADR-0003`):** no bootstrap `POST /api/v1/auth/sessions`, aceite `users.status IN ('ACTIVE','INVITED')`, exija `email_verified = true` no ID Token para qualquer usuário (`403 EMAIL_NOT_VERIFIED` caso contrário) e promova `INVITED → ACTIVE` no 1º acesso; exija aceite versionado em `tenant_legal_acceptances` bloqueando todos os usuários do tenant (`403 LEGAL_ACCEPTANCE_REQUIRED` quando pendente, sem nunca bloquear exportações legais `AllowInReadOnly` em `READ_ONLY`); em `tenants.status = 'READ_ONLY'`, bloqueie mutações operacionais com `403 TENANT_READ_ONLY`, mantendo liberadas via *allowlist* explícita (`AllowInReadOnly` na operação Huma v2) todas as leituras `GET`/`HEAD`, gestão da própria sessão, troca obrigatória de senha, aceite de termos e rotas `POST` de exportação legal (`patients/{id}/export`, `reports/*/export`, `tax-exports/*/validate` e `.../export`); em `PENDING_PAYMENT`/`SUSPENDED`, retorne `403 TENANT_SUSPENDED`. Valide limites comerciais (`plan_limits_json`, usando `tenants.storage_used_bytes` para cota `O(1)`) retornando `403 PLAN_LIMIT_EXCEEDED` com *grandfathering* em downgrade (`RN-MOD-005`). Workers assíncronos de domínio (`/internal/v1/tasks/patient-exports/*` e offboarding) rodam no pool `odontobit_app` + `WithTenantTx(tenant_id)` (nunca `odontobit_provisioner`).
    - **Revogação de 1 sessão (`POST /api/v1/sessions/{id}/revoke`):** atualiza apenas `user_sessions.revoked_at = now()`, **sem** chamar `RevokeRefreshTokens`.
    - **Revogação global / inativação de usuário:** revoga todas as `user_sessions` **e** chama `RevokeRefreshTokens(firebase_uid)`.
    - Integrações opcionais entre módulos (ex.: `MOD-CLIN` → `MOD-FIN`) devem usar interfaces opcionais ou eventos internos verificando se o módulo alvo está ativo (`RN-MOD-001`).
@@ -87,3 +90,12 @@ golangci-lint run
 go test -race ./...
 go run ./cmd/openapi-gen --check
 ```
+
+## 6. Guia de Revisão Go (HITL) — Obrigatório ao Concluir Alterações
+
+Sempre que criar ou alterar código Go em `services/api/`, inclua no resumo final entregue ao usuário (ou descrição do PR) a seção **"Guia de Revisão Go (HITL)"**, concisa e orientada à auditoria por um desenvolvedor backend sênior vindo de **Java / ASP.NET Core (C#) / PHP**:
+
+1. **Ordem sugerida de leitura (3–5 min):** liste os arquivos principais na ordem mais lógica de revisão (ex.: *migration SQL → handler/contrato Huma → regra no `service` → testes `CA-NN`*), com links diretos para arquivo/linhas quando aplicável.
+2. **Mapa de fluxo e pontos críticos de auditoria:** aponte exatamente onde cada garantia crítica foi aplicada na mudança — transação e RLS (`WithTenantTx`), validação de módulo/RBAC/`READ_ONLY`, validação de entrada, concorrência (`If-Match`/`version`) e auditoria (`audit_logs`).
+3. **Trechos idiomáticos de Go usados nesta entrega:** explique objetivamente (1–2 linhas por conceito) construções específicas de Go presentes no diff (ex.: `defer tx.Rollback`, ponteiros `*T` para campos opcionais, interfaces implícitas, `errors.Is`/`errors.As`, `context.Context`, `sqlc.narg`, *table-driven tests*, goroutines/channels) fazendo paralelo direto com **Java / C#**.
+4. **Código gerado vs. código escrito à mão:** separe explicitamente quais arquivos são gerados automaticamente (`sqlc`, `docs/api/openapi.yaml`) e não exigem leitura linha a linha, destacando onde realmente concentra o risco de negócio.

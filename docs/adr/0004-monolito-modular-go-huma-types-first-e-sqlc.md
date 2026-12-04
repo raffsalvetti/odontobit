@@ -20,9 +20,10 @@ O backend em `services/api/` será desenvolvido em **Go** como um monólito modu
    services/api/
    ├── cmd/
    │   ├── api/            # Servidor HTTP (Cloud Run)
+   │   ├── admin-cli/      # CLI administrativa do Superadmin via OIDC/IAM (ADR-0009)
    │   └── openapi-gen/    # CLI que exporta o schema do Huma para docs/api/openapi.yaml
    ├── internal/
-   │   ├── platform/       # Infra compartilhada (db/pgx/rls, auth/idp, localization, storage/gcs, pdf, events, audit, config)
+   │   ├── platform/       # Infra compartilhada (db/pgx/rls, auth/idp, localization, storage, pdf, mailer, tasks, ratelimit, events, audit, config)
    │   └── modules/        # 8 módulos no MVP (Releases 2–4 adicionam módulos irmãos: crm, fiscal, conventions, stock, prosthesis, devices, audit, multi e novos países em loc/<iso>)
    │       ├── core/       # MOD-CORE (tenants, units, clinic, users, rbac, sessions, entitlements)
    │       ├── patients/   # MOD-PAC

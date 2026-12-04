@@ -9,27 +9,29 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
 - **Módulo:** `MOD-CORE`, `MOD-LOC-BR`
 - **Release:** MVP (Release 1 — Sprint 1; `US-01-04` na Sprint 2)
 - **Objetivo:** Estabelecer o isolamento estrito entre clínicas (tenants), a fundação operacional de alta disponibilidade/backups/CI-CD, a engine de *Entitlements / Feature Flags* capaz de ativar e desativar módulos opcionais em tempo real e a arquitetura multi-país agnóstica (`GENERIC` + interface `CountryPack` / `MOD-LOC-BR`).
-- **Requisitos cobertos:** `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-003`, `RF-MOD-004`, `RF-MOD-005`, `RF-MOD-006`, `RN-MOD-001`, `RN-MOD-002`, `RN-MOD-003`, `RN-MOD-004`, `RF-LOC-001`, `RF-LOC-002`, `RF-LOC-003`, `RF-LOC-004`, `RF-LOC-005`, `RN-LOC-001`, `RN-LOC-002`, `RN-LOC-003`, `RN-LOC-004`, `RN-LOC-005`, `RN-LOC-006`, `RNF-SEG-001`, `RNF-SEG-002`, `RNF-DIS-001`, `RNF-USA-003`, `RNF-ARQ-001`.
+- **Requisitos cobertos:** `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-003`, `RF-MOD-004`, `RF-MOD-005`, `RF-MOD-006`, `RN-MOD-001`, `RN-MOD-002`, `RN-MOD-003`, `RN-MOD-004`, `RN-MOD-005`, `RN-MOD-006`, `RF-LOC-001`, `RF-LOC-002`, `RF-LOC-003`, `RF-LOC-004`, `RF-LOC-005`, `RN-LOC-001`, `RN-LOC-002`, `RN-LOC-003`, `RN-LOC-004`, `RN-LOC-005`, `RN-LOC-006`, `RNF-SEG-001`, `RNF-SEG-002`, `RNF-DIS-001`, `RNF-USA-003`, `RNF-ARQ-001`.
 
-### `US-01-01` — Provisionamento de Tenant e Isolamento Multi-Tenant
+### `US-01-01` — Provisionamento de Tenant, `admin-cli`, Termos/DPA e Isolamento Multi-Tenant
 - **Prioridade:** `P0` | **Tamanho:** `G`
-- **História:** Como **Administrador SaaS**, quero provisionar uma nova clínica (tenant) com unidade padrão e isolamento lógico completo de dados, para garantir que nenhuma informação clínica ou financeira vaze entre clínicas distintas.
-- **Rastreabilidade:** `RF-MOD-001`, `RNF-SEG-001`, `RNF-SEG-002`
+- **História:** Como **Administrador SaaS**, quero provisionar e consultar metadados de clínicas (tenants) via `admin-cli` autenticada (ou handoff de checkout) com unidade padrão, registro de Termos/DPA e isolamento lógico completo de dados, para operar o piloto sem SQL manual e garantir que nenhuma informação clínica ou financeira vaze entre clínicas distintas nem seja acessível ao suporte SaaS.
+- **Rastreabilidade:** `RF-MOD-001`, `RN-MOD-006`, `RNF-SEG-001`, `RNF-SEG-002`
 - **Critérios de Aceite:**
-  1. Ao provisionar um tenant, o sistema cria uma unidade padrão (`unit_id`), o mapa inicial de módulos contratados e o primeiro usuário com perfil *Administrador da Clínica*.
-  2. 100% das consultas e comandos de persistência aplicam filtro obrigatório de `tenant_id` (ex.: contexto autenticado + política de banco).
-  3. Tentativa de acessar qualquer recurso por ID pertencente a outro `tenant_id` retorna `404` ou `403` sem vazar metadados do registro.
+  1. Ao provisionar um tenant (via Cloud Tasks ou `cmd/admin-cli` com OIDC/IAM — `ADR-0009`), o sistema cria uma unidade padrão (`unit_id`), o mapa inicial de módulos/limites (`plan_limits_json`, `storage_used_bytes = 0`) e o primeiro usuário com perfil *Administrador da Clínica* (suportando `send_invite: true` em `INVITED` quando provisionado sem landing page). Contadores de `tenant_sequences` são inicializados sob demanda de forma atômica (`INSERT ... ON CONFLICT`) pelo pool `odontobit_app` sob RLS.
+  2. 100% das consultas e comandos de persistência aplicam filtro obrigatório de `tenant_id` via PostgreSQL RLS (`odontobit_app` sem `BYPASSRLS`); `odontobit_provisioner` (`NOSUPERUSER NOBYPASSRLS`, com policies RLS dedicadas apenas nas tabelas administrativas — `ADR-0002`) e `admin-cli` não possuem permissão de acesso sobre `patients`, prontuários ou financeiro (`RN-MOD-006`), e toda ação administrativa grava trilha *append-only* em `platform_admin_audit_logs`.
+  3. Aceite versionado de Termos de Uso e DPA é registrado em `tenant_legal_acceptances` (*append-only*); quando pendente, bloqueia a operação para todos os usuários do tenant com `403 LEGAL_ACCEPTANCE_REQUIRED` até aceite pelo Administrador da Clínica (`GET/POST /api/v1/clinic/legal-acceptances`), preservando rotas `AllowInReadOnly` de exportação legal quando em `READ_ONLY`.
+  4. Tentativa de acessar qualquer recurso por ID pertencente a outro `tenant_id` retorna `404` ou `403` sem vazar metadados do registro.
 
-### `US-01-02` — Engine de Entitlements e Validação de Dependências entre Módulos
+### `US-01-02` — Engine de Entitlements, Limites Comerciais e Validação de Dependências entre Módulos
 - **Prioridade:** `P0` | **Tamanho:** `M`
-- **História:** Como **Administrador SaaS**, quero configurar o plano comercial e ativar ou desativar módulos (`MOD-*`) por tenant respeitando o grafo de dependências, para comercializar planos distintos (*Individual*, *Consultório*, *Clínica*, *Add-ons*) sem quebrar a integridade do sistema.
-- **Rastreabilidade:** `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-005`, `RN-MOD-001`, `RN-MOD-002`, `RN-MOD-003`, `RN-MOD-004`
+- **História:** Como **Administrador SaaS**, quero configurar o plano comercial, seus limites quantitativos e ativar ou desativar módulos (`MOD-*`) por tenant respeitando o grafo de dependências, para comercializar planos distintos (*Individual*, *Consultório*, *Clínica*, *Add-ons*) sem quebrar a integridade do sistema.
+- **Rastreabilidade:** `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-005`, `RN-MOD-001`, `RN-MOD-002`, `RN-MOD-003`, `RN-MOD-004`, `RN-MOD-005`
 - **Critérios de Aceite:**
   1. Ao ativar um módulo com dependência obrigatória desativada (ex.: `MOD-CONV` sem `MOD-SERV`), o sistema bloqueia ou solicita confirmação para ativar a dependência em conjunto.
   2. Ao desativar um módulo que é dependência obrigatória de outro ativo (ex.: `MOD-FIN` com `MOD-FISC` ativo), o sistema impede a operação ou orienta a desativação em cascata.
   3. Desativar um módulo opcional (ex.: `MOD-FIN`) **preserva integralmente** os dados históricos no banco e as permissões RBAC vinculadas (em estado suspenso), restaurando o acesso caso seja reativado posteriormente.
-  4. Toda mudança de estado de módulo ou de status da assinatura (`PENDING_PAYMENT`, `ACTIVE`, `GRACE_PERIOD`, `READ_ONLY`, `SUSPENDED`) é registrada no log de auditoria com autor, data/hora e motivo.
-  5. Quando o tenant transita para `READ_ONLY` (inadimplência pós-carência), o backend bloqueia todas as mutações operacionais com `403 TENANT_READ_ONLY`, mantendo leitura (`GET`) e exportação de prontuários/documentos liberadas (`RN-MOD-004`).
+  4. Toda mudança de estado de módulo, limites ou status da assinatura (`PENDING_PAYMENT`, `ACTIVE`, `GRACE_PERIOD`, `READ_ONLY`, `SUSPENDED`) é registrada no log de auditoria com autor, data/hora e motivo.
+  5. Limites comerciais (`max_active_dentists`, `max_active_users`, `max_units`, `max_storage_bytes`) retornam `403 PLAN_LIMIT_EXCEEDED` ao exceder a cota em novas criações; em downgrade, recursos existentes permanecem operacionais (*grandfathering* — `RN-MOD-005`).
+  6. Quando o tenant transita para `READ_ONLY` (inadimplência pós-carência), o backend bloqueia todas as mutações operacionais com `403 TENANT_READ_ONLY`, mantendo leitura (`GET`) e rotas *allowlisted* de exportação legal de prontuários (`POST /api/v1/patients/{id}/export`), relatórios e obrigações fiscais liberadas (`RN-MOD-004`).
 
 ### `US-01-03` — Proteção em Camadas e Degradação Graciosa de Módulos (UI + API)
 - **Prioridade:** `P0` | **Tamanho:** `M`
@@ -49,15 +51,16 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
   2. As mesmas regras de dependência (`RF-MOD-002`), preservação de dados (`RF-MOD-005`) e auditoria (`RN-MOD-003`) são aplicadas.
   3. Módulos obrigatórios (`MOD-CORE`, `MOD-PAC`, `MOD-AGE`) aparecem identificados como *Base do Sistema* e não podem ser desativados.
 
-### `US-01-05` — Fundação Operacional: CI/CD, Migrações, Observabilidade e Backups (PITR)
+### `US-01-05` — Fundação Operacional: Ambiente Dev Local, CI/CD, Migrações, Observabilidade e Backups (PITR)
 - **Prioridade:** `P0` | **Tamanho:** `M`
-- **História:** Como **Administrador SaaS / Equipe de Operações**, quero contar com pipeline de CI/CD, migrações versionadas de banco, monitoramento de saúde/alertas e rotina automatizada de backups criptografados com recuperação pontual (PITR), para garantir disponibilidade contínua em horário comercial e proteção contra perda de dados clínicos e fiscais.
+- **História:** Como **Administrador SaaS / Equipe de Operações**, quero contar com ambiente de desenvolvimento local completo (sem depender do GCP), pipeline de CI/CD, migrações versionadas de banco, monitoramento de saúde/alertas e rotina automatizada de backups criptografados com recuperação pontual (PITR), para desenvolver com agilidade e garantir disponibilidade contínua em horário comercial e proteção contra perda de dados clínicos e fiscais.
 - **Rastreabilidade:** `RNF-DIS-001`, `RNF-SEG-002`, `RNF-LEG-001`, `RN-AUD-003`
 - **Critérios de Aceite:**
-  1. Pipeline automatizado executa validação de código, testes e migrações versionadas idempotentes antes da promoção para homologação/produção.
-  2. Backups diários criptografados (AES-256) e replicação contínua (*point-in-time recovery*) configurados para banco de dados e storage de anexos/prontuários, atendendo às metas de **RPO ≤ 15 min** e **RTO ≤ 2 horas** (`RNF-DIS-001`) e retenção compatível com guarda legal (`RNF-LEG-001`).
-  3. Procedimento de restauração documentado e validado em ambiente de staging antes do go-live do MVP (com teste periódico agendado).
-  4. Endpoints de *health check*, logs estruturados (sem dados sensíveis/segredos) e alertas operacionais ativos cobrindo disponibilidade da API (SLA alvo ≥ 99,5% em horário comercial) e falhas no subsistema de auditoria (`RN-AUD-003`).
+  1. Ambiente local (`docker-compose.yml` + `Makefile` — ver [Ambiente de Desenvolvimento Local](../arquitetura/ambiente-desenvolvimento-local.md)) sobe PostgreSQL 16 com as 3 roles (`odontobit_migrator`, `odontobit_app`, `odontobit_provisioner`), Firebase Auth Emulator, Mailpit e adaptadores locais (`storage/local`, `tasks/inline`, trava *fail-fast* fora de `APP_ENV=local`), permitindo executar o fluxo completo + `dev-seed` via `admin-cli` sem dependência do GCP.
+  2. Pipeline automatizado executa validação de código, testes (`testcontainers-go`) e migrações versionadas idempotentes antes da promoção para homologação/produção.
+  3. Perfis IaC separados (**Piloto/Staging** zonal econômico vs. **Produção Comercial** HA multi-zona — `ADR-0009`), ambos com backups diários criptografados (AES-256) e replicação contínua (*point-in-time recovery*) atendendo às metas de **RPO ≤ 15 min** e **RTO ≤ 2 horas** (`RNF-DIS-001`) e retenção compatível com guarda legal (`RNF-LEG-001`).
+  4. Procedimento de restauração documentado e validado em ambiente de staging antes do go-live do MVP (com teste periódico agendado).
+  5. Endpoints de *health check*, logs estruturados (sem dados sensíveis/segredos), infraestrutura base de `Mailer` (Resend) e `RateLimiter` (`rate_limit_buckets` `UNLOGGED`), e alertas operacionais ativos cobrindo disponibilidade da API e falhas no subsistema de auditoria (`RN-AUD-003`).
 
 ### `US-01-06` — Motor Multi-País Agnóstico (`GENERIC`), Alternância Regional e Interface de Localização (`MOD-LOC-BR`)
 - **Prioridade:** `P0` | **Tamanho:** `M`
@@ -99,14 +102,14 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
   2. Permite cadastrar salas/cadeiras físicas (nome, código, especialidade preferencial, status *Ativa/Manutenção*).
   3. Permite configurar fuso horário, duração padrão de consulta, intervalo mínimo da grade (15/20/30 min) e tempo de inatividade para bloqueio automático de tela.
 
-### `US-02-03` — Cadastro de Usuários e Extensão Profissional de Cirurgiões-Dentistas
+### `US-02-03` — Cadastro de Usuários, Convite (`INVITED → ACTIVE`) e Extensão Profissional de Cirurgiões-Dentistas
 - **Prioridade:** `P0` | **Tamanho:** `M`
-- **História:** Como **Administrador da Clínica**, quero cadastrar funcionários e cirurgiões-dentistas (com CRO, especialidades, cor na agenda e assinatura digitalizada), para organizar a equipe e habilitar o atendimento clínico.
-- **Rastreabilidade:** `RF-USR-001`, `RF-USR-002`, `RF-USR-003`, `RF-USR-005`
+- **História:** Como **Administrador da Clínica**, quero cadastrar funcionários e cirurgiões-dentistas (com CRO, especialidades, cor na agenda e assinatura digitalizada), gerenciar convites e trocas de e-mail respeitando as cotas do meu plano, para organizar a equipe e habilitar o atendimento clínico.
+- **Rastreabilidade:** `RF-USR-001`, `RF-USR-002`, `RF-USR-003`, `RF-USR-005`, `RN-MOD-005`
 - **Critérios de Aceite:**
-  1. Permite cadastrar, editar, ativar, suspender e inativar usuários com documento de identificação tipado (`national_id_type` + `national_id` validado pelo `CountryPack` ativo) e e-mail único no tenant.
+  1. Permite cadastrar, editar (com concorrência otimista `If-Match`/`version` → `412 CONCURRENT_MODIFICATION`), ativar, suspender e inativar usuários com documento de identificação tipado (`national_id_type` + `national_id` validado pelo `CountryPack` ativo) e e-mail único no tenant, respeitando os limites de `max_active_users` e `max_active_dentists` (`403 PLAN_LIMIT_EXCEEDED` — `RN-MOD-005`).
   2. Ao marcar o usuário como *Cirurgião-Dentista*, habilita os campos obrigatórios de licença profissional (`license_authority`, `license_region`, `license_number` — ex.: CRO + UF no `MOD-LOC-BR`), especialidades, cor identificadora na agenda e upload opcional de assinatura digitalizada.
-  3. Novo usuário recebe convite por e-mail com link temporário seguro para definição da senha inicial (nenhuma senha trafega em texto claro).
+  3. Novo usuário nasce em `INVITED`, recebe convite via `Mailer` (Resend / Cloud Tasks) com link temporário seguro para definição de senha (nenhuma senha trafega em texto claro) e é **promovido automaticamente de `INVITED` para `ACTIVE`** no primeiro login verificado em `POST /api/v1/auth/sessions` (`ADR-0003`); disponibiliza `POST /api/v1/users/{id}/resend-invite` (com *rate limiting* `429`) para links expirados (convite ou verificação de novo e-mail) e sincroniza alterações de e-mail entre PostgreSQL e Identity Platform (enfileirando link de verificação e exigindo `email_verified = true` no próximo bootstrap).
   4. Usuários com histórico operacional nunca são excluídos fisicamente (*soft delete*), e sua inativação revoga imediatamente todas as sessões ativas.
 
 ### `US-02-04` — Autenticação Segura, Recuperação de Senha e Bloqueio por Inatividade
@@ -156,16 +159,17 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
 - **Release:** MVP (Release 1 — Sprint 3)
 - **Dependências:** `EP-01`, `EP-02`
 - **Objetivo:** Disponibilizar o cadastro central de pacientes com validação de duplicidade, responsáveis legais/financeiros, alertas clínicos em destaque, anexos manuais e gestão de consentimentos LGPD.
-- **Requisitos cobertos:** `RF-PAC-001`, `RF-PAC-002`, `RF-PAC-003`, `RF-PAC-005`, `RF-PAC-006`, `RF-PAC-007`, `RF-PAC-008` *(básico)*, `RN-PAC-001`, `RN-PAC-002`, `RNF-SEG-003`, `RNF-DES-001`.
+- **Requisitos cobertos:** `RF-PAC-001`, `RF-PAC-002`, `RF-PAC-003`, `RF-PAC-005`, `RF-PAC-006`, `RF-PAC-007`, `RF-PAC-008` *(básico)*, `RF-PAC-009`, `RN-PAC-001`, `RN-PAC-002`, `RN-MOD-005`, `RNF-SEG-003`, `RNF-DES-001`.
 
 ### `US-03-01` — Ficha Cadastral Completa do Paciente e Pré-Cadastro Rápido
 - **Prioridade:** `P0` | **Tamanho:** `M`
 - **História:** Como **Recepcionista**, quero cadastrar e atualizar a ficha completa do paciente (ou realizar pré-cadastro rápido com nome e telefone), para registrar atendimentos sem criar atrito no balcão.
 - **Rastreabilidade:** `RF-PAC-001`, `RF-LOC-004`, `RN-PAC-001`, `RN-PAC-002`, `RN-LOC-006`
 - **Critérios de Aceite:**
-  1. Ficha suporta número de prontuário sequencial automático, nome completo, nome social, documento principal tipado (`national_id_type` + `national_id` validado pelo `CountryPack` ativo — ex.: CPF no `MOD-LOC-BR` — além de `PASSPORT`/`FOREIGN_ID` com normalização `<ISO>:<NUM>` para estrangeiros), documento secundário opcional, nacionalidade (`ISO 3166-1`), data de nascimento, sexo/gênero, contatos em `E.164`, e-mail, endereço em formato postal internacional (com busca de código postal quando suportada pelo `CountryPack`, ex.: CEP), foto, dentista de referência, tags e status (`Ativo`, `Inativo`, `Em Tratamento`, `Abandonou`, `Óbito`).
+  1. Ficha suporta número de prontuário sequencial automático por tenant (gerado atomicamente via `tenant_sequences` sem colisão concorrente), nome completo, nome social, documento principal tipado (`national_id_type` + `national_id` validado pelo `CountryPack` ativo — ex.: CPF no `MOD-LOC-BR` — além de `PASSPORT`/`FOREIGN_ID` com normalização `<ISO>:<NUM>` para estrangeiros), documento secundário opcional, nacionalidade (`ISO 3166-1`), data de nascimento, sexo/gênero, contatos em `E.164`, e-mail, endereço em formato postal internacional (com busca de código postal quando suportada pelo `CountryPack`, ex.: CEP), foto, dentista de referência, tags e status (`Ativo`, `Inativo`, `Em Tratamento`, `Abandonou`, `Óbito`).
   2. Modo *Pré-cadastro rápido* exige apenas nome completo e telefone/WhatsApp, marcando a ficha com selo de *Cadastro Incompleto* para complementação na recepção.
-  3. Pacientes com histórico de atendimento não podem ser excluídos fisicamente (apenas inativados), respeitando o prazo de guarda legal do `CountryPack` (`CompliancePolicy.RetentionYears` — 20 anos no `MOD-LOC-BR`).
+  3. Edições concorrentes na ficha utilizam controle otimista (`version` + `ETag`/`If-Match` → `412 CONCURRENT_MODIFICATION`), impedindo sobrescrita silenciosa entre recepção e dentista.
+  4. Pacientes com histórico de atendimento não podem ser excluídos fisicamente (apenas inativados), respeitando o prazo de guarda legal do `CountryPack` (`CompliancePolicy.RetentionYears` — 20 anos no `MOD-LOC-BR`).
 
 ### `US-03-02` — Vínculo de Responsável Legal / Financeiro
 - **Prioridade:** `P0` | **Tamanho:** `P`
@@ -194,14 +198,15 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
   2. Ao informar `(national_id_type, national_id_normalized)` já cadastrado no tenant (incluindo `<ISO>:<NUM>` para passaportes estrangeiros), o sistema bloqueia duplicidade (`409 DUPLICATE_NATIONAL_ID`) e oferece atalho direto para abrir a ficha existente.
   3. Ao detectar mesmo nome + data de nascimento, exibe alerta de possível duplicidade antes de confirmar o salvamento.
 
-### `US-03-05` — Anexos Gerais do Paciente e Registro de Consentimentos LGPD
+### `US-03-05` — Anexos Gerais do Paciente, Consentimentos LGPD e Exportação do Prontuário/Dossiê
 - **Prioridade:** `P1` | **Tamanho:** `M`
-- **História:** Como **Recepcionista ou Dentista**, quero anexar documentos/exames externos na ficha do paciente e registrar o aceite dos termos de privacidade e comunicação (LGPD), para centralizar a documentação com conformidade legal.
-- **Rastreabilidade:** `RF-PAC-006`, `RF-PAC-007`, `RF-PAC-008`, `RNF-SEG-002`, `RNF-SEG-003`
+- **História:** Como **Recepcionista, Dentista ou Administrador**, quero anexar documentos/exames externos na ficha do paciente (respeitando a cota de armazenamento), registrar o aceite dos termos de privacidade (LGPD) e exportar o dossiê completo do prontuário quando solicitado pelo titular, para centralizar a documentação com conformidade legal.
+- **Rastreabilidade:** `RF-PAC-006`, `RF-PAC-007`, `RF-PAC-008`, `RF-PAC-009`, `RN-MOD-004`, `RN-MOD-005`, `RNF-SEG-002`, `RNF-SEG-003`
 - **Critérios de Aceite:**
-  1. Permite upload seguro (armazenamento criptografado em repouso) de arquivos PDF, JPEG e PNG com categoria (*Documento Pessoal*, *Exame Externo*, *Termo Assinado*, *Outros*), data e descrição opcional.
+  1. Permite upload seguro em 2 fases (armazenamento criptografado em repouso no GCS) de arquivos PDF, JPEG e PNG com categoria (*Documento Pessoal*, *Exame Externo*, *Termo Assinado*, *Outros*), validando a cota `max_storage_bytes` do plano (`403 PLAN_LIMIT_EXCEEDED` ao exceder).
   2. Registra consentimentos datados e versionados: *Termo de Privacidade LGPD*, *Autorização de Uso de Imagem* (opcional) e *Opt-in de Comunicação*.
   3. Exibe linha do tempo básica das visitas, anexos e marcos registrados, adaptada às permissões do perfil do usuário.
+  4. Disponibiliza `POST /api/v1/patients/{id}/export` (liberado inclusive em `READ_ONLY` — `RN-MOD-004`, com *rate limiting* e auditoria) para gerar assincronamente o pacote ZIP exportável do prontuário (ficha, responsáveis, alertas, consentimentos, consultas e, se `MOD-CLIN` ativo e perfil autorizado por sigilo clínico, anamneses, odontograma, evoluções + adendos, documentos PDF e anexos), entregue via Signed URL temporária (`RF-PAC-009`, `RNF-SEG-003`).
 
 ---
 
