@@ -38,21 +38,21 @@ apps/manager/lib/
 ## 4. Regras Arquiteturais e de UI
 
 1. **Estado Reativo, Navegação e Degradação Graciosa:**
-   - Use **Riverpod** como gerenciamento de estado e injeção de dependências (`sessionBootstrapProvider` centraliza perfil, `enabled_modules`, permissões RBAC e unidade ativa).
-   - Use **GoRouter** com *route guards* verificando sessão autenticada, módulo ativo no tenant e permissão RBAC (`RF-MOD-003`, `RN-PER-003`).
+   - Use **Riverpod** (preferencialmente `AsyncNotifier`) como gerenciamento de estado e injeção de dependências (`sessionBootstrapProvider` centraliza perfil, `tenant_status`, `enabled_modules`, permissões RBAC e unidade ativa). **Nunca** misture chamadas HTTP ou regras de negócio dentro de `Widget.build()`.
+   - Use **GoRouter** com *route guards* verificando sessão autenticada, `tenant_status`, módulo ativo no tenant e permissão RBAC (`RF-MOD-003`, `RN-MOD-004`, `RN-PER-003`). Quando `tenant_status == READ_ONLY`, exiba aviso persistente de modo somente leitura, desabilite ações de escrita na UI e mantenha consulta e exportação de prontuários/documentos acessíveis.
    - Uma feature em `lib/features/<mod>/` **não deve importar diretamente outra feature opcional**: pontos de extensão opcionais (ex.: botão *Registrar Recebimento* no checkout da agenda ou aprovação de orçamento) devem consultar `entitlements` + permissões via `core/` e desaparecer integralmente quando o módulo alvo estiver desativado (`RN-MOD-001`).
 
 2. **Consumo de API e Cliente OpenAPI:**
    - Consuma exclusivamente o cliente tipado (`Retrofit` + `Dio` + `Freezed`) em `lib/generated/`, gerado diretamente de `docs/api/openapi.yaml` (OpenAPI 3.1) via `swagger_parser` + `build_runner` (`ADR-0006`).
    - **Nunca** edite arquivos dentro de `lib/generated/` manualmente; se o contrato mudou, atualize primeiro o Huma v2 no `services/api/`, regenere `docs/api/openapi.yaml` e só então regenere o client Dart.
-   - O interceptor Dio deve anexar `Authorization: Bearer <idToken>`, `X-Session-Id` e `X-Unit-Id`, gerar `Idempotency-Key` (UUID) em operações críticas (pagamentos e emissão de documentos) e tratar erros RFC 9457 (`401 AUTH_TOKEN_INVALID`/`SESSION_REVOKED` → login; `403 PASSWORD_EXPIRED` → tela de troca de senha; `403 MODULE_DISABLED` → recarregar entitlements e redirecionar).
+   - O interceptor Dio deve anexar `Authorization: Bearer <idToken>`, `X-Session-Id` e `X-Unit-Id`, gerar `Idempotency-Key` (UUID) em operações críticas (pagamentos e emissão de documentos) e tratar erros RFC 9457 (`401 AUTH_TOKEN_INVALID`/`SESSION_REVOKED` → login; `403 PASSWORD_EXPIRED` → tela de troca de senha; `403 MODULE_DISABLED` → recarregar entitlements e redirecionar; `403 TENANT_READ_ONLY` → atualizar `sessionBootstrapProvider` para modo somente leitura; `403 TENANT_SUSPENDED` → tela de assinatura suspensa).
    - Nunca valide segurança/RBAC ou cálculos fiscais definitivos apenas no cliente; o backend é a autoridade.
 
-3. **Storage, PDFs, LGPD e Resiliência Local:**
+3. **Storage, PDFs, LGPD, Formatação e Resiliência Local:**
    - Uploads/downloads de anexos e PDFs oficiais ocorrem via **Signed URLs** obtidas do backend (`ADR-0005`, com fluxo em 2 fases para uploads). Não gere receitas, atestados ou recibos oficiais localmente no browser.
    - **Proibido** usar `print()` ou logar dados de pacientes/prontuários/tokens no console do navegador (`avoid_print: error` em `analysis_options.yaml`).
    - Rascunhos locais (`RNF-DIS-002` — evolução clínica/formulários longos) **não** devem ser salvos em texto claro no `IndexedDB`/`localStorage`: use `sessionStorage` (ou cifragem WebCrypto efêmera com TTL curto), segregados por `tenant_id + user_id` e apagados imediatamente no logout, fechamento da aba ou bloqueio por inatividade (`RF-CLI-007`).
-   - Externalize 100% dos textos visíveis em arquivos `.arb` (`pt_BR`, `RNF-USA-003`).
+   - Externalize 100% dos textos visíveis em arquivos `.arb` (`pt_BR`, `RNF-USA-003`) e utilize `intl` para formatar datas (`dd/MM/yyyy`) e moeda (`R$ 1.234,56`) em `pt_BR` (**nunca** represente valores monetários finais com aritmética binária imprecisa de `double`).
 
 ## 5. Fluxo *Test-First* Comportamental e Regra Anti-Regressão (`ADR-0007`)
 
@@ -68,3 +68,5 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
 ```
+
+> **Código novo sem avisos:** todo código criado nas pastas modulares (`lib/app/`, `lib/core/`, `lib/features/`) deve passar limpo também em `flutter analyze --fatal-infos <diretórios_modulares>`, mantendo `flutter analyze` global compatível apenas enquanto o protótipo legado estiver sendo removido.

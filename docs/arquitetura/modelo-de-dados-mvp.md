@@ -109,7 +109,7 @@ erDiagram
 
 | Tabela | RLS | Colunas Principais | Notas e Regras |
 | :--- | :---: | :--- | :--- |
-| `tenants` | Especial* | `id (PK)`, `slug (UK)`, `plan_code`, `status`, `person_type (PF/PJ)`, `password_policy_json`, `password_expiration_days (nullable)`, `created_at`, `updated_at` | `*` Lida pelo tenant atual via `id = app.tenant_id`. `password_expiration_days = NULL` por padrão (NIST SP 800-63B — `RF-USR-004`, `ADR-0003`). |
+| `tenants` | Especial* | `id (PK)`, `slug (UK)`, `plan_code`, `status (PENDING_PAYMENT/ACTIVE/GRACE_PERIOD/READ_ONLY/SUSPENDED)`, `person_type (PF/PJ)`, `password_policy_json`, `password_expiration_days (nullable)`, `created_at`, `updated_at` | `*` Lida pelo tenant atual via `id = app.tenant_id`. `status = 'READ_ONLY'` bloqueia mutações preservando leitura e exportação legal de prontuários (`RN-MOD-004`, `ADR-0003`). `password_expiration_days = NULL` por padrão (NIST SP 800-63B — `RF-USR-004`, `ADR-0003`). |
 | `provisioning_requests` | Não (interno) | `idempotency_key (PK)`, `onboarding_id (UK)`, `tenant_id`, `status (PENDING/DB_PROVISIONED/COMPLETED)`, `payload_json`, `created_at`, `updated_at` | Garante idempotência e recuperação de falhas parciais entre PostgreSQL e Identity Platform (`ADR-0001`). |
 | `tenant_entitlements` | Sim | `(tenant_id, module_code) PK`, `contracted_enabled`, `operational_enabled`, `limits_json`, `valid_until`, `updated_at` | Módulo efetivo = `contracted_enabled AND operational_enabled` (`RF-MOD-001`, `RF-MOD-006`). |
 | `units` | Sim | `(tenant_id, id) PK`, `name`, `is_default`, `timezone`, `slot_minutes`, `default_appt_minutes`, `inactivity_timeout_min`, `operating_hours_json`, `status` | 1 unidade padrão criada no provisionamento (`RF-CLI-005`, `RF-CLI-007`). |

@@ -2,7 +2,7 @@
 
 - **Status:** Aceito
 - **Data:** 2026-12-03
-- **Requisitos Relacionados:** `RF-MOD-003`, `RF-MOD-004`, `RF-USR-003`, `RF-USR-004`, `RF-USR-005`, `RF-PER-001`, `RF-PER-002`, `RF-PER-003`, `RF-PER-004`, `RF-PER-005`, `RN-PER-001`, `RN-PER-002`, `RN-PER-003`, `RF-AUD-001`, `RF-AUD-002`, `RNF-SEG-004`, `MOD-CORE`, `EP-02`, `US-02-04`, `US-02-05`, `US-02-07`
+- **Requisitos Relacionados:** `RF-MOD-003`, `RF-MOD-004`, `RN-MOD-004`, `RF-USR-003`, `RF-USR-004`, `RF-USR-005`, `RF-PER-001`, `RF-PER-002`, `RF-PER-003`, `RF-PER-004`, `RF-PER-005`, `RN-PER-001`, `RN-PER-002`, `RN-PER-003`, `RF-AUD-001`, `RF-AUD-002`, `RNF-SEG-004`, `MOD-CORE`, `EP-02`, `US-02-04`, `US-02-05`, `US-02-07`
 
 ---
 
@@ -25,10 +25,10 @@ Entretanto, o **Google Cloud Identity Platform / Firebase Auth** possui caracter
      ```
    - **Nunca** armazenar `session_id` (pois Custom Claims pertencem ao `firebase_uid` e sobrescreveriam sessões legítimas em outros dispositivos), nem a lista completa de permissões RBAC ou o mapa de módulos (evita estourar o limite de 1.000 bytes e elimina janela de defasagem de até 1 hora). O identificador da sessão ativa trafega exclusivamente no header `X-Session-Id`.
 3. **Validação imediata no backend Go (Cloud Run) e *write-throttling* de sessão:**
-   - Toda requisição autenticada passa por uma cadeia de middlewares (com **exceção de bootstrap** para `POST /api/v1/auth/sessions`, que valida o ID Token e o status `ACTIVE` de tenant/usuário para **criar** a linha em `user_sessions` e devolver o `session_id` antes de o cliente possuir `X-Session-Id`):
-     1. **Auth Middleware:** valida assinatura e expiração do ID Token via Firebase Admin SDK (`VerifyIDToken`), extraindo `firebase_uid`, `tid` e `uid`.
+   - Toda requisição autenticada passa por uma cadeia de middlewares (com **exceção de bootstrap** para `POST /api/v1/auth/sessions`, que valida o ID Token e o status `ACTIVE` do usuário — além de `tenants.status IN ('ACTIVE','GRACE_PERIOD','READ_ONLY')` — para **criar** a linha em `user_sessions` e devolver o `session_id` antes de o cliente possuir `X-Session-Id`):
+     1. **Auth Middleware:** valida assinatura e expiração do ID Token via Firebase Admin SDK (`VerifyIDToken`), extraindo `firebase_uid`, `tid` e `uid` exclusivamente do JWT (nunca de body, query string ou headers customizados).
      2. **Session & AuthZ Context Middleware:** realiza uma consulta leve indexada no PostgreSQL (em tabela de contexto de acesso do usuário + sessões ativas + mapa de entitlements do tenant) verificando em uma única ida ao banco:
-        - se o usuário e o tenant estão `ACTIVE`;
+        - se o usuário está `ACTIVE` e qual é o `tenants.status` (`ACTIVE`/`GRACE_PERIOD` = operação normal; `READ_ONLY` = bloqueia rotas de escrita `POST`/`PUT`/`PATCH`/`DELETE` com `403 TENANT_READ_ONLY`, exceto gestão da própria sessão e troca obrigatória de senha, mantendo `GET`/`HEAD` e exportações de prontuários/documentos liberadas conforme `RN-MOD-004`; `PENDING_PAYMENT`/`SUSPENDED` = bloqueia acesso operacional com `403 TENANT_SUSPENDED`);
         - se a sessão corrente (`user_sessions`) não foi revogada remotamente (`revoked_at IS NULL`) e não expirou por inatividade (`RF-CLI-007`);
         - se a senha do usuário não expirou conforme a política opcional do tenant (`RF-USR-004`) — caso expirada, retorna `403 PASSWORD_EXPIRED`, liberando apenas troca de senha (`PUT /api/v1/auth/password`) e logout;
         - o conjunto efetivo de permissões RBAC (`module:resource:action` + `data_scope`) e os módulos ativos (`MOD-*`) do tenant.

@@ -66,6 +66,8 @@ Todas as respostas `4xx`/`5xx` seguem o padrão nativo do Huma v2 (`application/
 | `403` | `MODULE_DISABLED` | Tentativa de acessar rota de módulo desativado no tenant (`RF-MOD-004`). |
 | `403` | `PERMISSION_DENIED` | Perfil RBAC sem permissão ou acesso bloqueado por sigilo clínico (`RN-PER-003`, `RF-PER-005`). |
 | `403` | `PASSWORD_EXPIRED` | Senha do usuário vencida conforme política opcional do tenant (`RF-USR-004`, `ADR-0003`); somente troca de senha e logout permanecem liberados. |
+| `403` | `TENANT_READ_ONLY` | Assinatura em modo somente leitura por inadimplência pós-carência (`RN-MOD-004`); escrita bloqueada, mantendo `GET` e exportação de prontuários/documentos liberados. |
+| `403` | `TENANT_SUSPENDED` | Tenant pendente de ativação (`PENDING_PAYMENT`) ou suspenso administrativamente (`SUSPENDED`). |
 | `409` | `MODULE_DEPENDENCY_CONFLICT` | Ativação sem dependência obrigatória ou desativação com dependente ativo (`RF-MOD-002`). |
 | `409` | `DUPLICATE_CPF` | CPF já existente em outro paciente do mesmo tenant (`RF-PAC-005`). |
 | `409` | `APPOINTMENT_CONFLICT` | Sobreposição de horário para dentista, sala ou paciente sem permissão de encaixe (`RF-AGE-006`). |
@@ -125,8 +127,8 @@ Acionado exclusivamente pelo **Cloud Tasks** após confirmação de pagamento no
 
 ### `PUT /internal/v1/tenants/{tenantId}/entitlements`
 
-Acionado pelo operador SaaS ou pelo webhook de upgrade/downgrade do `BillingProvider` (via Cloud Tasks + OIDC + `Idempotency-Key`) para atualizar plano, limites e módulos contratados (`US-01-02`, `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-005`).
-- Valida grafo de dependências obrigatórias (`409 MODULE_DEPENDENCY_CONFLICT`), preserva dados históricos ao desativar módulos e grava evento `MODULE_TOGGLE` em `audit_logs`.
+Acionado pelo operador SaaS ou pelo webhook de upgrade/downgrade/inadimplência/reativação do `BillingProvider` (via Cloud Tasks + OIDC + `Idempotency-Key`) para atualizar plano, limites, módulos contratados e `tenant_status` (`PENDING_PAYMENT`/`ACTIVE`/`GRACE_PERIOD`/`READ_ONLY`/`SUSPENDED`) (`US-01-02`, `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-005`, `RN-MOD-004`).
+- Valida grafo de dependências obrigatórias (`409 MODULE_DEPENDENCY_CONFLICT`), preserva dados históricos ao desativar módulos e grava evento `MODULE_TOGGLE` / `TENANT_STATUS_CHANGE` em `audit_logs`.
 
 ### `POST /internal/v1/audit/auth-events`
 
@@ -140,9 +142,9 @@ Acionado de forma assíncrona via **Cloud Audit Logs (Identity Toolkit API) → 
 
 | Método e Rota | Módulo | Permissão RBAC | Escopo / História |
 | :--- | :---: | :--- | :--- |
-| `POST /api/v1/auth/sessions` | `MOD-CORE` | *(autenticado — bootstrap sem `X-Session-Id`)* | Cria sessão em `user_sessions`, registra `LOGIN` em `audit_logs` e retorna `session_id` + bootstrap (perfil, `enabled_modules`, `permissions`, unidade). (`US-02-04`, `US-02-06`, `ADR-0003`) |
+| `POST /api/v1/auth/sessions` | `MOD-CORE` | *(autenticado — bootstrap sem `X-Session-Id`)* | Cria sessão em `user_sessions`, registra `LOGIN` em `audit_logs` e retorna `session_id` + bootstrap (perfil, `tenant_status`, `enabled_modules`, `permissions`, unidade). (`US-02-04`, `US-02-06`, `ADR-0003`) |
 | `DELETE /api/v1/auth/sessions/current` | `MOD-CORE` | *(autenticado)* | Encerra sessão atual e registra `LOGOUT`. (`US-02-04`) |
-| `GET /api/v1/auth/me` | `MOD-CORE` | *(autenticado)* | Retorna contexto atualizado de usuário, `enabled_modules` e permissões efetivas. (`US-01-03`) |
+| `GET /api/v1/auth/me` | `MOD-CORE` | *(autenticado)* | Retorna contexto atualizado de usuário, `tenant_status`, `enabled_modules` e permissões efetivas. (`US-01-03`) |
 | `PUT /api/v1/auth/password` | `MOD-CORE` | *(autenticado — liberado mesmo em `PASSWORD_EXPIRED`)* | Valida força contra `tenants.password_policy_json`, atualiza senha no Identity Platform, grava `users.password_changed_at`, revoga demais sessões e audita evento. (`US-02-04`, `RF-USR-004`, `ADR-0003`) |
 | `GET /api/v1/sessions` | `MOD-CORE` | `core:sessions:view` *(ou próprias)* | Lista sessões ativas (próprias ou de toda a clínica para Admin). (`US-02-07`) |
 | `POST /api/v1/sessions/{id}/revoke` | `MOD-CORE` | `core:sessions:revoke` *(ou própria)* | Revoga **somente** a sessão `{id}` no PostgreSQL (`revoked_at = now()`, sem derrubar outros dispositivos do usuário). (`US-02-07`, `ADR-0003`) |

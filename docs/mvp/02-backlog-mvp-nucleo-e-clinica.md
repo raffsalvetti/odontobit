@@ -9,7 +9,7 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
 - **Módulo:** `MOD-CORE`
 - **Release:** MVP (Release 1 — Sprint 1; `US-01-04` na Sprint 2)
 - **Objetivo:** Estabelecer o isolamento estrito entre clínicas (tenants), a fundação operacional de alta disponibilidade/backups/CI-CD e a engine de *Entitlements / Feature Flags* capaz de ativar e desativar módulos opcionais em tempo real com proteção em backend + frontend e preservação de dados.
-- **Requisitos cobertos:** `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-003`, `RF-MOD-004`, `RF-MOD-005`, `RF-MOD-006`, `RN-MOD-001`, `RN-MOD-002`, `RN-MOD-003`, `RNF-SEG-001`, `RNF-SEG-002`, `RNF-DIS-001`, `RNF-ARQ-001`.
+- **Requisitos cobertos:** `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-003`, `RF-MOD-004`, `RF-MOD-005`, `RF-MOD-006`, `RN-MOD-001`, `RN-MOD-002`, `RN-MOD-003`, `RN-MOD-004`, `RNF-SEG-001`, `RNF-SEG-002`, `RNF-DIS-001`, `RNF-ARQ-001`.
 
 ### `US-01-01` — Provisionamento de Tenant e Isolamento Multi-Tenant
 - **Prioridade:** `P0` | **Tamanho:** `G`
@@ -23,12 +23,13 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
 ### `US-01-02` — Engine de Entitlements e Validação de Dependências entre Módulos
 - **Prioridade:** `P0` | **Tamanho:** `M`
 - **História:** Como **Administrador SaaS**, quero configurar o plano comercial e ativar ou desativar módulos (`MOD-*`) por tenant respeitando o grafo de dependências, para comercializar planos distintos (*Individual*, *Consultório*, *Clínica*, *Add-ons*) sem quebrar a integridade do sistema.
-- **Rastreabilidade:** `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-005`, `RN-MOD-001`, `RN-MOD-002`, `RN-MOD-003`
+- **Rastreabilidade:** `RF-MOD-001`, `RF-MOD-002`, `RF-MOD-005`, `RN-MOD-001`, `RN-MOD-002`, `RN-MOD-003`, `RN-MOD-004`
 - **Critérios de Aceite:**
   1. Ao ativar um módulo com dependência obrigatória desativada (ex.: `MOD-CONV` sem `MOD-SERV`), o sistema bloqueia ou solicita confirmação para ativar a dependência em conjunto.
   2. Ao desativar um módulo que é dependência obrigatória de outro ativo (ex.: `MOD-FIN` com `MOD-FISC` ativo), o sistema impede a operação ou orienta a desativação em cascata.
   3. Desativar um módulo opcional (ex.: `MOD-FIN`) **preserva integralmente** os dados históricos no banco e as permissões RBAC vinculadas (em estado suspenso), restaurando o acesso caso seja reativado posteriormente.
-  4. Toda mudança de estado de módulo é registrada no log de auditoria com autor, data/hora e motivo.
+  4. Toda mudança de estado de módulo ou de status da assinatura (`PENDING_PAYMENT`, `ACTIVE`, `GRACE_PERIOD`, `READ_ONLY`, `SUSPENDED`) é registrada no log de auditoria com autor, data/hora e motivo.
+  5. Quando o tenant transita para `READ_ONLY` (inadimplência pós-carência), o backend bloqueia todas as mutações operacionais com `403 TENANT_READ_ONLY`, mantendo leitura (`GET`) e exportação de prontuários/documentos liberadas (`RN-MOD-004`).
 
 ### `US-01-03` — Proteção em Camadas e Degradação Graciosa de Módulos (UI + API)
 - **Prioridade:** `P0` | **Tamanho:** `M`

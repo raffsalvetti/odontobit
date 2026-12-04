@@ -163,7 +163,7 @@ Os planos são composições configuráveis de **módulos habilitados** + **limi
 
 | ID | Requisito Funcional | Prioridade |
 | :--- | :--- | :--- |
-| `RF-MOD-001` | **Gestão de Entitlements por Tenant:** O sistema deve manter para cada clínica (tenant) o mapa de módulos ativos, limites quantitativos e data de vigência da assinatura. | Essencial |
+| `RF-MOD-001` | **Gestão de Entitlements e Ciclo de Vida da Assinatura por Tenant:** O sistema deve manter para cada clínica (tenant) o mapa de módulos ativos, limites quantitativos, data de vigência e o status operacional do ciclo de vida da assinatura (`PENDING_PAYMENT`, `ACTIVE`, `GRACE_PERIOD`, `READ_ONLY`, `SUSPENDED`). | Essencial |
 | `RF-MOD-002` | **Validação de Dependências na Ativação/Desativação:** Ao ativar um módulo opcional, o sistema deve verificar se suas dependências obrigatórias estão ativas (oferecendo ativá-las em conjunto). Ao desativar um módulo, deve impedir a desativação caso outro módulo ativo dependa obrigatoriamente dele, ou orientar a desativação em cascata. | Essencial |
 | `RF-MOD-003` | **Ativação/Desativação em Tempo Real (Sem Queda):** A habilitação ou desabilitação de um módulo deve refletir imediatamente na interface (menus, rotas, abas, botões, widgets do dashboard e relatórios) e nas APIs de backend sem exigir reinstalação ou perda de sessão de outros módulos. | Essencial |
 | `RF-MOD-004` | **Proteção em Camadas (Frontend + Backend):** Um módulo desativado deve ocultar seus elementos na UI **e** bloquear qualquer chamada direta às suas rotas/endpoints na API (retornando código padronizado `403 MODULE_DISABLED`). | Essencial |
@@ -175,4 +175,5 @@ Os planos são composições configuráveis de **módulos habilitados** + **limi
 
 - **`RN-MOD-001`:** Nenhum módulo opcional pode impedir a criação, edição ou finalização de cadastros de pacientes (`MOD-PAC`) ou consultas (`MOD-AGE`) quando estiver desativado.
 - **`RN-MOD-002`:** As permissões de perfil (RBAC) vinculadas a um módulo desativado ficam suspensas, mas preservadas na configuração do perfil para o caso de reativação futura.
-- **`RN-MOD-003`:** O sistema deve registrar em log de auditoria toda alteração de ativação/desativação de módulos (tanto comercial quanto operacional pelo administrador da clínica).
+- **`RN-MOD-003`:** O sistema deve registrar em log de auditoria toda alteração de ativação/desativação de módulos (tanto comercial quanto operacional pelo administrador da clínica) e toda transição de status da assinatura do tenant.
+- **`RN-MOD-004`:** No status **`READ_ONLY`** (inadimplência após o período de carência `GRACE_PERIOD`), o sistema deve bloquear todas as rotas operacionais de escrita (`POST`, `PUT`, `PATCH`, `DELETE`, exceto gestão da própria sessão e troca obrigatória de senha) retornando `403 TENANT_READ_ONLY`, mas **manter liberadas** as operações de leitura (`GET`/`HEAD`) e a exportação de prontuários, documentos clínicos e relatórios legais (conformidade CFO/LGPD — `RNF-LEG-001`). Apenas o status `SUSPENDED` (ou `PENDING_PAYMENT` antes da ativação) bloqueia integralmente o acesso operacional (`403 TENANT_SUSPENDED`).

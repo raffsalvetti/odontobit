@@ -40,11 +40,25 @@ O **OdontoBit** é um SaaS modular para gestão de consultórios e clínicas odo
    - Mantenha contratos explícitos entre `apps/*` e `services/*`.
    - Não vaze regras de negócio críticas, segredos ou validação fiscal/RBAC exclusivamente para o cliente.
 
-## 4. Convenções de Trabalho para Agentes
+## 4. Armadilhas Críticas de Domínio (Invariantes)
+
+Mantenha sempre visíveis estas regras de negócio que não podem ser violadas durante a implementação:
+
+- **Guarda legal de 20 anos (CFO/LGPD):** nunca faça `DELETE` físico em prontuários, evoluções, receitas, documentos clínicos, lançamentos financeiros, usuários com histórico ou auditoria (`RNF-LEG-001`, `RN-PAC-002`, `RF-USR-005`).
+- **Modo `READ_ONLY` por inadimplência (`RN-MOD-004`):** status válidos do tenant são `PENDING_PAYMENT`, `ACTIVE`, `GRACE_PERIOD`, `READ_ONLY` e `SUSPENDED`. Em `READ_ONLY`, bloqueie rotas de escrita (`403 TENANT_READ_ONLY`), mas **mantenha consulta (`GET`) e exportação legal de prontuários/documentos liberadas**.
+- **Proteção do último administrador (`RN-PER-001`):** nunca permita inativar ou remover permissões do último Administrador ativo do tenant (`409 LAST_ADMIN_PROTECTED`).
+- **Sigilo e segurança clínica:** **CID-10** sempre desmarcado por padrão em atestados/documentos; prescrições com alerta de alergia exigem confirmação explícita (`RN-DOC-003`).
+- **Integridade financeira:** preços de itens em orçamentos e atendimentos usam *snapshot* imutável (`RN-SRV-001`); **nunca** use `float`/`double` para valores monetários.
+- **Imagens independentes do odontograma (`RF-IMG-001`):** imagens capturadas ou importadas (`MOD-PER`) pertencem à galeria do paciente (`MOD-PAC`) e **não** exigem vinculação obrigatória a dentes ou a um atendimento específico.
+- **PDFs oficiais *server-side* (`ADR-0005`):** receitas, atestados, solicitações de exames, declarações e recibos (formatos **A4**, **A5** e **papel timbrado**) são renderizados exclusivamente no backend com SHA-256 e QR Code de verificação.
+
+## 5. Convenções de Trabalho para Agentes
 
 - **Idioma:** Toda documentação de produto, explicações ao usuário e textos de interface devem ser escritos em **português brasileiro (pt-BR)**.
 - **Alinhamento antes da execução:** Para alterações estruturais, novos módulos ou mudanças que cruzem vários documentos/componentes, apresente um plano conciso antes de editar arquivos.
 - **Sem suposições silenciosas:** Não invente regras fiscais, regulatórias ou requisitos não documentados; sinalize lacunas e proponha alternativas claras.
+- **Escopo Git e Commits:** Trabalhe em **1 História de Usuário (`US-*`) por branch** (ex.: `feat/us-03-01-cadastro-paciente`, `fix/rls-tenant-isolation`) e siga **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`) referenciando os IDs aplicáveis (`US-*`, `RF-*`, `ADR-*`).
+- **Restrição de Dependências:** **Nunca** adicione novos pacotes/bibliotecas ao `pubspec.yaml`, `go.mod` ou `package.json` sem justificativa explícita na descrição da tarefa e aderência às ADRs.
 - **Fluxo *Test-First* e Anti-Regressão (`ADR-0007`):** Para histórias de negócio, segurança, RLS, RBAC e degradação modular, escreva os testes derivados dos Critérios de Aceite antes da implementação da lógica (*Contract → Red → Green*) e nunca enfraqueça asserções de testes aprovados para forçar o verde.
 - **Verificação obrigatória:** Ao modificar documentos ou código, execute as validações aplicáveis (para `docs/`, rode `python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict`, que valida `docs/especificacao-funcional/`, `docs/mvp/`, `docs/arquitetura/`, `docs/adr/` e a sincronia completa de `docs/README.md`; em `apps/manager/`, rode `dart format --output=none --set-exit-if-changed .`, `flutter analyze` e `flutter test`; em `services/api/`, rode `sqlc generate && sqlc vet`, `golangci-lint run`, `go test -race ./...` e `cmd/openapi-gen --check`).
 - **Uso de Skills:** Consulte as skills disponíveis em `.agents/skills/` sempre que a tarefa corresponder a um fluxo especializado (por exemplo, `especificacao-odontobit` para criar, revisar ou auditar documentação funcional).
