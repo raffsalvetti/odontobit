@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master, main]
+  push:
+    branches: [master, main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: Docs — Validação Estrita
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validar especificação, backlog, ADRs e sprints
+        run: python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict
+
+  api:
+    name: Backend Go — sqlc, lint, test -race e OpenAPI
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/api
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
+
+      - name: Instalar sqlc
+        run: go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+
+      - name: Validar sqlc (generate + vet + git diff limpo)
+        run: |
+          sqlc generate
+          sqlc vet
+          git diff --exit-code internal/platform/db/sqlc
+
+      - name: Executar golangci-lint v2
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2
+          working-directory: services/api
+
+      - name: Executar testes com race detector (inclui testcontainers-go)
+        run: go test -race -v ./...
+
+      - name: Verificar drift de OpenAPI 3.1 (docs/api/openapi.yaml)
+        run: go run ./cmd/openapi-gen --check
+
+  manager:
+    name: Frontend Flutter — Pipeline Preparado (strict gate na US-01-03a)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: apps/manager
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Instalar dependências Dart/Flutter
+        run: flutter pub get
+
+      - name: Analisar projeto Flutter
+        run: flutter analyze
+
+      - name: Executar testes Flutter
+        run: flutter test

@@ -1,0 +1,47 @@
+SHELL := /usr/bin/env bash
+.DEFAULT_GOAL := help
+
+ENV_FILE := $(if $(wildcard .env.local),.env.local,.env.example)
+API_DIR := services/api
+MIGRATIONS_DIR := $(API_DIR)/migrations
+
+.PHONY: help up down db-migrate db-migrate-down api-run sqlc lint test openapi-gen openapi-check docs-check
+
+help: ## Lista os alvos disponíveis do Makefile
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
+
+up: ## Sobe PostgreSQL 16, Firebase Auth Emulator e Mailpit localmente
+	docker compose --env-file $(ENV_FILE) up -d postgres firebase-auth-emulator mailpit
+
+down: ## Derruba os containers locais preservando volumes
+	docker compose --env-file $(ENV_FILE) down
+
+db-migrate: ## Aplica migrations goose usando a role odontobit_migrator
+	@set -a && source $(ENV_FILE) && set +a && \
+	goose -dir $(MIGRATIONS_DIR) postgres "$${DATABASE_URL_MIGRATOR}" up
+
+db-migrate-down: ## Reverte a última migration goose usando odontobit_migrator
+	@set -a && source $(ENV_FILE) && set +a && \
+	goose -dir $(MIGRATIONS_DIR) postgres "$${DATABASE_URL_MIGRATOR}" down
+
+api-run: ## Sobe services/api em modo APP_ENV=local
+	@set -a && source $(ENV_FILE) && set +a && \
+	cd $(API_DIR) && go run ./cmd/api
+
+sqlc: ## Gera e valida código SQL tipado com sqlc
+	cd $(API_DIR) && sqlc generate && sqlc vet
+
+lint: ## Executa golangci-lint v2 em services/api
+	cd $(API_DIR) && golangci-lint run
+
+test: ## Executa suíte completa Go com detector de race conditions
+	cd $(API_DIR) && go test -race -v ./...
+
+openapi-gen: ## Regenera docs/api/openapi.yaml a partir dos contratos Huma v2
+	cd $(API_DIR) && go run ./cmd/openapi-gen
+
+openapi-check: ## Verifica se docs/api/openapi.yaml está sincronizado com o código Go
+	cd $(API_DIR) && go run ./cmd/openapi-gen --check
+
+docs-check: ## Executa o validador estrito da documentação em docs/
+	python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict

@@ -1,0 +1,201 @@
+package local
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/raffsalvetti/odontobit/services/api/internal/platform/storage"
+)
+
+var (
+	ErrInvalidKey     = errors.New("storage/local: chave de objeto inválida")
+	ErrInvalidRequest = errors.New("storage/local: parâmetros de presign inválidos")
+)
+
+// Client implementa storage.Client com URLs assinadas HMAC-SHA256 exclusivamente para APP_ENV=local.
+type Client struct {
+	baseDir       string
+	baseURL       string
+	signingSecret []byte
+	now           func() time.Time
+}
+
+// NewClient cria o adaptador de armazenamento local em disco com assinatura HMAC-SHA256.
+func NewClient(baseDir, baseURL, signingSecret string) (*Client, error) {
+	if strings.TrimSpace(baseDir) == "" || strings.TrimSpace(signingSecret) == "" {
+		return nil, ErrInvalidRequest
+	}
+	absDir, err := filepath.Abs(baseDir)
+	if err != nil {
+		return nil, fmt.Errorf("storage/local: diretório inválido: %w", err)
+	}
+	return &Client{
+		baseDir:       absDir,
+		baseURL:       strings.TrimRight(baseURL, "/"),
+		signingSecret: []byte(signingSecret),
+		now:           time.Now,
+	}, nil
+}
+
+// WithClock permite injetar relógio determinístico em testes.
+func (c *Client) WithClock(now func() time.Time) *Client {
+	c.now = now
+	return c
+}
+
+// PresignUpload gera uma URL assinada apontando para /dev/storage/upload.
+func (c *Client) PresignUpload(_ context.Context, req storage.UploadPresignRequest) (storage.SignedURL, error) {
+	if err := validateObjectKey(req.ObjectKey); err != nil {
+		return storage.SignedURL{}, err
+	}
+	if req.MaxBytes <= 0 || req.TTL <= 0 {
+		return storage.SignedURL{}, ErrInvalidRequest
+	}
+
+	expiresAt := c.now().UTC().Add(req.TTL)
+	expUnix := strconv.FormatInt(expiresAt.Unix(), 10)
+	maxBytesStr := strconv.FormatInt(req.MaxBytes, 10)
+	sig := c.sign(http.MethodPut, req.ObjectKey, expUnix, maxBytesStr, req.ContentType)
+
+	q := url.Values{}
+	q.Set("key", req.ObjectKey)
+	q.Set("exp", expUnix)
+	q.Set("max_bytes", maxBytesStr)
+	q.Set("content_type", req.ContentType)
+	q.Set("sig", sig)
+
+	return storage.SignedURL{
+		URL:       c.baseURL + "/dev/storage/upload?" + q.Encode(),
+		Method:    http.MethodPut,
+		ExpiresAt: expiresAt,
+	}, nil
+}
+
+// Handler retorna o http.Handler dev-only montado em /dev/storage/* diretamente no chi.
+func (c *Client) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/upload", c.handleUpload)
+	return mux
+}
+
+func (c *Client) handleUpload(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPut {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	q := r.URL.Query()
+	key := q.Get("key")
+	if err := validateObjectKey(key); err != nil {
+		http.Error(w, "invalid object key", http.StatusBadRequest)
+		return
+	}
+
+	expStr := q.Get("exp")
+	maxBytesStr := q.Get("max_bytes")
+	contentType := q.Get("content_type")
+	providedSig := q.Get("sig")
+
+	expUnix, err := strconv.ParseInt(expStr, 10, 64)
+	if err != nil {
+		http.Error(w, "invalid expiration", http.StatusForbidden)
+		return
+	}
+	maxBytes, err := strconv.ParseInt(maxBytesStr, 10, 64)
+	if err != nil || maxBytes <= 0 {
+		http.Error(w, "invalid max_bytes", http.StatusForbidden)
+		return
+	}
+
+	expectedSig := c.sign(http.MethodPut, key, expStr, maxBytesStr, contentType)
+	if !hmac.Equal([]byte(providedSig), []byte(expectedSig)) {
+		http.Error(w, "invalid signature", http.StatusForbidden)
+		return
+	}
+
+	if c.now().UTC().Unix() > expUnix {
+		http.Error(w, "signed url expired", http.StatusForbidden)
+		return
+	}
+
+	// Lê no máximo maxBytes+1 em memória antes de tocar no diretório baseDir,
+	// garantindo zero arquivos residuais quando o payload ultrapassa o limite.
+	limitedReader := io.LimitReader(r.Body, maxBytes+1)
+	data, err := io.ReadAll(limitedReader)
+	if err != nil {
+		http.Error(w, "failed reading upload body", http.StatusBadRequest)
+		return
+	}
+	if int64(len(data)) > maxBytes {
+		http.Error(w, "payload exceeds max_bytes", http.StatusRequestEntityTooLarge)
+		return
+	}
+
+	destPath, err := c.safeDestPath(key)
+	if err != nil {
+		http.Error(w, "invalid object path", http.StatusBadRequest)
+		return
+	}
+
+	if err := os.MkdirAll(filepath.Dir(destPath), 0o750); err != nil {
+		http.Error(w, "failed preparing storage directory", http.StatusInternalServerError)
+		return
+	}
+
+	if err := os.WriteFile(destPath, data, 0o600); err != nil {
+		http.Error(w, "failed writing object", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+}
+
+func (c *Client) sign(method, key, exp, maxBytes, contentType string) string {
+	mac := hmac.New(sha256.New, c.signingSecret)
+	_, _ = mac.Write([]byte(strings.Join([]string{method, key, exp, maxBytes, contentType}, "\n")))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func (c *Client) safeDestPath(key string) (string, error) {
+	joined := filepath.Clean(filepath.Join(c.baseDir, filepath.FromSlash(key)))
+	rel, err := filepath.Rel(c.baseDir, joined)
+	if err != nil {
+		return "", ErrInvalidKey
+	}
+	if rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) || filepath.IsAbs(rel) {
+		return "", ErrInvalidKey
+	}
+	return joined, nil
+}
+
+func validateObjectKey(key string) error {
+	if strings.TrimSpace(key) == "" {
+		return ErrInvalidKey
+	}
+	if strings.ContainsAny(key, "\\\x00") || strings.HasPrefix(key, "/") {
+		return ErrInvalidKey
+	}
+	for _, seg := range strings.Split(key, "/") {
+		if seg == "" || seg == "." || seg == ".." {
+			return ErrInvalidKey
+		}
+	}
+	cleaned := path.Clean(key)
+	if cleaned != key || strings.HasPrefix(cleaned, "..") {
+		return ErrInvalidKey
+	}
+	return nil
+}
