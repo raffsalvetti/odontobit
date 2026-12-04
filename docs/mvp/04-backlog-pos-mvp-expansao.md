@@ -1,0 +1,122 @@
+# 04 — Backlog Pós-MVP: Expansão (Releases 2, 3 e 4)
+
+Este documento mapeia o restante da especificação funcional em épicos (**`EP-10` a `EP-17`**) e histórias de usuário prontas para refinamento nas releases subsequentes ao MVP, mantendo rastreabilidade integral com todos os módulos (`MOD-*`) e requisitos (`RF-*`, `RN-*`).
+
+---
+
+## Release 2 — Crescimento, Automação e Gestão de Consultório
+
+### `EP-10` — CRM Odontológico e Automação de Relacionamento (`MOD-CRM`)
+
+- **Dependências:** `EP-03`, `EP-04` *(integração opcional com `EP-06` e `EP-08`)*
+- **Requisitos cobertos:** `RF-CRM-001` a `RF-CRM-009`, `RN-CRM-001` a `RN-CRM-003`.
+
+| ID | História de Usuário | Rastreabilidade | Tam. |
+| :--- | :--- | :--- | :---: |
+| `US-10-01` | **Funil de Captação de Leads (Kanban):** Como **Recepcionista**, quero gerenciar leads de WhatsApp, site e indicações em um pipeline visual com motivo de perda e conversão em paciente com 1 clique, para não perder oportunidades de primeira avaliação. | `RF-CRM-001`, `RF-CRM-007` | `M` |
+| `US-10-02` | **Follow-up de Orçamentos em Aberto:** Como **Recepcionista/Consultor**, quero receber tarefas automáticas de acompanhamento (D+2, D+7, D+15) para orçamentos apresentados e não aprovados no `MOD-CLIN`, registrando contatos e objeções, para aumentar a taxa de fechamento. | `RF-CRM-002`, `RF-CRM-007` | `M` |
+| `US-10-03` | **Lembretes e Confirmação Automática Multicanal:** Como **Recepcionista**, quero disparar lembretes automáticos via WhatsApp/SMS/E-mail (48h/24h antes) com resposta rápida (`1-Confirmar` / `2-Remarcar`) que atualiza automaticamente o status na agenda e respeita janela de silêncio, para reduzir drasticamente o *no-show*. | `RF-CRM-003`, `RN-CRM-001`, `RN-CRM-002` | `G` |
+| `US-10-04` | **Motor de Recall Preventivo e Relacionamento:** Como **Gestor da Clínica**, quero automatizar alertas/mensagens de retorno periódico (ex.: profilaxia 6 meses), cuidados pós-operatórios, resgate de faltosos e aniversariantes, para fidelizar pacientes ativos. | `RF-CRM-004`, `RF-CRM-005`, `RN-CRM-001`, `RN-CRM-002` | `M` |
+| `US-10-05` | **Pesquisa NPS, Campanhas Segmentadas e Régua de Cobrança:** Como **Gestor da Clínica**, quero coletar NPS pós-consulta (com alerta imediato para notas ≤ 6), enviar campanhas segmentadas respeitando opt-in LGPD e ativar régua amigável de cobrança quando `MOD-FIN` estiver ativo. | `RF-CRM-006`, `RF-CRM-008`, `RF-CRM-009`, `RN-CRM-001`, `RN-CRM-003` | `G` |
+
+---
+
+### `EP-11` — Agenda Avançada, Prontuário Digital Remoto e Assinatura ICP-Brasil (`MOD-AGE`, `MOD-CLIN`, `MOD-SERV`)
+
+- **Dependências:** `EP-04`, `EP-05`, `EP-06`, `EP-07`
+- **Requisitos cobertos:** `RF-AGE-007`, `RF-CON-002`, `RF-CON-004`, `RF-CON-007`, `RF-CLN-002`, `RF-CLN-008`, `RF-DOC-008`, `RF-SRV-005`.
+
+| ID | História de Usuário | Rastreabilidade | Tam. |
+| :--- | :--- | :--- | :---: |
+| `US-11-01` | **Consultas Recorrentes, Lista de Espera e Cores Inteligentes:** Como **Recepcionista**, quero agendar séries recorrentes (ex.: manutenção ortodôntica mensal), manter uma fila de espera que sugere encaixes ao ocorrer cancelamento e alternar cores da agenda por critério. | `RF-AGE-007`, `RF-CON-002`, `RF-CON-004` | `M` |
+| `US-11-02` | **Autoagendamento Online (Link/Portal do Paciente):** Como **Paciente**, quero consultar horários liberados pela clínica em um link público (integrável à landing page) e solicitar pré-agendamento sujeito às regras da clínica. | `RF-CON-007` | `G` |
+| `US-11-03` | **Anamnese Digital Remota e Assinatura de TCLE pelo Paciente:** Como **Recepcionista**, quero gerar um link seguro/modo tablet para o paciente preencher e assinar a anamnese e TCLE antes de entrar no consultório, agilizando a recepção. | `RF-CLN-002`, `RF-DOC-006` | `M` |
+| `US-11-04` | **Assinatura Digital Qualificada (ICP-Brasil A1/A3):** Como **Cirurgião-Dentista**, quero assinar digitalmente receitas, atestados, solicitações de exames e laudos com meu certificado ICP-Brasil (validável no ITI/CFO), para enviá-los com validade jurídica total sem papel. | `RF-DOC-008`, `RN-DOC-001` | `G` |
+| `US-11-05` | **Múltiplas Tabelas Particulares, Reajuste em Massa e Fichas Especializadas:** Como **Administrador e Dentista**, quero gerenciar múltiplas tabelas particulares com vigência e reajuste em massa (CSV/XLSX), além de utilizar periodontograma e ficha ortodôntica opcionais. | `RF-SRV-004`, `RF-SRV-005`, `RF-CLN-008` | `G` |
+
+---
+
+### `EP-12` — Financeiro Avançado, Repasses de Dentistas e DMED (`MOD-FIN`)
+
+- **Dependências:** `EP-08`
+- **Requisitos cobertos:** `RF-FIN-004`, `RF-FIN-006` *(taxas MDR/PIX)*, `RF-FIN-010`, `RF-FIN-011`, `RF-FIN-012`, `RF-USR-007`, `RF-SRV-007`, `RF-IR-004`, `RF-IR-005`.
+
+| ID | História de Usuário | Rastreabilidade | Tam. |
+| :--- | :--- | :--- | :---: |
+| `US-12-01` | **Abertura e Fechamento de Caixa Diário de Balcão:** Como **Recepcionista/Financeiro**, quero abrir o caixa com fundo de troco, registrar sangrias/suprimentos e realizar fechamento conferido por forma de pagamento com comprovante auditável. | `RF-FIN-004` | `M` |
+| `US-12-02` | **Comissionamento e Repasse de Cirurgiões-Dentistas:** Como **Gestor Financeiro**, quero calcular automaticamente repasses de dentistas parceiros (por percentual global ou por procedimento, gatilho por execução ou recebimento, abatendo taxas de cartão/prótese/impostos) com demonstrativo para aprovação. | `RF-FIN-012`, `RF-USR-007`, `RF-SRV-007` | `G` |
+| `US-12-03` | **Fluxo de Caixa Projetado, DRE Gerencial e Conciliação OFX:** Como **Administrador**, quero acompanhar fluxo de caixa previsto × realizado, DRE gerencial por competência/caixa, cálculo automático de taxas MDR de cartão e conciliação bancária via importação OFX/CSV. | `RF-FIN-006`, `RF-FIN-010`, `RF-FIN-011` | `G` |
+| `US-12-04` | **Simulador Mensal IRPF e Exportação Auxiliar DMED (PJ):** Como **Dentista PF ou Gestor PJ**, quero visualizar o resumo mensal da base de cálculo do IRPF (com transporte de excesso de despesas no ano) e gerar o arquivo/relatório anual de **DMED** para clínicas PJ. | `RF-IR-004`, `RF-IR-005`, `RN-IR-001`, `RN-IR-003` | `M` |
+
+---
+
+## Release 3 — Clínicas Estruturadas, Fiscal, Convênios e Suprimentos
+
+### `EP-13` — Integração Fiscal: Emissão de NFS-e e Entrada de NF-e (`MOD-FISC`)
+
+- **Dependências:** `EP-08` *(integração opcional com `EP-15`)*
+- **Requisitos cobertos:** `RF-FIS-001` a `RF-FIS-008`, `RN-FIS-001` a `RN-FIS-003`.
+
+| ID | História de Usuário | Rastreabilidade | Tam. |
+| :--- | :--- | :--- | :---: |
+| `US-13-01` | **Configuração Fiscal, Certificado A1 e Gateway Desacoplado:** Como **Administrador**, quero configurar o certificado digital A1 (armazenado criptografado com alerta de vencimento), CNAE/LC 116 (4.12), ISS/retenções e ambiente de homologação/produção via adaptador compatível com Padrão Nacional NFS-e e prefeituras. | `RF-FIS-001`, `RF-FIS-002`, `RN-FIS-002` | `G` |
+| `US-13-02` | **Emissão Individual/Lote de NFS-e, Cancelamento e Envio Automático:** Como **Financeiro**, quero emitir NFS-e em 1 clique ou em lote a partir de recebimentos (impedindo duplicidade), acompanhar rejeições/cancelamentos/substituições, enviar DANFSe + XML ao tomador e baixar pacote mensal ZIP para o contador. | `RF-FIS-003`, `RF-FIS-004`, `RF-FIS-005`, `RN-FIS-001`, `RN-FIS-003` | `G` |
+| `US-13-03` | **Admissão/Importação de XML de NF-e de Fornecedores e Manifestação:** Como **Financeiro/Estoquista**, quero importar XML/chave de acesso de NF-e de fornecedores para gerar automaticamente Contas a Pagar e (se `MOD-EST` ativo) entrada de materiais com lotes/validades, além de suportar manifestação do destinatário PJ. | `RF-FIS-006`, `RF-FIS-007`, `RF-FIS-008` | `G` |
+
+---
+
+### `EP-14` — Planos Odontológicos, Tabelas por Convênio e Faturamento TISS (`MOD-CONV`)
+
+- **Dependências:** `EP-05` *(integração opcional com `EP-03`, `EP-04`, `EP-06`, `EP-08`)*
+- **Requisitos cobertos:** `RF-PAC-004`, `RF-CNV-001` a `RF-CNV-007`.
+
+| ID | História de Usuário | Rastreabilidade | Tam. |
+| :--- | :--- | :--- | :---: |
+| `US-14-01` | **Cadastro de Operadoras, Planos e Carteirinha do Paciente:** Como **Gestor/Recepcionista**, quero cadastrar operadoras (Registro ANS, prazos, retenções), seus respectivos planos e vincular carteirinhas com validade na ficha do paciente. | `RF-CNV-001`, `RF-PAC-004` | `M` |
+| `US-14-02` | **Tabela de Preços por Plano/Procedimento e Importação em Massa:** Como **Faturista**, quero definir valor de repasse, coparticipação, cobertura e exigência de autorização/perícia por plano × procedimento TUSS, com importação CSV/XLSX e versionamento por vigência. | `RF-CNV-002`, `RF-CNV-003` | `G` |
+| `US-14-03` | **Gestão de Guias Odontológicas (GTO / SP-SADT) e Lotes XML TISS:** Como **Faturista**, quero emitir e acompanhar guias no padrão TISS (com senha de autorização e radiografias periciais), agrupar guias concluídas em lotes por competência e exportar o XML TISS válido. | `RF-CNV-004`, `RF-CNV-005`, `RNF-LEG-002` | `G` |
+| `US-14-04` | **Controle de Glosas, Recursos e Conciliação Financeira Opcional:** Como **Faturista**, quero registrar demonstrativos de retorno (manual ou XML), gerenciar glosas/prazos de recurso e integrar previsão de recebimento/coparticipação ao `MOD-FIN` apenas quando ativo. | `RF-CNV-006`, `RF-CNV-007` | `G` |
+
+---
+
+### `EP-15` — Inventário, Materiais de Consumo e Laboratório de Prótese (`MOD-EST`, `MOD-PROT`)
+
+- **Dependências:** `EP-01`, `EP-02` *(integração opcional com `EP-05`, `EP-06`, `EP-08`, `EP-13`)*
+- **Requisitos cobertos:** `RF-EST-001` a `RF-EST-007`, `RF-PAT-001`, `RF-PAT-002`, `RN-EST-001`, `RN-EST-002`, `RF-SRV-006`, `RF-PRT-001` a `RF-PRT-003`.
+
+| ID | História de Usuário | Rastreabilidade | Tam. |
+| :--- | :--- | :--- | :---: |
+| `US-15-01` | **Cadastro de Materiais, Lotes/Validade (FEFO) e Múltiplos Locais:** Como **Estoquista**, quero cadastrar materiais (registro ANVISA, fator de conversão embalagem/consumo, estoque mínimo), controlar lotes com alertas de vencimento (90/60/30 dias) e gerenciar saldos por almoxarifado/sala com bloqueio de uso de item vencido. | `RF-EST-001`, `RF-EST-002`, `RF-EST-003`, `RN-EST-001` | `G` |
+| `US-15-02` | **Movimentações, Compras, Balanço e Baixa Automática por Procedimento:** Como **Estoquista/ASB**, quero registrar entradas/saídas/ajustes, gerar ordens de compra para itens abaixo do mínimo, realizar contagem de inventário e efetuar baixa assistida por ficha técnica de procedimento (vinculando lote ANVISA de implantes/biomateriais ao prontuário). | `RF-EST-004`, `RF-EST-005`, `RF-EST-006`, `RF-EST-007`, `RF-SRV-006`, `RN-EST-002` | `G` |
+| `US-15-03` | **Inventário Patrimonial e Manutenção Preventiva de Equipamentos:** Como **Administrador**, quero cadastrar equipamentos/bens com número de série e garantia e agendar manutenções preventivas/calibrações (autoclave, compressor, raio-X) com alertas de vencimento e anexo de laudos. | `RF-PAT-001`, `RF-PAT-002` | `M` |
+| `US-15-04` | **Gestão de Laboratório de Prótese (`MOD-PROT`):** Como **Dentista/Recepcionista**, quero cadastrar laboratórios parceiros, emitir Ordens de Serviço protéticas vinculadas ao paciente/consulta e rastrear envio/retorno com alerta na agenda caso a peça atrase. | `RF-PRT-001`, `RF-PRT-002`, `RF-PRT-003` | `M` |
+
+---
+
+## Release 4 — Periféricos Clínicos, Imagens, Auditoria Avançada e Redes
+
+### `EP-16` — Periféricos Tecnológicos, Drivers e Imagens Diagnósticas (`MOD-PER`)
+
+- **Dependências:** `EP-03` *(integração opcional com `EP-06`, `EP-14`, `EP-15`)*
+- **Requisitos cobertos:** `RF-DEV-001` a `RF-DEV-006`, `RF-IMG-001` a `RF-IMG-008`, `RN-DEV-001` a `RN-DEV-004`, `RNF-DES-002`, `RNF-DIS-002`.
+
+| ID | História de Usuário | Rastreabilidade | Tam. |
+| :--- | :--- | :--- | :---: |
+| `US-16-01` | **OdontoBit Device Bridge Local e Pareamento Seguro de Estações:** Como **Administrador**, quero instalar o agente local na estação do consultório (restrito a `localhost` com token pareado), cadastrar estações por sala e monitorar saúde/diagnóstico dos periféricos em tempo real com isolamento de falhas de drivers. | `RF-DEV-002`, `RF-DEV-004`, `RF-DEV-006`, `RN-DEV-003` | `GG` |
+| `US-16-02` | **Catálogo de Drivers/Plugins e Descoberta de Hardware:** Como **Administrador/ASB**, quero instalar e configurar adaptadores de periféricos (sensores Raio-X TWAIN/WIA/DICOM/SDK, câmeras intraorais UVC+pedal, scanners 3D/CBCT via watch folder, impressoras térmicas/etiquetas e leitores) além de registrar calibração de sensores. | `RF-DEV-001`, `RF-DEV-003`, `RF-DEV-005` | `GG` |
+| `US-16-03` | **Captura Direta, Importação, Templates de Séries e Fila Offline:** Como **Dentista/ASB**, quero acionar o sensor/câmera em 1 clique (ou importar JPEG/PNG/TIFF/DICOM), usar templates opcionais de séries radiográficas e contar com buffer local criptografado contra perda em quedas de internet (com caixa de capturas pendentes de vínculo). | `RF-IMG-001`, `RF-IMG-002`, `RF-IMG-005`, `RF-IMG-007`, `RN-DEV-001`, `RN-DEV-002`, `RNF-DIS-002` | `G` |
+| `US-16-04` | **Visualizador Odontológico, Marcação Opcional de Dentes, Título/Descrição e Exportação:** Como **Dentista**, quero abrir imagens em visualizador com brilho/contraste/negativo/filtros/medições calibradas/comparação lado a lado, podendo **opcionalmente** marcar dentes diretamente sobre a imagem (sem vínculo obrigatório ao odontograma) e associar **título e texto explicativo** não-destrutivos, com exportação em PDF/JPEG/DICOM. | `RF-IMG-003`, `RF-IMG-004`, `RF-IMG-005`, `RF-IMG-006`, `RF-IMG-008`, `RN-DEV-004`, `RNF-DES-002` | `G` |
+
+---
+
+### `EP-17` — Auditoria Avançada, Multi-Unidade e BI Corporativo (`MOD-AUD`, `MOD-MULTI`, `MOD-REL`, `MOD-CORE`)
+
+- **Dependências:** `EP-01`, `EP-02`, `EP-09`
+- **Requisitos cobertos:** `RF-AUD-003` a `RF-AUD-007`, `RF-USR-006`, `RF-PER-006`, `RF-MOD-007`, `RF-CLI-008`, `RF-REL-004`, `RNF-SEG-003`.
+
+| ID | História de Usuário | Rastreabilidade | Tam. |
+| :--- | :--- | :--- | :---: |
+| `US-17-01` | **Auditoria CRUD Completa (Diff), Leitura de Prontuários e Alertas de Anomalia:** Como **Administrador/DPO**, quero auditar todas as alterações com snapshot antes/depois, registrar quem visualizou ou exportou prontuários, receber alertas de anomalias (acesso fora do horário, exportação em massa) e gerar o **Relatório de Titular LGPD**. | `RF-AUD-003`, `RF-AUD-004`, `RF-AUD-005`, `RF-AUD-006`, `RF-AUD-007`, `RNF-SEG-003` | `G` |
+| `US-17-02` | **Controles Corporativos de Acesso e Trial de Módulos:** Como **Administrador/Operador SaaS**, quero restringir login de funcionários por horário/IP, conceder permissões temporárias justificadas e oferecer período de *trial* automático (ex.: 14 dias) para módulos avulsos. | `RF-USR-006`, `RF-PER-006`, `RF-MOD-007` | `M` |
+| `US-17-03` | **Gestão Multi-Unidade / Redes de Clínicas (`MOD-MULTI`):** Como **Gestor de Rede**, quero administrar múltiplas filiais sob o mesmo tenant (cada qual com seu CNPJ, CNES, salas e agenda), configurando compartilhamento de pacientes e consolidando visão financeira e de estoque entre unidades. | `RF-CLI-008` | `GG` |
+| `US-17-04` | **Relatórios Completos por Módulo, Exportação XLSX e Envio Agendado:** Como **Gestor**, quero acessar o catálogo completo de relatórios dos módulos pós-MVP (CRM, Convênios/Glosas, Estoque/Curva ABC, DRE, Prótese), salvar filtros favoritos e agendar envio periódico por e-mail em PDF/XLSX. | `RF-REL-003`, `RF-REL-004` | `M` |

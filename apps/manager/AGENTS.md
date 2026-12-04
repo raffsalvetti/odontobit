@@ -1,0 +1,70 @@
+# AGENTS.md — Frontend Flutter (`apps/manager`)
+
+Regras específicas da aplicação principal do **OdontoBit**. Complementa o [AGENTS.md raiz](../../AGENTS.md).
+
+## 1. Documentos Obrigatórios de Referência
+
+Antes de criar telas, providers ou integrações com a API, consulte:
+- [ADR-0006 — Frontend Flutter Web Modular](../../docs/adr/0006-frontend-flutter-web-modular-riverpod-gorouter.md)
+- [ADR-0003 — Identity Platform, RBAC e Sessões](../../docs/adr/0003-autenticacao-identity-platform-rbac-e-sessoes.md)
+- [ADR-0005 — Cloud Storage (Signed URLs) e PDFs Server-Side](../../docs/adr/0005-storage-gcs-signed-urls-e-pdfs-server-side.md)
+- [ADR-0007 — Estratégia de Testes Automatizados e ATDD](../../docs/adr/0007-estrategia-testes-tdd-e-isolamento.md)
+- [Contratos de API REST (MVP)](../../docs/arquitetura/contratos-api-mvp.md)
+- [Backlog MVP](../../docs/mvp/01-escopo-e-roadmap-mvp.md)
+
+## 2. Alvo do MVP e Remodelagem do Protótipo Legado
+
+- **Plataforma oficial no MVP:** **Flutter Web** publicado no Firebase Hosting (`ADR-0006`), com layout responsivo de `360px` até monitores widescreen (`RNF-USA-001`).
+- **Portabilidade futura (Desktop/Mobile):** mantenha `core/` e `features/` livres de acoplamento direto a `dart:html` (use abstrações em `core/` para storage/download) para habilitar Flutter Desktop na Release 4 (`MOD-PER`) e Mobile sem reescrita.
+- **Código legado:** os diretórios flat iniciais (`lib/models`, `lib/pages`, `lib/screens`, `lib/services`, `lib/widgets`) são de um protótipo anterior. **Não** adicione novas funcionalidades do MVP nessas pastas — construa na estrutura modular abaixo e remova o legado progressivamente conforme os épicos avançarem.
+
+## 3. Estrutura *Feature-First* Espelhando `MOD-*`
+
+```text
+apps/manager/lib/
+├── app/            # Bootstrap, Theme, l10n (pt_BR .arb), GoRouter e Shell adaptativo
+├── core/           # Firebase Auth, Entitlements, RBAC, Dio + interceptors, rascunhos locais, widgets base
+├── generated/      # Cliente REST e DTOs gerados a partir de docs/api/openapi.yaml (NÃO editar à mão)
+└── features/
+    ├── clinic/     # MOD-CORE (clínica, usuários, perfis, sessões, módulos)
+    ├── patients/   # MOD-PAC
+    ├── agenda/     # MOD-AGE
+    ├── services/   # MOD-SERV
+    ├── clinical/   # MOD-CLIN (anamnese, odontograma, evoluções, orçamentos, documentos)
+    ├── financial/  # MOD-FIN (contas, transferências, livro caixa, recibos, Carnê-Leão)
+    └── reports/    # MOD-REL
+```
+
+## 4. Regras Arquiteturais e de UI
+
+1. **Estado Reativo, Navegação e Degradação Graciosa:**
+   - Use **Riverpod** como gerenciamento de estado e injeção de dependências (`sessionBootstrapProvider` centraliza perfil, `enabled_modules`, permissões RBAC e unidade ativa).
+   - Use **GoRouter** com *route guards* verificando sessão autenticada, módulo ativo no tenant e permissão RBAC (`RF-MOD-003`, `RN-PER-003`).
+   - Uma feature em `lib/features/<mod>/` **não deve importar diretamente outra feature opcional**: pontos de extensão opcionais (ex.: botão *Registrar Recebimento* no checkout da agenda ou aprovação de orçamento) devem consultar `entitlements` + permissões via `core/` e desaparecer integralmente quando o módulo alvo estiver desativado (`RN-MOD-001`).
+
+2. **Consumo de API e Cliente OpenAPI:**
+   - Consuma exclusivamente o cliente tipado em `lib/generated/` via **Dio** configurado em `core/`.
+   - **Nunca** edite arquivos dentro de `lib/generated/` manualmente; se o contrato mudou, atualize primeiro o Huma v2 no `services/api/`, regenere `docs/api/openapi.yaml` e só então regenere o client Dart.
+   - O interceptor Dio deve anexar `Authorization: Bearer <idToken>`, `X-Session-Id` e `X-Unit-Id`, gerar `Idempotency-Key` (UUID) em operações críticas (pagamentos e emissão de documentos) e tratar erros RFC 9457 (`401 AUTH_TOKEN_INVALID`/`SESSION_REVOKED` → login; `403 MODULE_DISABLED` → recarregar entitlements e redirecionar).
+   - Nunca valide segurança/RBAC ou cálculos fiscais definitivos apenas no cliente; o backend é a autoridade.
+
+3. **Storage, PDFs, LGPD e Resiliência Local:**
+   - Uploads/downloads de anexos e PDFs oficiais ocorrem via **Signed URLs** obtidas do backend (`ADR-0005`). Não gere receitas, atestados ou recibos oficiais localmente no browser.
+   - **Proibido** usar `print()` ou logar dados de pacientes/prontuários/tokens no console do navegador (`avoid_print: error` em `analysis_options.yaml`).
+   - Rascunhos locais (`RNF-DIS-002` — evolução clínica/formulários longos) devem ser isolados por `tenant_id + user_id` e apagados imediatamente no logout ou bloqueio por inatividade (`RF-CLI-007`).
+   - Externalize 100% dos textos visíveis em arquivos `.arb` (`pt_BR`, `RNF-USA-003`).
+
+## 5. Fluxo *Test-First* Comportamental e Regra Anti-Regressão (`ADR-0007`)
+
+1. **Onde aplicar *Test-First* na UI:** escreva primeiro *unit tests* (`ProviderContainer` + `mocktail`) e *widget tests* comportamentais para: (a) degradação modular com `MOD-FIN`/`MOD-SERV` ativos vs. desativados, (b) ocultação por sigilo clínico/RBAC (`RF-PER-005`), (c) regras regulatórias (CID-10 desmarcado por padrão, alerta de alergia) e (d) interceptor Dio (`401` / `403 MODULE_DISABLED`) + limpeza de rascunhos no logout. Não engesse testes em detalhes cosméticos de layout.
+2. **Regra Anti-Regressão:** nunca relaxe, pule (`skip: true`) ou remova asserções de testes aprovados para forçar o `flutter test` a passar.
+
+## 6. Verificação Obrigatória Antes de Concluir Qualquer Tarefa
+
+Execute a partir de `apps/manager/` sempre que alterar código Dart:
+
+```bash
+dart format --output=none --set-exit-if-changed .
+flutter analyze
+flutter test
+```

@@ -1,0 +1,83 @@
+# 01 — Escopo do MVP, Critérios de Corte e Roadmap
+
+## 1. Estratégia e Tese do MVP
+
+A especificação funcional completa do **OdontoBit** abrange 15 módulos e cobre desde o dentista autônomo até redes multi-unidade com integração de hardware de raio-X e faturamento TISS. Tentar lançar todo esse escopo em uma única entrega elevaria drasticamente o *time-to-market* e o risco técnico (principalmente por dependências externas de prefeituras para NFS-e, operadoras para TISS e SDKs proprietários de sensores).
+
+O **escopo ideal do MVP (Release 1)** é desenhado para validar simultaneamente **três hipóteses críticas**:
+
+1. **Hipótese de Valor Clínico-Operacional:** um dentista autônomo ou pequeno consultório consegue rodar 100% da sua rotina diária (agendar, atender, registrar evolução/odontograma, orçar e emitir receitas/atestados/pedidos de exames) com agilidade superior a planilhas ou sistemas legados.
+2. **Hipótese de Diferencial Fiscal PF:** profissionais autônomos percebem valor imediato ao registrar recebimentos/despesas no Livro Caixa e exportar o arquivo estruturado pronto para o **Carnê-Leão Web**.
+3. **Hipótese Arquitetural de Modularidade:** a arquitetura baseada em *Entitlements / Feature Flags* permite ativar e desativar módulos opcionais (com destaque para `MOD-FIN` e `MOD-SERV`) sem quebrar fluxos centrais, validando o modelo comercial por planos e *add-ons* desde a primeira release.
+
+---
+
+## 2. Matriz de Corte: O que Entra vs. O que Fica para Pós-MVP
+
+| Módulo | Status no MVP | Escopo INCLUÍDO no MVP (Release 1) | Escopo ADIADO para Pós-MVP (Releases 2–4) |
+| :--- | :---: | :--- | :--- |
+| `MOD-CORE` | **Completo (Base)** | Multi-tenancy, engine de *Entitlements/Feature Flags*, cadastro da clínica (PF/PJ, branding, jornada, salas), usuários/dentistas (CRO), RBAC granular + escopo de dados, sigilo clínico, login seguro, sessões ativas e log de autenticação. | Restrição de janela de acesso/IP (`RF-USR-006`), exceções temporárias (`RF-PER-006`), período de trial automático (`RF-MOD-007`), MFA TOTP obrigatório (inicialmente opcional/e-mail). |
+| `MOD-PAC` | **Completo (Base)** | Ficha cadastral completa, responsável legal/financeiro, alertas clínicos em destaque, busca rápida + alerta de duplicidade, anexos gerais (upload manual) e registro de consentimento LGPD. | Mesclagem assistida avançada de duplicidades, linha do tempo cross-módulo completa (`RF-PAC-008` parcial no MVP), vínculo de carteirinha de convênio (`RF-PAC-004` entra com `MOD-CONV`). |
+| `MOD-AGE` | **Core Completo** | Calendário individual por dentista e visão global lado a lado da clínica, escala/bloqueios, detecção de conflitos, marcação rápida, sala de espera com tempo decorrido, máquina de estados completa (`Agendada` → `Finalizada`/`Faltou`/`Cancelada`/`Remarcada`) e checkout adaptativo aos módulos ativos. | Consultas recorrentes/séries (`RF-CON-002`), lista de espera inteligente (`RF-CON-004`), cores avançadas por múltiplos critérios (`RF-AGE-007`), autoagendamento online público (`RF-CON-007`). |
+| `MOD-SERV` | **Fatiado (Essencial)** | Catálogo de consultas, procedimentos e exames (com código TUSS, especialidade, duração padrão e escopo anatômico) e **1 tabela de preço particular vigente**. | Múltiplas tabelas particulares simultâneas, reajuste/importação em massa (`RF-SRV-005`), ficha técnica de insumos (`RF-SRV-006`), comissão por procedimento (`RF-SRV-007`). |
+| `MOD-CLIN` | **Fatiado (Essencial)** | Anamnese configurável (com alertas automáticos), odontograma interativo FDI (permanente/decídua, dente/face), evolução clínica imutável pós-assinatura (com adendos), orçamento/plano de tratamento com aprovação e **emissão/impressão PDF (A4/A5/timbrado) de receitas simples, controle especial 2 vias, atestados (CID-10 ético), solicitações de exames e declarações** com kits favoritos e histórico imutável. | Preenchimento remoto de anamnese pelo paciente (`RF-CLN-002`), editor livre avançado de TCLE com assinatura remota (`RF-DOC-006` simplificado no MVP), assinatura digital ICP-Brasil A1/A3 (`RF-DOC-008`), periodontograma e ficha ortodôntica (`RF-CLN-008`). |
+| `MOD-FIN` | **Opcional no MVP (Básico + IRPF)** | **Ativável/desativável por tenant.** Contas/caixas, plano de contas odontológico (com flag dedutível Carnê-Leão), contas a receber/pagar básicas, registro de recebimentos com emissão de Recibo Odontológico, estorno auditado, Livro Caixa diário/mensal e **exportação Carnê-Leão Web + validador de CPF**. | Abertura/fechamento formal de caixa de balcão (`RF-FIN-004`), taxas automáticas MDR/parcelamento avançado, fluxo de caixa projetado + DRE (`RF-FIN-010`), conciliação OFX (`RF-FIN-011`), comissionamento/repasse de dentistas (`RF-FIN-012`), simulador IRPF (`RF-IR-004`) e DMED (`RF-IR-005`). |
+| `MOD-REL` | **Fatiado (Essencial)** | Dashboard inicial adaptativo ao perfil e módulos ativos + 4 relatórios essenciais (Agenda/Faltas, Produção/Orçamentos, Livro Caixa/Recebimentos se `MOD-FIN` ativo, Log de Acessos) com filtros de período e exportação CSV/PDF. | Relatórios agendados por e-mail (`RF-REL-004`), exportação XLSX estilizada avançada, BI consolidado multi-unidade e relatórios de módulos Pós-MVP. |
+| `MOD-CRM` | **Pós-MVP (R2)** | *Não incluso* (degradação graciosa: confirmação manual na agenda). | Funil de leads, follow-up de orçamentos, lembretes/confirmação automática WhatsApp/SMS/E-mail, recall preventivo, NPS, campanhas e régua de cobrança. |
+| `MOD-AUD` | **Pós-MVP (R2)** | *Apenas logs básicos de autenticação e sessões do `MOD-CORE` + logs críticos mínimos de estorno/módulos.* | Trilha CRUD completa com diff antes/depois, auditoria de leitura de prontuários (`RF-AUD-005`), alertas de anomalia e dossiê LGPD automatizado. |
+| `MOD-FISC` | **Pós-MVP (R3)** | *Não incluso* (recibo simples via `MOD-FIN`). | Certificado A1, gateway NFS-e (individual/lote/cancelamento/envio), importação XML NF-e de fornecedores e manifestação do destinatário. |
+| `MOD-CONV` | **Pós-MVP (R3)** | *Não incluso* (atendimentos particulares no MVP). | Operadoras/planos ANS, tabelas por plano/TUSS, guias TISS (GTO/SP-SADT), lotes XML TISS, controle de glosas e recursos. |
+| `MOD-EST` | **Pós-MVP (R3)** | *Não incluso.* | Materiais de consumo, lotes/validades FEFO, registro ANVISA, múltiplos locais, baixa automática, compras, balanço e inventário patrimonial/manutenções. |
+| `MOD-PROT` | **Pós-MVP (R3)** | *Não incluso.* | Laboratórios parceiros, OS protética e rastreamento de envios/retornos com alerta na agenda. |
+| `MOD-PER` | **Pós-MVP (R4)** | *Não incluso* (imagens entram como anexos manuais no `MOD-PAC`). | *OdontoBit Device Bridge*, gerenciador de drivers/plugins (Raio-X TWAIN/WIA/DICOM/SDK, câmeras UVC, scanners 3D, impressoras), visualizador odontológico, marcação opcional de dentes na imagem + título/texto explicativo e fila offline. |
+| `MOD-MULTI` | **Pós-MVP (R4)** | *Estrutura de dados já preparada com `unit_id` (1 unidade padrão por tenant).* | Gestão completa de múltiplas unidades/filiais, compartilhamento configurável de pacientes e consolidação gerencial. |
+
+---
+
+## 3. Roadmap de Releases e Sequenciamento de Sprints
+
+```mermaid
+flowchart LR
+    R1["Release 1 — MVP<br/>Sprints 1 a 8 (16 semanas)<br/>EP-01 a EP-09<br/>Planos: Individual e Consultório"]
+    R2["Release 2 — Crescimento<br/>Sprints 9 a 13<br/>EP-10, EP-11, EP-12, EP-17 (Auditoria)<br/>CRM, Repasses, ICP-Brasil, DMED"]
+    R3["Release 3 — Clínicas & Fiscal<br/>Sprints 14 a 19<br/>EP-13, EP-14, EP-15<br/>NFS-e/NF-e, Convênios TISS, Estoque e Prótese"]
+    R4["Release 4 — Hardware & Redes<br/>Sprints 20 a 24<br/>EP-16, EP-17 (Multi-Unidade & BI)<br/>Device Bridge/Raio-X e Multi-Unidade"]
+
+    R1 --> R2 --> R3 --> R4
+```
+
+### Sequência Sugerida de Sprints do MVP (Sprints de 2 semanas)
+
+| Sprint | Foco Principal | Épicos / Histórias Chave | Incremento Entregável (Demo) |
+| :---: | :--- | :--- | :--- |
+| **Sprint 1** | Fundação técnica, operacional, autenticação e modularidade | `EP-01` (`US-01-01` a `US-01-03`, `US-01-05`), `EP-02` (`US-02-01`, `US-02-04`) | Pipeline CI/CD, backups/PITR e observabilidade, provisionamento de tenant, login seguro com contexto de `tenant_id`, engine de *feature flags* (API + Flutter) e cadastro institucional da clínica. |
+| **Sprint 2** | Clínica completa, usuários, RBAC e acessos | `EP-01` (`US-01-04`), `EP-02` (`US-02-02`, `US-02-03`, `US-02-05` a `US-02-07`) | Gestão de jornada/salas, ocultação operacional de módulos, equipe/dentistas (CRO), matriz RBAC funcional com sigilo clínico, log de acessos e revogação de sessão. |
+| **Sprint 3** | Pacientes e Catálogo de Serviços | `EP-03` (`US-03-01` a `US-03-05`), `EP-05` (`US-05-01` a `US-05-03`) | Ficha 360° de paciente com alertas críticos/LGPD/anexos e catálogo de procedimentos/exames (TUSS) com tabela particular. |
+| **Sprint 4** | Calendário Individual/Global e Agendamento | `EP-04` (`US-04-01` a `US-04-04`) | Agenda individual e visão global lado a lado da clínica, bloqueios, validação de conflitos e marcação rápida. |
+| **Sprint 5** | Ciclo da Consulta, Sala de Espera e Prontuário (Parte 1) | `EP-04` (`US-04-05`, `US-04-06`), `EP-06` (`US-06-01`, `US-06-02`) | Sala de espera em tempo real, checkout adaptativo, anamnese configurável (com alertas) e evolução clínica imutável. |
+| **Sprint 6** | Odontograma, Orçamentos e Documentos Clínicos (Parte 1) | `EP-06` (`US-06-03`, `US-06-04`), `EP-07` (`US-07-01`, `US-07-02`) | Odontograma FDI interativo, planos de tratamento/orçamentos aprovados e emissão de receitas (simples e controle especial 2 vias). |
+| **Sprint 7** | Documentos Clínicos (Parte 2) e Financeiro Básico | `EP-07` (`US-07-03` a `US-07-05`), `EP-08` (`US-08-01` a `US-08-03`) | Atestados (CID-10 ético), solicitações de exames, declarações, contas/caixas, contas a receber/pagar e recibo odontológico. |
+| **Sprint 8** | Livro Caixa, Carnê-Leão, Relatórios e Hardening MVP | `EP-08` (`US-08-04`, `US-08-05`), `EP-09` (`US-09-01`, `US-09-02`) | Livro caixa, exportação Carnê-Leão com validador CPF, dashboard/relatórios essenciais e bateria de testes de ativação/desativação do `MOD-FIN`. |
+
+---
+
+## 4. Critérios de Pronto (DoR / DoD) e Métricas de Sucesso do MVP
+
+### Definition of Ready (DoR) — Antes de puxar uma História para a Sprint
+- Referência clara aos `RF-*`, `RN-*` e `RNF-*` aplicáveis.
+- Critérios de aceite escritos e revisados (incluindo comportamento com módulos opcionais desativados, quando aplicável).
+- Permissões RBAC necessárias mapeadas (`módulo:recurso:ação` + escopo).
+- Contratos de API e protótipo/fluxo de tela definidos.
+
+### Definition of Done (DoD) — Para considerar uma História concluída
+- Implementação concluída no backend (`services/api`) e frontend (`apps/manager`) com isolamento estrito por `tenant_id` (`RNF-SEG-001`).
+- Autorização RBAC validada no backend (*deny-by-default*, `RN-PER-003`) e refletida na UI.
+- Testes automatizados passando (unitários + integração), cobrindo o cenário com módulo integrado **ativo e desativado** (`RNF-ARQ-001`).
+- Mensagens e textos de interface em `pt-BR` externalizados para *i18n* (`RNF-USA-003`).
+- Eventos críticos registrados em auditoria (`MOD-CORE` / `MOD-AUD`) sem vazamento de dados sensíveis em logs.
+
+### Métricas de Validação do MVP (Piloto com 5–10 Consultórios)
+- **Agilidade operacional:** tempo médio de agendamento rápido ≤ 30 segundos (`RNF-USA-002`).
+- **Adoção diária:** ≥ 80% das consultas do consultório piloto gerenciadas integralmente na agenda e prontuário por 4 semanas consecutivas.
+- **Qualidade fiscal PF:** 100% dos arquivos exportados para o Carnê-Leão Web validados sem erro de estrutura/CPF.
+- **Prova modular:** ao menos 1 consultório piloto operando com `MOD-FIN` desativado sem nenhum erro de interface, rota ou fluxo clínico.

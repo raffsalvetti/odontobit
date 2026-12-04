@@ -1,0 +1,170 @@
+# Configuração golangci-lint v2 — OdontoBit (services/api)
+# Referências: ADR-0002 (RLS), ADR-0004 (Monólito Modular Go + Huma v2 + pgx/v5 + sqlc + goose)
+# Calibragem: rígido em segurança, erros, contexto/banco e fronteiras; zero ruído cosmético.
+
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  default: none
+  enable:
+    # Corretude, erros e vazamento de recursos (crítico para pgx/v5 + Cloud Run)
+    - bodyclose
+    - contextcheck
+    - errcheck
+    - errorlint
+    - exhaustive
+    - govet
+    - nilerr
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+    - staticcheck
+    - unused
+
+    # Segurança e conformidade LGPD / RNF-SEG-*
+    - depguard
+    - forbidigo
+    - gosec
+
+    # Manutenibilidade e clareza sem burocracia estética
+    - gocritic
+    - misspell
+    - revive
+    - unconvert
+    - unparam
+
+  settings:
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+
+    exhaustive:
+      # Exige tratar todos os valores em switches de enums (ex.: AppointmentStatus, ModuleCode)
+      # a menos que haja um `default:` explícito.
+      default-signifies-exhaustive: true
+
+    govet:
+      enable-all: true
+      disable:
+        # fieldalignment gera alto ruído em DTOs Huma e structs gerados pelo sqlc
+        - fieldalignment
+
+    gosec:
+      excludes:
+        # G104 (unhandled errors) já é coberto com mais precisão por errcheck
+        - G104
+
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - performance
+        - style
+      disabled-checks:
+        - hugeParam
+        - rangeValCopy
+        - unnamedResult
+
+    revive:
+      rules:
+        - name: blank-imports
+        - name: context-as-argument
+          arguments:
+            - allowTypesBefore: "*testing.T,*testing.B"
+        - name: context-keys-type
+        - name: dot-imports
+        - name: error-return
+        - name: error-strings
+        - name: error-naming
+        - name: if-return
+        - name: increment-decrement
+        - name: indent-error-flow
+        - name: range
+        - name: receiver-naming
+        - name: superfluous-else
+        - name: time-naming
+        - name: unexported-return
+        - name: unreachable-code
+        - name: var-declaration
+        - name: var-naming
+
+    forbidigo:
+      forbid:
+        - pattern: '^fmt\.Print(f|ln)?$'
+          msg: "Use log/slog estruturado (nunca imprima dados clínicos/PII em stdout)."
+        - pattern: '^print(ln)?$'
+          msg: "Use log/slog estruturado em vez de builtin print/println."
+
+    depguard:
+      rules:
+        global_hygiene:
+          list-mode: lax
+          files:
+            - "$all"
+            - "!$test"
+          deny:
+            - pkg: "io/ioutil"
+              desc: "Pacote obsoleto; use 'io' e 'os'."
+            - pkg: "math/rand$"
+              desc: "Use 'math/rand/v2' (ou 'crypto/rand' para tokens e códigos de verificação)."
+            - pkg: "github.com/pkg/errors"
+              desc: "Use 'errors' e 'fmt.Errorf' (%w) da biblioteca padrão."
+            - pkg: "gorm.io/gorm"
+              desc: "ORM proibido pela ADR-0004; use pgx/v5 + sqlc."
+            - pkg: "entgo.io/ent"
+              desc: "ORM proibido pela ADR-0004; use pgx/v5 + sqlc."
+
+        modules_boundaries:
+          list-mode: lax
+          files:
+            - "**/internal/modules/**/*.go"
+            - "!$test"
+          deny:
+            - pkg: "database/sql"
+              desc: "Use pgx/v5 via internal/platform/db (transação com SET LOCAL app.tenant_id — ADR-0002)."
+            - pkg: "log$"
+              desc: "Use 'log/slog' estruturado (sem vazamento de dados sensíveis)."
+            # Ao criar go.mod na Sprint 1, descomente e ajuste o prefixo do módulo Go abaixo
+            # para bloquear acoplamento indevido entre internal/modules/* (RNF-ARQ-001):
+            # - pkg: "<module-path>/internal/modules/financial"
+            #   desc: "Integração com MOD-FIN deve ocorrer apenas via interface opcional/evento (RN-MOD-001)."
+
+  exclusions:
+    generated: lax
+    rules:
+      # Testes podem usar helpers simplificados sem ruído de segurança/forbidigo
+      - path: "_test\\.go"
+        linters:
+          - errcheck
+          - forbidigo
+          - gosec
+          - unparam
+      # CLI de geração de OpenAPI pode escrever o YAML em stdout
+      - path: "cmd/openapi-gen/"
+        linters:
+          - forbidigo
+      # Código gerado pelo sqlc não deve ser bloqueado por regras de estilo
+      - path: "(^|/)sqlc/|\\.sql\\.go$"
+        linters:
+          - gocritic
+          - revive
+          - unparam
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    gofumpt:
+      extra-rules: true
+    # Ao criar go.mod na Sprint 1, adicione local-prefixes em goimports:
+    # goimports:
+    #   local-prefixes:
+    #     - <module-path>
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
