@@ -36,6 +36,10 @@ Desktop.ini
 !.env.sample
 !.env.template
 
+# Dados locais de desenvolvimento (storage local HMAC, etc.)
+.local-data/
+services/api/.local-data/
+
 # Logs e arquivos temporários
 *.log
 *.tmp

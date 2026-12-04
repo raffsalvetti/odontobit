@@ -127,12 +127,11 @@ linters:
               desc: "Use pgx/v5 via internal/platform/db (transação com SET LOCAL app.tenant_id — ADR-0002)."
             - pkg: "log$"
               desc: "Use 'log/slog' estruturado (sem vazamento de dados sensíveis)."
-            # Ao criar go.mod na Sprint 1, descomente e ajuste o prefixo do módulo Go abaixo
-            # para bloquear acoplamento indevido entre internal/modules/* (RNF-ARQ-001, ADR-0008):
-            # - pkg: "<module-path>/internal/modules/financial"
-            #   desc: "Integração com MOD-FIN deve ocorrer apenas via interface opcional/evento (RN-MOD-001)."
-            # - pkg: "<module-path>/internal/modules/loc"
-            #   desc: "Módulos de domínio nunca devem importar pacotes MOD-LOC-<ISO> (internal/modules/loc/...); use internal/platform/localization (ADR-0008)."
+            # Regras de fronteira modular (RNF-ARQ-001, ADR-0008):
+            - pkg: "github.com/raffsalvetti/odontobit/services/api/internal/modules/financial"
+              desc: "Integração com MOD-FIN deve ocorrer apenas via interface opcional/evento (RN-MOD-001)."
+            - pkg: "github.com/raffsalvetti/odontobit/services/api/internal/modules/loc"
+              desc: "Módulos de domínio nunca devem importar pacotes MOD-LOC-<ISO> (internal/modules/loc/...); use internal/platform/localization (ADR-0008)."
 
   exclusions:
     generated: lax
@@ -162,10 +161,9 @@ formatters:
   settings:
     gofumpt:
       extra-rules: true
-    # Ao criar go.mod na Sprint 1, adicione local-prefixes em goimports:
-    # goimports:
-    #   local-prefixes:
-    #     - <module-path>
+    goimports:
+      local-prefixes:
+        - github.com/raffsalvetti/odontobit/services/api
 
 issues:
   max-issues-per-linter: 0
