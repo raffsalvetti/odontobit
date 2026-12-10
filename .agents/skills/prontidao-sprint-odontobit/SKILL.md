@@ -28,15 +28,16 @@ Esta skill transforma o agente em um **auditor *read-only* independente** que va
 
 ## Fluxo de Auditoria (5 Pilares)
 
-### Pilar 1 — Gate Estrutural Automatizado (Pré-requisito Bloqueante)
+### Pilar 1 — Gate Estrutural e Anti-Limbo Automatizado (Pré-requisito Bloqueante)
 Execute na raiz do repositório:
 
 ```bash
 python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict
+python3 .agents/skills/fatiamento-sprint-odontobit/scripts/validar_cobertura_sprint.py --sprint <N> --strict
 ```
 
-- Qualquer erro ou aviso sob `--strict` é automaticamente um **Bloqueador `P0`**.
-- Não repita manualmente o que o script já valida (links, regex Gherkin, IDs existentes); concentre o esforço analítico nos Pilares 2 a 5.
+- Qualquer erro ou aviso sob `--strict` em qualquer um dos dois scripts é automaticamente um **Bloqueador `P0`**.
+- Não repita manualmente o que os scripts já validam (links, regex Gherkin, IDs existentes, conservação estrutural de `AC-1..AC-K` e registro de diferimentos no roadmap); concentre o esforço analítico nos Pilares 2 a 5 (incluindo caça a limbos **semânticos intra-frase** em critérios compostos).
 
 ### Pilar 2 — Cobertura Real do Backlog da Sprint (DoR sem Limbo)
 Leia `docs/mvp/01-escopo-e-roadmap-mvp.md` (tabela da Sprint `N`) e todas as Histórias-Mãe (`US-*`) alocadas à Sprint em `docs/mvp/02-*.md` ou `03-*.md`, confrontando com todas as fatias `docs/sprints/sprint-NN/*.md`:

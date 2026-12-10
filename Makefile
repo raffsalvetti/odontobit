@@ -43,13 +43,15 @@ openapi-gen: ## Regenera docs/api/openapi.yaml a partir dos contratos Huma v2
 openapi-check: ## Verifica se docs/api/openapi.yaml está sincronizado com o código Go
 	cd $(API_DIR) && go run ./cmd/openapi-gen --check
 
-docs-check: ## Executa o validador estrito da documentação em docs/
+docs-check: ## Executa os validadores estritos da documentação e cobertura RTM em docs/
 	python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict
+	python3 .agents/skills/fatiamento-sprint-odontobit/scripts/validar_cobertura_sprint.py --all --strict
 
 skills-check: ## Valida todas as skills em .agents/skills/ e executa seus testes unitários
 	python3 .agents/skills/criador-skills-odontobit/scripts/validar_skill.py --all --strict
 	python3 -B -m unittest discover -s .agents/skills/especificacao-odontobit/tests -p "test_*.py" -v
 	python3 -B -m unittest discover -s .agents/skills/criador-skills-odontobit/tests -p "test_*.py" -v
+	python3 -B -m unittest discover -s .agents/skills/fatiamento-sprint-odontobit/tests -p "test_*.py" -v
 	python3 -B -m unittest discover -s .agents/skills/execucao-fatia-odontobit/tests -p "test_*.py" -v
 
 verify: docs-check skills-check sqlc lint test openapi-check ## Executa bateria completa de verificação local (docs, skills e backend Go)

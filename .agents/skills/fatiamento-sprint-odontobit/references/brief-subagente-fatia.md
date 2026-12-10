@@ -28,13 +28,14 @@ Leia os documentos canônicos aplicáveis para extrair IDs, tabelas, colunas, ro
 - **Branch sugerida:** `feat/<us-xx-yy-slug>`
 - **Commit base:** `feat(<escopo>): <descrição objetiva> (<US-XX-YY>)`
 - **Módulos:** `<MOD-...>`
+- **Critérios de Aceite da história-mãe alocados (`AC-N`):** `<ex.: US-02-01 AC-1 (integral), AC-2 (upload/sanitização — recorte diferido para US-02-01b na Sprint 2), AC-4 (integral)>`
 - **Pré-requisitos assumidos:** `<listar fatias anteriores e artefatos já existentes que esta fatia consome>`
 - **Nomes canônicos compartilhados:** `<middlewares, migrations 0000N, providers, helpers — fixados pela Matriz de Fronteiras>`
 - **Entra nesta fatia:**
   - `<entregável concreto 1>`
   - `<entregável concreto 2>`
   - *(Se houver rotas `/api/v1/*`: incluir obrigatoriamente `Regra: Matriz mínima de segurança HTTP (ADR-0007)` cobrindo os 6 cenários HTTP obrigatórios.)*
-- **Não entra nesta fatia:**
+- **Não entra nesta fatia:** *(obrigatório: todo item deve indicar destino explícito — fatia irmã `NN-US-XX-YY[a-z]`, `Sprint M` + `US-XX-YY[a-z]`/`EP-NN`, `Pós-MVP`/`release futura` ou `apps/landing-page` — jamais deixe item órfão sem dono)*
   - `<item fora de escopo 1 — indicar fatia/sprint correta>`
   - `<item fora de escopo 2 — indicar fatia/sprint correta>`
 
@@ -60,7 +61,7 @@ Leia os documentos canônicos aplicáveis para extrair IDs, tabelas, colunas, ro
 ### 4. Retorno Obrigatório ao Coordenador
 Ao concluir, retorne um resumo objetivo contendo:
 1. Caminho absoluto do arquivo criado (confirmando que nenhum outro arquivo foi alterado);
-2. Quantidade de cenários `CA-01..CA-NN`;
-3. Lista de IDs canônicos referenciados;
+2. Quantidade de cenários `CA-01..CA-NN` e o **mapeamento `AC-N → CA-NN`** para a Matriz RTM da Sprint (indicando se algum `AC-N` ficou parcial e qual subparte ficou para outra fatia/sprint);
+3. Lista de IDs canônicos referenciados (`RF-*`, `RN-*`, `RNF-*`, `ADR-*`, `MOD-*`);
 4. **Observações de interface para a consolidação:** tabelas/colunas/payloads assumidos de fatias anteriores, contratos expostos para fatias seguintes e eventuais sub-endpoints ou ajustes sugeridos em `docs/arquitetura/`.
 ```

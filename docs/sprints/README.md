@@ -12,10 +12,13 @@ O desenvolvimento combina **agentes de IA** executando o ciclo *Contract → Red
 
 1. **Planejamento *Just-in-Time*:** detalhamos as fatias de cada sprint imediatamente antes de iniciá-la, preservando aderência ao código real já entregue.
 2. **Nomenclatura padrão:**
-   - Diretório por sprint: `docs/sprints/sprint-NN/` (ex.: `sprint-01`, `sprint-02`), contendo um `README.md` com o sequenciamento e status da sprint.
+   - Diretório por sprint: `docs/sprints/sprint-NN/` (ex.: `sprint-01`, `sprint-02`), contendo um `README.md` com o sequenciamento, a **Matriz de Cobertura de Critérios (RTM Anti-Limbo)** e os eventuais **Diferimentos Formais** da sprint.
    - Arquivo de fatia: `NN-US-XX-YY[letra]-slug-curto.md` (ex.: `01-US-01-05a-scaffolding-api-ambiente-local.md`). O sufixo alfabético (`a`, `b`, `c`) identifica subdivisões de uma história-mãe; quando a história cabe em um único PR, o sufixo é omitido (`NN-US-XX-YY-slug.md`).
    - Template copiável: [_template-fatia.md](_template-fatia.md).
-3. **Sem runtime Cucumber/Godog:** o Gherkin serve como contrato legível por humanos e oráculo determinístico para agentes derivarem diretamente testes nativos (`t.Run("CA-XX_...", ...)` em Go e `testWidgets("CA-XX ...", ...)` / `test("CA-XX ...", ...)` em Flutter).
+3. **Conservação de Escopo (Regra dos 100% / RTM Anti-Limbo):**
+   - Todo `docs/sprints/sprint-NN/README.md` deve conter a seção `## Matriz de Cobertura de Critérios (RTM Anti-Limbo)` cobrindo **100% dos critérios de aceite (`AC-1..AC-K`)** de todas as `US-*` alocadas à Sprint em [01-escopo-e-roadmap-mvp.md](../mvp/01-escopo-e-roadmap-mvp.md), com status explícito `COBERTO`, `PARCIAL` ou `DIFERIDO`.
+   - Todo item `PARCIAL` ou `DIFERIDO` com corte de história (`US-XX-YYb`) deve ter sua fatia/parte destino registrada imediatamente na Sprint destino em [01-escopo-e-roadmap-mvp.md](../mvp/01-escopo-e-roadmap-mvp.md) e no respectivo backlog em `docs/mvp/02-*.md` ou `03-*.md` — validado deterministicamente por `validar_cobertura_sprint.py --strict`.
+4. **Sem runtime Cucumber/Godog:** o Gherkin serve como contrato legível por humanos e oráculo determinístico para agentes derivarem diretamente testes nativos (`t.Run("CA-XX_...", ...)` em Go e `testWidgets("CA-XX ...", ...)` / `test("CA-XX ...", ...)` em Flutter).
 
 ---
 
@@ -69,20 +72,28 @@ Todo bloco ` ```gherkin ` em fatias deve seguir estas regras (verificadas automa
 
 ---
 
-## 4. Protocolo de Execução (Agente) e Validação Humana (HITL)
+## 4. Protocolo de Execução Isolada (Testador → Implementador → QA) e Validação Humana (HITL)
 
-Ao executar qualquer fatia deste diretório, o agente deve:
-1. Ler os documentos referenciados no cabeçalho da fatia e respeitar rigorosamente o recorte **Entra vs. Não entra**.
-2. Executar o ciclo ***Contract → Red → Green*** ([ADR-0007](../adr/0007-estrategia-testes-tdd-e-isolamento.md)):
-   - **Contract:** criar/atualizar migrations (`goose` + `sqlc`) e structs/rotas Huma v2 + `docs/api/openapi.yaml` (ou contratos Dart gerados).
-   - **Red:** escrever todos os testes `CA-01..CA-NN` antes da implementação e confirmar que falham pelo motivo esperado.
-   - **Green:** implementar a lógica até todos os testes e linters passarem, **sem nunca relaxar ou pular (`t.Skip`) asserções**.
-3. Entregar no resumo do PR (para o humano validar):
-   - **Diff de contrato:** resumo das alterações em migrations e `docs/api/openapi.yaml` (se houver);
+Para eliminar o viés de autoconfirmação quando um único agente escreve código e testes no mesmo contexto, a execução de qualquer fatia deste diretório segue o fluxo da skill `execucao-fatia-odontobit` com **3 subagentes em contextos isolados** e **2 commits âncora na branch da fatia** ([ADR-0007](../adr/0007-estrategia-testes-tdd-e-isolamento.md)):
+
+1. **Estágio 1 — Subagente Testador (*Contract + commit Red*):**
+   - Lê a fatia e os documentos referenciados no cabeçalho, respeitando rigorosamente **Entra vs. Não entra**.
+   - Cria/atualiza contratos (migrations `goose` + `sqlc`, structs/rotas *stub* Huma v2 + `docs/api/openapi.yaml` ou contratos Dart) e escreve **todos os testes `CA-01..CA-NN`** (unitários de domínio puro + integração Postgres/HTTP/Widget).
+   - Confirma que os testes compilam e falham pelo motivo esperado (*Red*) e registra o **commit âncora *Red*** (`test(<escopo>): red — contract and CA-01..CA-NN (<US-XX-YY>)`).
+2. **Estágio 2 — Checkpoint Humano Pós-*Red* *(Recomendado em Fatias Fundacionais)*:**
+   - Em fatias estruturantes (schema/RLS, auth/gates, `CountryPack`, financeiro), pausa opcional de 2 minutos para o humano revisar o diff de contrato e testes antes da implementação.
+3. **Estágio 3 — Subagente Implementador (*commit Green*):**
+   - Parte do commit *Red* com **proibição estrita de editar os arquivos de teste congelados no *Red*** ou o arquivo da fatia (pode criar novos arquivos de teste para helpers internos). Se identificar erro real em um teste *Red*, para e escala para aprovação humana em vez de editar silenciosamente.
+   - Implementa a lógica até toda a bateria de testes, linters e checagens de contrato passar (`make verify`), salvando o log detalhado dos testes e registrando o **commit *Green*** (`feat(<escopo>): green — <resumo> (<US-XX-YY>)`).
+4. **Estágio 4 — Subagente QA Adversarial (Contexto Limpo):**
+   - Executa o auditor determinístico `python3 .agents/skills/execucao-fatia-odontobit/scripts/auditar_fatia.py --slice <fatia> --red-commit <RED_SHA> --test-log <log> --strict` (valida cobertura 1-para-1 de `CA-NN`, imutabilidade dos testes *Red*, ausência de `t.Skip`/`//nolint` sem justificativa/`SET app.tenant_id` de sessão/`float` financeiro/`print()`).
+   - Executa **prova de mutação controlada** em 2–3 invariantes críticas da fatia (confirma que a suíte realmente quebra e reverte o working tree) e validação funcional independente, emitindo parecer **`APROVADO`** ou **`REPROVADO`** (*circuit breaker* de no máximo 2 rodadas antes de escalar ao humano).
+5. **Estágio 5 — Entrega Executiva para Validação Humana (HITL):**
+   - **Âncora Git e Diff de contrato:** SHAs `BASE → RED → GREEN` + resumo de migrations e `docs/api/openapi.yaml` (se houver);
+   - **Selo determinístico e parecer do QA Adversarial:** resultado `[OK]` do `auditar_fatia.py --strict`, `make verify` e tabela de mutações testadas;
    - **Tabela de rastreabilidade:** `CA-NN` → arquivo/função de teste (`Red` → `Green`);
-   - **Verificação do DoD:** comandos executados e status final;
    - **Guia de Revisão Go (HITL):** quando houver código Go em `services/api/`, incluir o resumo objetivo conforme a Seção 6 de [services/api/AGENTS.md](../../services/api/AGENTS.md) (ordem de leitura, pontos críticos de auditoria, explicação de idiomas Go com paralelos em Java/C# e separação de código gerado);
-   - **Roteiro HITL pronto:** indicar os passos da Seção `6` para a validação final humana.
+   - **Roteiro HITL pronto:** indicar os passos da Seção `6` para a validação final humana (3 a 5 minutos) antes do merge.
 
 ---
 
@@ -90,11 +101,11 @@ Ao executar qualquer fatia deste diretório, o agente deve:
 
 | Sprint | Foco Principal | Épicos | Status |
 | :---: | :--- | :---: | :---: |
-| [Sprint 1](sprint-01/README.md) | Fundação Multi-Tenant, Ambiente Local, `CountryPack`, Auth/Gates, Entitlements, Shell Modular e Clínica | `EP-01`, `EP-02` | Em detalhamento |
-| Sprint 2 | Clínica Completa (Jornada/Salas), Ocultação de Módulos, Usuários/Convites, RBAC/Sigilo, Log de Acessos e Sessões | `EP-01`, `EP-02` | A detalhar (*Just-in-Time*) |
+| [Sprint 1](sprint-01/README.md) | Fundação Multi-Tenant, Ambiente Local, `CountryPack`, Auth/Gates, Recuperação de Senha, Entitlements, Shell Modular e Clínica | `EP-01`, `EP-02` | Em execução (9/9 fatias detalhadas) |
+| Sprint 2 | Clínica Completa (Lookup Postal + Recorte/Redimensionamento de Logomarca `US-02-01b`, Jornada/Salas), Ocultação de Módulos, Usuários/Convites (`MetadataSchemaValidator`), RBAC/Sigilo, Log de Acessos e Sessões | `EP-01`, `EP-02` | A detalhar (*Just-in-Time*) |
 | Sprint 3 | Pacientes (Ficha 360°, Alertas, LGPD, Anexos, Exportação) e Catálogo de Serviços/Preços (`procedure_reference_catalog`) | `EP-03`, `EP-05` | A detalhar (*Just-in-Time*) |
 | Sprint 4 | Escalas, Bloqueios, Calendário Individual/Global Lado a Lado, Conflitos e Marcação Rápida | `EP-04` | A detalhar (*Just-in-Time*) |
 | Sprint 5 | Ciclo da Consulta, Sala de Espera, Checkout Adaptativo e Prontuário Parte 1 (Anamnese e Evolução Imutável) | `EP-04`, `EP-06` | A detalhar (*Just-in-Time*) |
 | Sprint 6 | Odontograma FDI, Planos/Orçamentos e Documentos Clínicos Parte 1 (Receituário Simples e Controle Especial) | `EP-06`, `EP-07` | A detalhar (*Just-in-Time*) |
 | Sprint 7 | Documentos Clínicos Parte 2 (Atestados, Exames, Declarações) e Financeiro Básico (Contas, Receber/Pagar e Recibo) | `EP-07`, `EP-08` | A detalhar (*Just-in-Time*) |
-| Sprint 8 | Livro Caixa, Carnê-Leão (`MOD-LOC-BR`), Dashboard/Relatórios Essenciais e Hardening Modular | `EP-08`, `EP-09` | A detalhar (*Just-in-Time*) |
+| Sprint 8 | Livro Caixa, Carnê-Leão (`MOD-LOC-BR`), Dashboard/Relatórios Essenciais, Implantação Staging/Piloto (`US-01-05b`) e Hardening Modular | `EP-01` (`US-01-05b`), `EP-08`, `EP-09` | A detalhar (*Just-in-Time*) |

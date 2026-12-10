@@ -25,14 +25,17 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Validar especificação, backlog, ADRs e sprints
-        run: python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict
+      - name: Validar especificação, backlog, ADRs, sprints e cobertura RTM anti-limbo
+        run: |
+          python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict
+          python3 .agents/skills/fatiamento-sprint-odontobit/scripts/validar_cobertura_sprint.py --all --strict
 
       - name: Validar skills e executar testes dos scripts de auditoria
         run: |
           python3 .agents/skills/criador-skills-odontobit/scripts/validar_skill.py --all --strict
           python3 -B -m unittest discover -s .agents/skills/especificacao-odontobit/tests -p "test_*.py" -v
           python3 -B -m unittest discover -s .agents/skills/criador-skills-odontobit/tests -p "test_*.py" -v
+          python3 -B -m unittest discover -s .agents/skills/fatiamento-sprint-odontobit/tests -p "test_*.py" -v
           python3 -B -m unittest discover -s .agents/skills/execucao-fatia-odontobit/tests -p "test_*.py" -v
 
       - name: Auditar invariantes anti-atalho no diff do PR (auditar_fatia.py)

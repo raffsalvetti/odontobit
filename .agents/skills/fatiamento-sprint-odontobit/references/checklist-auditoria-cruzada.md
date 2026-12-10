@@ -1,6 +1,6 @@
 # Checklist de Auditoria Cruzada (Consolidação do Maestro)
 
-Após todos os subagentes concluírem suas fatias individuais, revise as **Observações de interface** retornadas por cada um e audite os 6 vetores abaixo diretamente nos arquivos criados antes de rodar o validador.
+Após todos os subagentes concluírem suas fatias individuais, revise as **Observações de interface** e os mapeamentos **`AC-N → CA-NN`** retornados por cada um e audite os 7 vetores abaixo diretamente nos arquivos criados antes de rodar os validadores.
 
 ---
 
@@ -36,3 +36,11 @@ Após todos os subagentes concluírem suas fatias individuais, revise as **Obser
 ## 6. Sincronia com Documentos Canônicos (`docs/arquitetura/`)
 - [ ] Identificar qualquer sub-endpoint, coluna ou contrato refinado pelas fatias que ainda não esteja explícito em `docs/arquitetura/contratos-api-mvp.md` ou `docs/arquitetura/modelo-de-dados-mvp.md`.
 - [ ] **Não editar `docs/arquitetura/` silenciosamente:** reportar esses deltas ao usuário no resumo final para aprovação explícita.
+
+## 7. Conservação de Escopo (Matriz RTM Anti-Limbo e Diferimentos Formais)
+- [ ] **100% das `US-*` da Sprint cobertas:** toda `US-*` alocada à Sprint `N` em `docs/mvp/01-escopo-e-roadmap-mvp.md` possui ao menos uma fatia correspondente em `docs/sprints/sprint-NN/`.
+- [ ] **100% dos critérios `AC-1..AC-K` mapeados em `docs/sprints/sprint-NN/README.md`:** a seção `## Matriz de Cobertura de Critérios (RTM Anti-Limbo)` contém todas as linhas `| História | Critério | Status | Fatias / Cenários na Sprint | Destino / Observação |` usando exclusivamente status `COBERTO`, `PARCIAL` ou `DIFERIDO`.
+- [ ] **Zero limbos de diferimento:** todo item `PARCIAL` ou `DIFERIDO` declara destino explícito e, quando cria corte de história (`US-XX-YYb` → `Sprint M`), a parte `b` foi registrada na linha da `Sprint M` em `docs/mvp/01-escopo-e-roadmap-mvp.md`, na `US-*` em `docs/mvp/02..03-*.md` e na seção `## Diferimentos Formais` de `docs/sprints/sprint-NN/README.md`.
+- [ ] **Conservação de `RF-*`/`RN-*`/`RNF-*`:** 100% dos requisitos da linha `Rastreabilidade:` de cada `US-*` da Sprint constam nas fatias correspondentes (ou documentados nos Diferimentos Formais do `README.md`).
+- [ ] **Zero itens órfãos em *Não entra nesta fatia*:** todo bullet de *Não entra* em todas as fatias aponta para um destino explícito e válido (`NN-US-XX-YY[a-z]`, `Sprint M`, `US-XX-YYb`/`EP-NN`, `Pós-MVP` ou `apps/landing-page`).
+- [ ] **Verificação semântica intra-frase (contexto limpo):** nenhum critério composto marcado como `COBERTO` deixou sub-cláusula para trás (validado pelo subagente `research` *read-only* na Etapa 5).
