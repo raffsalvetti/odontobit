@@ -31,21 +31,27 @@ func cloneOfficialUFs() []string {
 	return out
 }
 
-// ValidateAddress valida formato de CEP (8 dígitos), UF brasileira oficial (27 UFs) e normaliza os campos.
+// ValidateAddress normaliza os campos de endereço brasileiro.
+// Todos os campos são opcionais; CEP (8 dígitos), UF (27 UFs oficiais) e país ("BR")
+// só têm seu formato validado quando preenchidos.
 func (p *Pack) ValidateAddress(addr localization.Address) (localization.Address, error) {
-	cepDigits, ok := extractDigitsAllowing(addr.PostalCode, '-', ' ')
-	if !ok || len(cepDigits) != cepLength {
-		return localization.Address{}, &localization.ValidationError{
-			Field:      "address.postal_code",
-			ReasonCode: localization.ReasonInvalidPostalCode,
-			Params: map[string]string{
-				"expected_length": "8",
-			},
+	cepDigits := ""
+	if strings.TrimSpace(addr.PostalCode) != "" {
+		var ok bool
+		cepDigits, ok = extractDigitsAllowing(addr.PostalCode, '-', ' ')
+		if !ok || len(cepDigits) != cepLength {
+			return localization.Address{}, &localization.ValidationError{
+				Field:      "address.postal_code",
+				ReasonCode: localization.ReasonInvalidPostalCode,
+				Params: map[string]string{
+					"expected_length": "8",
+				},
+			}
 		}
 	}
 
 	uf := strings.ToUpper(strings.TrimSpace(addr.State))
-	if !isOfficialUF(uf) {
+	if uf != "" && !isOfficialUF(uf) {
 		return localization.Address{}, &localization.ValidationError{
 			Field:      "address.state",
 			ReasonCode: localization.ReasonInvalidRegion,
@@ -56,9 +62,7 @@ func (p *Pack) ValidateAddress(addr localization.Address) (localization.Address,
 	}
 
 	country := strings.ToUpper(strings.TrimSpace(addr.Country))
-	if country == "" {
-		country = countryCodeBR
-	} else if country != countryCodeBR {
+	if country != "" && country != countryCodeBR {
 		return localization.Address{}, &localization.ValidationError{
 			Field:      "address.country",
 			ReasonCode: localization.ReasonInvalidRegion,

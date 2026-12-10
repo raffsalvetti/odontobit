@@ -649,3 +649,47 @@ func (s *spyCapabilitiesPack) ValidateTaxExport(_ context.Context, _ localizatio
 func (s *spyCapabilitiesPack) GenerateTaxExport(_ context.Context, _ localization.TaxExportRequest) (localization.TaxExportArtifact, error) {
 	return localization.TaxExportArtifact{}, nil
 }
+
+func TestBrazilPackOptionalAddressFields(t *testing.T) {
+	pack := br.NewPack()
+
+	validCases := []struct {
+		name     string
+		input    localization.Address
+		wantCEP  string
+		wantUF   string
+		wantCity string
+	}{
+		{
+			name:  "endereco_totalmente_vazio",
+			input: localization.Address{},
+		},
+		{
+			name:     "apenas_cidade",
+			input:    localization.Address{City: "  São Paulo  "},
+			wantCity: "São Paulo",
+		},
+		{
+			name:    "apenas_cep_valido",
+			input:   localization.Address{PostalCode: "01310-100"},
+			wantCEP: "01310100",
+		},
+		{
+			name:   "apenas_uf_valida",
+			input:  localization.Address{State: " sp "},
+			wantUF: "SP",
+		},
+	}
+
+	for _, tc := range validCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := pack.ValidateAddress(tc.input)
+			if err != nil {
+				t.Fatalf("esperava endereço opcional válido (%+v), obteve erro: %v", tc.input, err)
+			}
+			if got.PostalCode != tc.wantCEP || got.State != tc.wantUF || got.City != tc.wantCity {
+				t.Fatalf("normalização inesperada: obteve %+v", got)
+			}
+		})
+	}
+}

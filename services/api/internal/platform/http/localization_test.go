@@ -15,6 +15,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/loc/br"
+	"github.com/raffsalvetti/odontobit/services/api/internal/platform/config"
 	platformhttp "github.com/raffsalvetti/odontobit/services/api/internal/platform/http"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/localization"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/logging"
@@ -302,6 +303,125 @@ func TestLocalizationHTTPContracts(t *testing.T) {
 			if !strings.Contains(expose, hdr) {
 				t.Fatalf("Access-Control-Expose-Headers (%q) deve conter %q", expose, hdr)
 			}
+		}
+	})
+}
+
+func TestPublicLocalizationRateLimitClientIPByAppEnv(t *testing.T) {
+	newTestServer := func(appEnv string) *platformhttp.Server {
+		var logBuf bytes.Buffer
+		reg := localization.NewRegistry()
+		reg.Register(br.NewPack())
+		fixedNow := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+
+		return platformhttp.NewServer(platformhttp.ServerOptions{
+			AppEnv:               appEnv,
+			Logger:               logging.NewLogger(&logBuf, nil),
+			LocalizationRegistry: reg,
+			RateLimiter:          ratelimit.NewMemoryLimiter(func() time.Time { return fixedNow }),
+			PublicLocalizationLimit: platformhttp.PublicLocalizationRateLimitConfig{
+				Limit:  1,
+				Window: time.Minute,
+			},
+		})
+	}
+
+	t.Run("APP_ENV_local_ignora_X_Forwarded_For_e_usa_RemoteAddr", func(t *testing.T) {
+		srv := newTestServer(config.EnvLocal)
+
+		req1 := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/public/v1/localization/countries", http.NoBody)
+		req1.RemoteAddr = "127.0.0.1:41001"
+		req1.Header.Set("X-Forwarded-For", "198.51.100.10")
+		rec1 := httptest.NewRecorder()
+		srv.Router.ServeHTTP(rec1, req1)
+		if rec1.Code != http.StatusOK {
+			t.Fatalf("1ª requisição em APP_ENV=local esperava 200, obteve %d", rec1.Code)
+		}
+
+		// Mesmo RemoteAddr com X-Forwarded-For diferente deve compartilhar o mesmo balde e retornar 429.
+		req2 := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/public/v1/localization/countries", http.NoBody)
+		req2.RemoteAddr = "127.0.0.1:41002"
+		req2.Header.Set("X-Forwarded-For", "198.51.100.20")
+		rec2 := httptest.NewRecorder()
+		srv.Router.ServeHTTP(rec2, req2)
+		if rec2.Code != http.StatusTooManyRequests {
+			t.Fatalf("2ª requisição do mesmo RemoteAddr em APP_ENV=local deveria ignorar X-Forwarded-For e retornar 429, obteve %d", rec2.Code)
+		}
+		assertProblemJSON(t, rec2, http.StatusTooManyRequests)
+	})
+
+	t.Run("APP_ENV_production_extrai_IP_do_X_Forwarded_For_do_balanceador", func(t *testing.T) {
+		srv := newTestServer(config.EnvProduction)
+
+		// Duas origens distintas atrás do mesmo IP interno do balanceador devem cair em baldes separados.
+		reqClientA1 := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/public/v1/localization/countries", http.NoBody)
+		reqClientA1.RemoteAddr = "10.0.0.1:50001"
+		reqClientA1.Header.Set("X-Forwarded-For", "203.0.113.10")
+		recClientA1 := httptest.NewRecorder()
+		srv.Router.ServeHTTP(recClientA1, reqClientA1)
+		if recClientA1.Code != http.StatusOK {
+			t.Fatalf("1ª requisição do cliente A em production esperava 200, obteve %d", recClientA1.Code)
+		}
+
+		reqClientB1 := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/public/v1/localization/countries", http.NoBody)
+		reqClientB1.RemoteAddr = "10.0.0.1:50002"
+		reqClientB1.Header.Set("X-Forwarded-For", "203.0.113.20")
+		recClientB1 := httptest.NewRecorder()
+		srv.Router.ServeHTTP(recClientB1, reqClientB1)
+		if recClientB1.Code != http.StatusOK {
+			t.Fatalf("1ª requisição do cliente B atrás do mesmo proxy esperava 200, obteve %d", recClientB1.Code)
+		}
+
+		// 2ª requisição do cliente A deve estourar o limite apenas para o cliente A.
+		reqClientA2 := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/public/v1/localization/countries", http.NoBody)
+		reqClientA2.RemoteAddr = "10.0.0.1:50003"
+		reqClientA2.Header.Set("X-Forwarded-For", "203.0.113.10")
+		recClientA2 := httptest.NewRecorder()
+		srv.Router.ServeHTTP(recClientA2, reqClientA2)
+		if recClientA2.Code != http.StatusTooManyRequests {
+			t.Fatalf("2ª requisição do cliente A esperava 429, obteve %d", recClientA2.Code)
+		}
+		assertProblemJSON(t, recClientA2, http.StatusTooManyRequests)
+	})
+
+	t.Run("APP_ENV_staging_previne_spoofing_a_esquerda_e_faz_fallback_para_RemoteAddr", func(t *testing.T) {
+		srv := newTestServer(config.EnvStaging)
+
+		// Cliente tenta forjar IPs diferentes à esquerda enquanto o balanceador anexa o IP real à direita.
+		reqSpoof1 := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/public/v1/localization/countries", http.NoBody)
+		reqSpoof1.RemoteAddr = "10.0.0.2:60001"
+		reqSpoof1.Header.Set("X-Forwarded-For", "1.1.1.1, 203.0.113.50")
+		recSpoof1 := httptest.NewRecorder()
+		srv.Router.ServeHTTP(recSpoof1, reqSpoof1)
+		if recSpoof1.Code != http.StatusOK {
+			t.Fatalf("1ª requisição com X-Forwarded-For encadeado esperava 200, obteve %d", recSpoof1.Code)
+		}
+
+		reqSpoof2 := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/public/v1/localization/countries", http.NoBody)
+		reqSpoof2.RemoteAddr = "10.0.0.2:60002"
+		reqSpoof2.Header.Set("X-Forwarded-For", "2.2.2.2, 203.0.113.50")
+		recSpoof2 := httptest.NewRecorder()
+		srv.Router.ServeHTTP(recSpoof2, reqSpoof2)
+		if recSpoof2.Code != http.StatusTooManyRequests {
+			t.Fatalf("spoofing à esquerda em X-Forwarded-For deveria manter o mesmo balde (203.0.113.50) e retornar 429, obteve %d", recSpoof2.Code)
+		}
+
+		// Sem X-Forwarded-For válido, faz fallback seguro para RemoteAddr.
+		reqFallback1 := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/public/v1/localization/countries", http.NoBody)
+		reqFallback1.RemoteAddr = "10.0.0.99:60003"
+		reqFallback1.Header.Set("X-Forwarded-For", "not-an-ip")
+		recFallback1 := httptest.NewRecorder()
+		srv.Router.ServeHTTP(recFallback1, reqFallback1)
+		if recFallback1.Code != http.StatusOK {
+			t.Fatalf("1ª requisição em fallback esperava 200, obteve %d", recFallback1.Code)
+		}
+
+		reqFallback2 := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/public/v1/localization/countries", http.NoBody)
+		reqFallback2.RemoteAddr = "10.0.0.99:60004"
+		recFallback2 := httptest.NewRecorder()
+		srv.Router.ServeHTTP(recFallback2, reqFallback2)
+		if recFallback2.Code != http.StatusTooManyRequests {
+			t.Fatalf("2ª requisição em fallback para mesmo RemoteAddr esperava 429, obteve %d", recFallback2.Code)
 		}
 	})
 }

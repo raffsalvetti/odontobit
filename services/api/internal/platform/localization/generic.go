@@ -150,6 +150,7 @@ func (p *GenericPack) ValidateProfessionalLicense(lic ProfessionalLicense) (Norm
 }
 
 // ValidateAddress normaliza campos de endereço em formato global agnóstico.
+// Todos os campos de endereço são opcionais; valida formato apenas quando informados.
 func (p *GenericPack) ValidateAddress(addr Address) (Address, error) {
 	normalized := Address{
 		Street:     strings.TrimSpace(addr.Street),
@@ -162,19 +163,7 @@ func (p *GenericPack) ValidateAddress(addr Address) (Address, error) {
 		Country:    strings.ToUpper(strings.TrimSpace(addr.Country)),
 	}
 
-	if normalized.Street == "" {
-		return Address{}, &ValidationError{
-			Field:      "address.street",
-			ReasonCode: ReasonInvalidFormat,
-		}
-	}
-	if normalized.City == "" {
-		return Address{}, &ValidationError{
-			Field:      "address.city",
-			ReasonCode: ReasonInvalidFormat,
-		}
-	}
-	if len(normalized.PostalCode) > genericPostalMaxLength {
+	if normalized.PostalCode != "" && len(normalized.PostalCode) > genericPostalMaxLength {
 		return Address{}, &ValidationError{
 			Field:      "address.postal_code",
 			ReasonCode: ReasonInvalidPostalCode,

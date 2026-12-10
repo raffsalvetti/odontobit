@@ -172,6 +172,7 @@ func mapStatusToCodeAndSlug(status int) (code, slug string) {
 
 // ServerOptions configura o servidor HTTP chi + Huma v2.
 type ServerOptions struct {
+	AppEnv                  string
 	Logger                  *slog.Logger
 	Pinger                  Pinger
 	CORSAllowedOrigins      []string
