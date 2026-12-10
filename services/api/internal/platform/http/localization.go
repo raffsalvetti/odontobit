@@ -8,12 +8,14 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/raffsalvetti/odontobit/services/api/internal/platform/config"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/localization"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/ratelimit"
 )
@@ -89,7 +91,7 @@ func registerPublicLocalizationRoutes(api huma.API, opts ServerOptions, logger *
 	}
 
 	rateLimitMiddleware := func(ctx huma.Context, next func(huma.Context)) {
-		clientIP := extractClientIP(ctx.RemoteAddr())
+		clientIP := extractClientIP(ctx, opts.AppEnv)
 		decision, err := limiter.Allow(ctx.Context(), publicLocalizationRateKeyPrefix+clientIP, limit, window)
 		if err != nil {
 			logger.Error("falha ao avaliar burst shield em /public/v1/localization/countries",
@@ -153,14 +155,62 @@ func registerPublicLocalizationRoutes(api huma.API, opts ServerOptions, logger *
 	})
 }
 
-func extractClientIP(remoteAddr string) string {
+func extractClientIP(ctx huma.Context, appEnv string) string {
+	if !isLocalEnv(appEnv) {
+		if xffIP := extractIPFromXForwardedFor(ctx.Header("X-Forwarded-For")); xffIP != "" {
+			return xffIP
+		}
+	}
+	return extractRemoteIP(ctx.RemoteAddr())
+}
+
+func isLocalEnv(appEnv string) bool {
+	trimmed := strings.TrimSpace(appEnv)
+	return trimmed == "" || strings.EqualFold(trimmed, config.EnvLocal)
+}
+
+// extractIPFromXForwardedFor retorna o último IP válido da cadeia X-Forwarded-For
+// (hop confiável anexado pelo balanceador/Cloud Run), prevenindo spoofing à esquerda.
+func extractIPFromXForwardedFor(headerVal string) string {
+	if strings.TrimSpace(headerVal) == "" {
+		return ""
+	}
+	parts := strings.Split(headerVal, ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		if ip := parseIPCandidate(parts[i]); ip != "" {
+			return ip
+		}
+	}
+	return ""
+}
+
+func extractRemoteIP(remoteAddr string) string {
 	trimmed := strings.TrimSpace(remoteAddr)
 	if trimmed == "" {
 		return "unknown"
+	}
+	if ip := parseIPCandidate(trimmed); ip != "" {
+		return ip
 	}
 	host, _, err := net.SplitHostPort(trimmed)
 	if err == nil && host != "" {
 		return host
 	}
 	return trimmed
+}
+
+func parseIPCandidate(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	if addr, err := netip.ParseAddr(trimmed); err == nil {
+		return addr.Unmap().String()
+	}
+	if host, _, err := net.SplitHostPort(trimmed); err == nil {
+		if addr, addrErr := netip.ParseAddr(strings.TrimSpace(host)); addrErr == nil {
+			return addr.Unmap().String()
+		}
+	}
+	return ""
 }

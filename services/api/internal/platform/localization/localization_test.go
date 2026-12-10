@@ -169,3 +169,49 @@ func TestLocalizationRegistryAndForeignDocuments(t *testing.T) {
 		}
 	})
 }
+
+func TestGenericPackOptionalAddressFields(t *testing.T) {
+	pack := localization.NewGenericPack()
+
+	validCases := []struct {
+		name  string
+		input localization.Address
+	}{
+		{
+			name:  "endereco_totalmente_vazio",
+			input: localization.Address{},
+		},
+		{
+			name:  "apenas_cidade",
+			input: localization.Address{City: "  La Paz  "},
+		},
+		{
+			name:  "apenas_codigo_postal",
+			input: localization.Address{PostalCode: " 10001 "},
+		},
+		{
+			name:  "apenas_pais_iso",
+			input: localization.Address{Country: " bo "},
+		},
+	}
+
+	for _, tc := range validCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := pack.ValidateAddress(tc.input)
+			if err != nil {
+				t.Fatalf("esperava endereço opcional válido (%+v), obteve erro: %v", tc.input, err)
+			}
+			if tc.input.Country != "" && got.Country != "BO" {
+				t.Fatalf("Country=%q, esperava BO", got.Country)
+			}
+		})
+	}
+
+	t.Run("pais_invalido_quando_informado_continua_rejeitado", func(t *testing.T) {
+		_, err := pack.ValidateAddress(localization.Address{Country: "99"})
+		var valErr *localization.ValidationError
+		if !errors.As(err, &valErr) || valErr.ReasonCode != localization.ReasonInvalidRegion {
+			t.Fatalf("esperava ReasonInvalidRegion para país inválido, obteve %v", err)
+		}
+	})
+}

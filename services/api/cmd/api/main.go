@@ -58,6 +58,7 @@ func run(logger *slog.Logger) error {
 	rateLimiter := ratelimit.NewMemoryLimiter(nil)
 
 	srv := platformhttp.NewServer(platformhttp.ServerOptions{
+		AppEnv:               cfg.AppEnv,
 		Logger:               logger,
 		Pinger:               pool,
 		CORSAllowedOrigins:   cfg.CORSAllowedOrigins,
