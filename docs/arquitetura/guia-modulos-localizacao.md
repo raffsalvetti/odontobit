@@ -109,8 +109,8 @@ type ValidationError struct {
 
 Recursos avançados ou com I/O ficam em interfaces opcionais separadas. No MVP, cada interface é implementada **de forma faseada na Sprint que a consome** (evitando inflar a Sprint 1 sem consumidores reais), e qualquer país novo pode entrar em produção implementando apenas `CountryPack` e adicionando extensões incrementalmente:
 
-- **Sprint 1 (`US-01-06`):** `CountryPack` núcleo (puro/sem I/O) + `GENERIC` + `MOD-LOC-BR` base + `PASSPORT`/`FOREIGN_ID` + lookup `ISO 4217`.
-- **Sprint 2 (`US-02-01`):** `PostalLookupProvider` + `MetadataSchemaValidator` (clínica/dentista).
+- **Sprint 1 (`US-01-06`, `US-02-01a`):** `CountryPack` núcleo (puro/sem I/O, incluindo `ValidateClinicMetadata`) + `GENERIC` + `MOD-LOC-BR` base + `PASSPORT`/`FOREIGN_ID` + lookup `ISO 4217`.
+- **Sprint 2 (`US-02-01b`, `US-02-03`):** `PostalLookupProvider` (`US-02-01b`, exposto em `GET /api/v1/localization/postal-lookup`) + `MetadataSchemaValidator` (`US-02-03` para `dentist_profiles`, estendido depois para `service_items` em `EP-05` e `chart_of_accounts` em `EP-08`).
 - **Sprint 7 (`EP-07`):** `ControlledPrescriptionProvider` (2 vias ANVISA).
 - **Sprints 7–8 (`EP-08`):** `TaxExportProvider` (`br-carne-leao`) + `AmountSpeller` (valor por extenso em recibos).
 

@@ -1,10 +1,10 @@
 # `US-01-05a` — Scaffolding `services/api`, Ambiente Local (Sem GCP), OpenAPI 3.1 e CI
 
-- **Fatia:** `US-01-05a` (História-mãe: `US-01-05` | Épico: `EP-01` | Sprint 1 — Ordem `01/08`)
+- **Fatia:** `US-01-05a` (História-mãe: `US-01-05` | Épico: `EP-01` | Sprint 1 — Ordem `01/09`)
 - **Branch sugerida:** `feat/us-01-05a-scaffolding-api-ambiente-local`
 - **Commit base:** `feat(api): scaffold services/api, local dev stack, openapi-gen and CI (US-01-05)`
 - **Módulos:** `MOD-CORE`
-- **Rastreabilidade:** `RNF-DIS-001`, `RNF-SEG-001`, `RNF-SEG-002`, `RN-AUD-003`, `ADR-0001`, `ADR-0002`, `ADR-0004`, `ADR-0005`, `ADR-0007`, `ADR-0009`
+- **Rastreabilidade:** `RNF-DIS-001`, `RNF-SEG-001`, `RNF-SEG-002`, `ADR-0001`, `ADR-0002`, `ADR-0004`, `ADR-0005`, `ADR-0007`, `ADR-0009`
 - **Documentos de referência:**
   - [Padrão Global de Execução por Fatias](../README.md)
   - [Ambiente de Desenvolvimento Local](../../arquitetura/ambiente-desenvolvimento-local.md)
@@ -23,7 +23,9 @@
   - Tabelas de domínio de `tenants`/`users`/`roles` (entram na `03-US-01-01a`).
   - Pacotes de localização `CountryPack`/`MOD-LOC-BR` (entram na `02-US-01-06a`).
   - `cmd/admin-cli` e `dev-seed` completo (entram na `03-US-01-01a`).
-  - Infraestrutura Terraform/IaC no GCP (pode entrar em fatia dedicada `US-01-05b` antes do staging/piloto).
+  - Pipeline de **CD/promoção** com execução automatizada de migrações em staging/produção (`US-01-05` CA 2 — diferido formalmente para **`US-01-05b` na Sprint 8**, mantendo custo zero de nuvem até a validação local do MVP).
+  - **Infraestrutura IaC no GCP** (perfis Piloto/Staging vs. Produção HA, backups AES-256 + PITR com RPO ≤ 15 min / RTO ≤ 2h) e **procedimento de restauração validado em staging** (`US-01-05` CAs 3–4 — diferidos formalmente para **`US-01-05b` na Sprint 8**).
+  - **Adaptador `Mailer` Resend** (API HTTP + Secret Manager + SPF/DKIM/DMARC) e **alertas operacionais ativos** de disponibilidade da API e falhas no subsistema de auditoria (`RN-AUD-003`, `US-01-05` CA 5 — diferidos formalmente para **`US-01-05b` na Sprint 8**).
 
 ---
 

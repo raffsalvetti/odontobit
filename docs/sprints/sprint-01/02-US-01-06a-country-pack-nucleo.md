@@ -1,6 +1,6 @@
 # `US-01-06a` — Motor Núcleo de Localização (`CountryPack`, `GENERIC`, `MOD-LOC-BR` Base e Descoberta Pública)
 
-- **Fatia:** `US-01-06a` (História-mãe: `US-01-06` | Épico: `EP-01` | Sprint 1 — Ordem `02/08`)
+- **Fatia:** `US-01-06a` (História-mãe: `US-01-06` | Épico: `EP-01` | Sprint 1 — Ordem `02/09`)
 - **Branch sugerida:** `feat/us-01-06a-country-pack-nucleo`
 - **Commit base:** `feat(localization): add CountryPack core, GENERIC, MOD-LOC-BR base and public discovery (US-01-06)`
 - **Módulos:** `MOD-CORE`, `MOD-LOC-BR`
@@ -16,18 +16,19 @@
 - **Entra nesta fatia (Sprint 1):**
   - Pacote `services/api/internal/platform/localization/`:
     - Interface pura núcleo `CountryPack` (sem I/O), tipos de valor (`NormalizedDocument`, `NormalizedLicense`, `Address`, `CompliancePolicy`, `PaperSize`, `ToothNotation`, `PaymentMethodSpec`, `ClientLocalizationMetadata`).
-    - Erros estruturados traduzíveis `*localization.ValidationError` + `ReasonCode` e mapeador para RFC 9457 (`422 INVALID_COUNTRY_DOCUMENT`).
+    - Erros estruturados traduzíveis `*localization.ValidationError` + `ReasonCode` e mapeador para RFC 9457 (`422 INVALID_COUNTRY_DOCUMENT`), estendendo `platformhttp.ProblemDetail` em `services/api/internal/platform/http/server.go` (e em `docs/api/openapi.yaml`) com os campos opcionais `field`, `reason_code` e `params` (`omitempty`) para preservar tipagem forte sob `additionalProperties: false`.
     - `Registry` com registro explícito em `cmd/api` (proibido `init()` / *blank imports*) e resolução `Resolve(effectiveCountryCode, enabledModules)` com fallback automático para `GENERIC`.
     - Wrapper central `Service` interceptando `PASSPORT` e `FOREIGN_ID` com normalização `<ISO>:<NUM>` (`RF-LOC-004`, `RN-LOC-006`).
     - Pacote `GENERIC` embutido na plataforma.
     - Lookup padrão `ISO 4217` (`internal/platform/currency.MinorUnits(code)`) na plataforma (fora de `CompliancePolicy`).
-    - Suíte reutilizável de contrato `RunCountryPackContractTests(t, pack, fixtures)` (`RN-LOC-003`).
+    - Suíte reutilizável de contrato `RunCountryPackContractTests(t, pack, fixtures)` (`RN-LOC-003`) em pacote/arquivo importável (ex.: `internal/platform/localization/loctest/` ou `contract.go`, não em `*_test.go`, para permitir importação por `internal/modules/loc/br/pack_test.go`).
   - Pacote `services/api/internal/modules/loc/br/` (`MOD-LOC-BR` base):
-    - Implementação completa do `CountryPack` núcleo: validação módulo 11 e formatação canônica de `CPF` e `CNPJ`, licença `CRO` + 27 `UF`s oficiais, validação de formato de `CEP` e endereço BR, `ValidateClinicMetadata` (`cnes`, `cro_cl`, `municipal_reg`, `state_reg`, `tax_regime`, `ibge_city_code`), `SupportedPaymentMethods` (`CASH`, `PIX`, `BOLETO`, etc.), `CompliancePolicy` (20 anos, maioridade 18, `LGPD`), `SupportedPaperSizes` (`A4`, `A5`, `LETTERHEAD`), `ToothNotation` (`FDI`) e `ClientMetadata("pt-BR")`.
-  - Endpoint público Huma v2 `GET /public/v1/localization/countries` (sem login, resolvendo países apenas via `localization.Registry` em memória, protegido nesta fatia pelo *burst shield* local em memória de `internal/platform/ratelimit` e exportado em `docs/api/openapi.yaml`).
-  - Ativação definitiva das regras **`depguard`** em `services/api/.golangci.yml` proibindo qualquer módulo de domínio de importar `internal/modules/loc/...`.
+    - Implementação completa do `CountryPack` núcleo: validação módulo 11 e formatação canônica de `CPF` e `CNPJ`, licença `CRO` + 27 `UF`s oficiais, validação de formato de `CEP` e endereço BR, `ValidateClinicMetadata` (`cnes`, `cro_cl`, `municipal_reg`, `state_reg`, `tax_regime`, `ibge_city_code`, com `extra_clinic_fields` em `ClientLocalizationMetadata` declarando aplicabilidade por `entity_type` para renderização sem hardcode na UI), `SupportedPaymentMethods` (`CASH`, `PIX`, `BOLETO`, etc.), `CompliancePolicy` (20 anos, maioridade 18, `LGPD`), `SupportedPaperSizes` (`A4`, `A5`, `LETTERHEAD`), `ToothNotation` (`FDI`) e `ClientMetadata("pt-BR")`.
+  - Adaptador concreto *burst shield* em memória em `services/api/internal/platform/ratelimit/` implementando `ratelimit.Limiter` usando exclusivamente a biblioteca padrão Go (janela fixa/deslizante + relógio injetável para testes determinísticos, **zero novas dependências em `services/api/go.mod`**).
+  - Endpoint público Huma v2 `GET /public/v1/localization/countries` (sem login, resolvendo países apenas via `localization.Registry` em memória — registrado incondicionalmente em `platformhttp.NewServer` com fallback seguro para `localization.NewRegistry()` quando `cmd/openapi-gen` invoca `ServerOptions{}` — protegido nesta fatia pelo *burst shield* local em memória de `internal/platform/ratelimit` e exportado em `docs/api/openapi.yaml`), incluindo `Retry-After` em `Access-Control-Expose-Headers` (`ETag, X-Request-Id, Retry-After`) em `services/api/internal/platform/http/server.go` para leitura cross-origin em respostas `429` no browser (`contratos-api-mvp.md` §2.2).
+  - Endurecimento definitivo das regras **`depguard`** em `services/api/.golangci.yml` proibindo imports de `internal/modules/loc/...` tanto em `internal/modules/**` quanto em `internal/platform/**` (permitindo apenas `cmd/api/**` e arquivos de teste).
 - **Não entra nesta fatia (entrega faseada `ADR-0008`):**
-  - `PostalLookupProvider` e `MetadataSchemaValidator` (entram na Sprint 2 — `US-02-01`).
+  - `PostalLookupProvider` (entra na Sprint 2 — `US-02-01b`, via `GET /api/v1/localization/postal-lookup`) e `MetadataSchemaValidator` (entra na Sprint 2 — `US-02-03` para `dentist_profiles.country_metadata_json`, estendido depois a `EP-05`/`EP-08`; a validação de `clinic_profiles` já entra nesta fatia via `CountryPack.ValidateClinicMetadata`).
   - `ControlledPrescriptionProvider` (entra na Sprint 7 — `EP-07`).
   - `TaxExportProvider` e `AmountSpeller` (entram nas Sprints 7–8 — `EP-08`).
   - Camada distribuída `UNLOGGED TABLE rate_limit_buckets` do `ratelimit.Limiter` (entra com as migrations de banco na `03-US-01-01a`).
@@ -49,7 +50,7 @@ Entregar o motor agnóstico de localização do backend Go (`CountryPack` + `GEN
 - **Pacientes estrangeiros centralizados (`RF-LOC-004`, `RN-LOC-006`):** `localization.Service` trata `PASSPORT` e `FOREIGN_ID` antes de delegar ao `CountryPack`, exigindo país emissor (`ISO 3166-1 alpha-2`) e normalizando como `<ISO>:<NUM>` (maiúsculo, sem espaços/símbolos) para impedir falsas colisões entre nacionalidades distintas.
 - **Erros traduzíveis sem hardcode de idioma (`guia-modulos-localizacao.md` §2.2):** toda falha de validação retorna `*localization.ValidationError{Field, ReasonCode, Params}`, nunca texto livre hardcoded em um único idioma; na API mapeia para RFC 9457 `422 INVALID_COUNTRY_DOCUMENT`.
 - **Casas decimais de moeda na plataforma (`ADR-0008`):** `currency.MinorUnits(code)` resolve `ISO 4217` independentemente do `CountryPack` (ex.: `BRL`/`USD`/`CAD`/`BOB` → `2`, `CLP`/`PYG` → `0`).
-- **Capacidades derivadas dinamicamente por *type assertion* (`ADR-0008`, `guia-modulos-localizacao.md` §2.3):** o bloco `capabilities` de `ClientLocalizationMetadata` **nunca** deve ser hardcoded para capacidades ISP; `postal_lookup`, `controlled_prescription` e `tax_exports` são preenchidos inspecionando as interfaces ISP efetivamente implementadas pelo pack (`_, ok := pack.(PostalLookupProvider)` etc.), resultando em `postal_lookup: false`, `controlled_prescription: false` e `tax_exports: []` nesta fatia da Sprint 1, enquanto `reference_catalog_systems` é declarativo do pack (`["TUSS"]` no `MOD-LOC-BR` e `[]` no `GENERIC`).
+- **Capacidades derivadas dinamicamente por *type assertion* (`ADR-0008`, `guia-modulos-localizacao.md` §2.3):** o bloco `capabilities` (e `address_schema.supports_postal_lookup`) de `ClientLocalizationMetadata` **nunca** deve ser hardcoded para capacidades ISP; `postal_lookup`, `controlled_prescription` e `tax_exports` são preenchidos inspecionando as interfaces ISP efetivamente implementadas pelo pack (`_, ok := pack.(PostalLookupProvider)` etc.), resultando em `postal_lookup: false`, `address_schema.supports_postal_lookup: false`, `controlled_prescription: false` e `tax_exports: []` nesta fatia da Sprint 1, enquanto `reference_catalog_systems` é declarativo do pack (`["TUSS"]` no `MOD-LOC-BR` e `[]` no `GENERIC`).
 - **Descoberta pública em memória + *burst shield* (`ADR-0008`, `ADR-0009`):** `GET /public/v1/localization/countries` resolve países exclusivamente a partir do `localization.Registry` em memória (sem consulta ao PostgreSQL), passando pela interface `ratelimit.Limiter` (nesta fatia com o *burst shield* em memória; a camada distribuída `UNLOGGED` será plugada na `03-US-01-01a`).
 - **Suíte de contrato obrigatória (`RN-LOC-003`):** tanto `GENERIC` quanto `MOD-LOC-BR` devem passar em `RunCountryPackContractTests`.
 
@@ -161,10 +162,17 @@ Funcionalidade: Motor núcleo de localização (CountryPack, GENERIC, MOD-LOC-BR
         | 01310-100 | XX | invalido |                 | INVALID_REGION      |
 
     @unit
-    Cenário: CA-06 — ValidateClinicMetadata aceita chaves oficiais e rejeita chaves desconhecidas
+    Esquema do Cenário: CA-06 — ValidateClinicMetadata aceita chaves oficiais e rejeita chaves desconhecidas
       Dado o pacote "MOD-LOC-BR" ativo
-      Quando valido metadados de clínica contendo a chave desconhecida "campo_invalido"
-      Então deve retornar ValidationError com ReasonCode "UNKNOWN_METADATA_KEY"
+      Quando valido metadados de clínica no cenário "<cenario>"
+      Então o resultado deve ser "<status>"
+      E quando válido os valores das 6 chaves oficiais ("cnes", "cro_cl", "municipal_reg", "state_reg", "tax_regime", "ibge_city_code") devem ser normalizados
+      E quando inválido deve retornar ValidationError com ReasonCode "<reason>"
+
+      Exemplos:
+        | cenario                             | status   | reason               |
+        | seis_chaves_oficiais_validas        | valido   |                      |
+        | chave_desconhecida_campo_invalido   | invalido | UNKNOWN_METADATA_KEY |
 
   Regra: Tratamento centralizado de documentos estrangeiros (PASSPORT e FOREIGN_ID)
 
@@ -233,7 +241,7 @@ Funcionalidade: Motor núcleo de localização (CountryPack, GENERIC, MOD-LOC-BR
       Dado um erro "*localization.ValidationError" com campo "national_id", ReasonCode "INVALID_CHECK_DIGIT" e Params {"doc_type": "CPF"}
       Quando o mapeador HTTP do Huma v2 converte o erro em resposta
       Então o status HTTP deve ser 422 com Content-Type "application/problem+json"
-      E o corpo deve conter "code = INVALID_COUNTRY_DOCUMENT", "field = national_id" e "reason_code = INVALID_CHECK_DIGIT"
+      E o corpo deve conter "code = INVALID_COUNTRY_DOCUMENT", "field = national_id", "reason_code = INVALID_CHECK_DIGIT" e "params.doc_type = CPF"
 
     @http-contract
     Cenário: CA-13 — GET /public/v1/localization/countries retorna pacotes tipados em memória sem exigir login
@@ -241,7 +249,7 @@ Funcionalidade: Motor núcleo de localização (CountryPack, GENERIC, MOD-LOC-BR
       Quando uma requisição GET sem token é enviada para "/public/v1/localization/countries"
       Então o status HTTP deve ser 200
       E a resposta deve listar os pacotes disponíveis incluindo "BR" ("MOD-LOC-BR") e "GENERIC"
-      E o item "BR" deve conter "currency_code = BRL", "currency_minor_units = 2", "tooth_notation = FDI", "person_document_types" (incluindo "CPF" e "PASSPORT"), "clinic_tax_id_types", "license_schema", "address_schema", "payment_methods", "compliance" e "capabilities"
+      E o item "BR" deve conter "currency_code = BRL", "currency_minor_units = 2", "default_timezone", "locale", "supported_locales", "paper_sizes", "tooth_notation = FDI", "person_document_types" (incluindo "CPF" e "PASSPORT"), "clinic_tax_id_types", "extra_clinic_fields" (declarando aplicabilidade por "entity_type"), "license_schema", "address_schema", "payment_methods", "compliance" e "capabilities"
 
     @http-contract @security
     Cenário: CA-14 — Burst shield local limita rajadas abusivas em GET /public/v1/localization/countries
@@ -249,6 +257,7 @@ Funcionalidade: Motor núcleo de localização (CountryPack, GENERIC, MOD-LOC-BR
       Quando um mesmo IP envia requisições consecutivas excedendo o limite configurado
       Então a requisição excedente deve receber status HTTP 429 em "application/problem+json"
       E o corpo deve conter "code = RATE_LIMIT_EXCEEDED" e a resposta deve incluir o cabeçalho "Retry-After"
+      E uma requisição preflight CORS autorizada deve expor "ETag", "X-Request-Id" e "Retry-After" em "Access-Control-Expose-Headers"
 ```
 
 ---
@@ -257,10 +266,10 @@ Funcionalidade: Motor núcleo de localização (CountryPack, GENERIC, MOD-LOC-BR
 
 ### Verificação Automatizada
 - [ ] Todos os cenários `CA-01..CA-14` implementados 1-para-1 como testes automatizados (ciclo *Contract → Red → Green* sem `t.Skip` nem relaxamento de asserções).
-- [ ] `CountryPack` núcleo, `ValidationError`, `Service` (`PASSPORT`/`FOREIGN_ID`), `GENERIC`, `currency.MinorUnits`, `internal/modules/loc/br` e `GET /public/v1/localization/countries` implementados.
+- [ ] `CountryPack` núcleo, `ValidationError`, `Service` (`PASSPORT`/`FOREIGN_ID`), `GENERIC`, `currency.MinorUnits`, `internal/modules/loc/br`, adaptador *burst shield* em memória em `internal/platform/ratelimit` (stdlib, zero nova dependência em `go.mod`), extensão de `platformhttp.ProblemDetail` (`field`/`reason_code`/`params`) e `GET /public/v1/localization/countries` implementados.
 - [ ] `RunCountryPackContractTests` executando e passando para `GENERIC` e `MOD-LOC-BR`.
-- [ ] Regras `depguard` ativas em `services/api/.golangci.yml` com o `<module-path>` real do `go.mod`, passando limpo em `golangci-lint run` (e validado que um import de `internal/modules/loc/br` a partir de um módulo de domínio falha no linter).
-- [ ] `docs/api/openapi.yaml` atualizado com `/public/v1/localization/countries` e `ClientLocalizationMetadata` tipado; `go run ./cmd/openapi-gen --check` e `go test -race ./...` verdes.
+- [ ] Regras `depguard` ativas em `services/api/.golangci.yml` cobrindo `internal/modules/**` e `internal/platform/**` com o `<module-path>` real do `go.mod`, passando limpo em `golangci-lint run` (e validado que um import de `internal/modules/loc/br` fora de `cmd/api` falha no linter).
+- [ ] `docs/api/openapi.yaml` atualizado com `/public/v1/localization/countries`, `ClientLocalizationMetadata` tipado e campos opcionais de `ProblemDetail` (`field`/`reason_code`/`params`); `go run ./cmd/openapi-gen --check` e `go test -race ./...` verdes.
 - [ ] Zero `init()` / *blank imports* e zero literais de país fora de `internal/modules/loc/br`.
 - [ ] `python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict` passa com saída `0`.
 
@@ -268,6 +277,7 @@ Funcionalidade: Motor núcleo de localização (CountryPack, GENERIC, MOD-LOC-BR
 - [ ] Resumo do diff de `docs/api/openapi.yaml` (rota `/public/v1/localization/countries` e schema `ClientLocalizationMetadata`).
 - [ ] Tabela `CA-01..CA-14` → arquivo e nome exato do subteste (`Red` confirmado → `Green`).
 - [ ] Saída verde de `golangci-lint run`, `go test -race ./...` e `go run ./cmd/openapi-gen --check`.
+- [ ] **Guia de Revisão Go (HITL)** conforme Seção 6 de [services/api/AGENTS.md](../../../services/api/AGENTS.md).
 
 ---
 
