@@ -13,13 +13,16 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+
+	"github.com/raffsalvetti/odontobit/services/api/internal/platform/localization"
+	"github.com/raffsalvetti/odontobit/services/api/internal/platform/ratelimit"
 )
 
 const (
 	errorBaseURI   = "https://api.odontobit.com/errors/"
 	problemCT      = "application/problem+json"
 	headerReqID    = "X-Request-Id"
-	corsExposeHdrs = "ETag, X-Request-Id"
+	corsExposeHdrs = "ETag, X-Request-Id, Retry-After"
 	corsAllowHdrs  = "Authorization, Content-Type, X-Session-Id, X-Unit-Id, Idempotency-Key, If-Match, X-Request-Id"
 	corsAllowMeths = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
 )
@@ -31,15 +34,18 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// ProblemDetail representa erros padronizados RFC 9457 enriquecidos com code e request_id.
+// ProblemDetail representa erros padronizados RFC 9457 enriquecidos com code, request_id e campos opcionais de localização.
 type ProblemDetail struct {
-	Type      string              `json:"type" doc:"URI de tipo do problema conforme RFC 9457."`
-	Title     string              `json:"title" doc:"Resumo curto do erro HTTP."`
-	Status    int                 `json:"status" doc:"Código de status HTTP."`
-	Detail    string              `json:"detail" doc:"Descrição legível e segura para o cliente."`
-	Code      string              `json:"code" doc:"Código de erro de domínio do OdontoBit."`
-	RequestID string              `json:"request_id" doc:"Identificador de correlação da requisição."`
-	Errors    []*huma.ErrorDetail `json:"errors,omitempty" doc:"Detalhes por campo em erros de validação."`
+	Type       string              `json:"type" doc:"URI de tipo do problema conforme RFC 9457."`
+	Title      string              `json:"title" doc:"Resumo curto do erro HTTP."`
+	Status     int                 `json:"status" doc:"Código de status HTTP."`
+	Detail     string              `json:"detail" doc:"Descrição legível e segura para o cliente."`
+	Code       string              `json:"code" doc:"Código de erro de domínio do OdontoBit."`
+	RequestID  string              `json:"request_id" doc:"Identificador de correlação da requisição."`
+	Field      string              `json:"field,omitempty" doc:"Campo afetado em erros de validação de domínio/localização."`
+	ReasonCode string              `json:"reason_code,omitempty" doc:"Código estruturado traduzível do motivo da falha."`
+	Params     map[string]string   `json:"params,omitempty" doc:"Parâmetros estruturados auxiliares para tradução no cliente."`
+	Errors     []*huma.ErrorDetail `json:"errors,omitempty" doc:"Detalhes por campo em erros de validação."`
 }
 
 // Error implementa a interface error.
@@ -102,6 +108,16 @@ func configureHumaErrors() {
 }
 
 func buildProblemFromHuma(ctx context.Context, status int, msg string, errs ...error) huma.StatusError {
+	for _, err := range errs {
+		if err == nil {
+			continue
+		}
+		var valErr *localization.ValidationError
+		if errors.As(err, &valErr) {
+			return MapLocalizationError(ctx, valErr)
+		}
+	}
+
 	var details []*huma.ErrorDetail
 	for _, err := range errs {
 		if err == nil {
@@ -156,10 +172,13 @@ func mapStatusToCodeAndSlug(status int) (code, slug string) {
 
 // ServerOptions configura o servidor HTTP chi + Huma v2.
 type ServerOptions struct {
-	Logger             *slog.Logger
-	Pinger             Pinger
-	CORSAllowedOrigins []string
-	DevStorageHandler  http.Handler
+	Logger                  *slog.Logger
+	Pinger                  Pinger
+	CORSAllowedOrigins      []string
+	DevStorageHandler       http.Handler
+	LocalizationRegistry    *localization.Registry
+	RateLimiter             ratelimit.Limiter
+	PublicLocalizationLimit PublicLocalizationRateLimitConfig
 }
 
 // Server encapsula o roteador chi e a instância Huma v2.
@@ -220,6 +239,7 @@ func NewServer(opts ServerOptions) *Server {
 	api := humachi.New(router, humaCfg)
 
 	registerHealthRoutes(api, opts.Pinger, logger)
+	registerPublicLocalizationRoutes(api, opts, logger)
 
 	return &Server{
 		Router: router,

@@ -10,10 +10,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/raffsalvetti/odontobit/services/api/internal/modules/loc/br"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/config"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/db"
 	platformhttp "github.com/raffsalvetti/odontobit/services/api/internal/platform/http"
+	"github.com/raffsalvetti/odontobit/services/api/internal/platform/localization"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/logging"
+	"github.com/raffsalvetti/odontobit/services/api/internal/platform/ratelimit"
 	localstorage "github.com/raffsalvetti/odontobit/services/api/internal/platform/storage/local"
 )
 
@@ -49,11 +52,18 @@ func run(logger *slog.Logger) error {
 		devStorageHandler = storageClient.Handler()
 	}
 
+	locRegistry := localization.NewRegistry()
+	locRegistry.Register(br.NewPack())
+
+	rateLimiter := ratelimit.NewMemoryLimiter(nil)
+
 	srv := platformhttp.NewServer(platformhttp.ServerOptions{
-		Logger:             logger,
-		Pinger:             pool,
-		CORSAllowedOrigins: cfg.CORSAllowedOrigins,
-		DevStorageHandler:  devStorageHandler,
+		Logger:               logger,
+		Pinger:               pool,
+		CORSAllowedOrigins:   cfg.CORSAllowedOrigins,
+		DevStorageHandler:    devStorageHandler,
+		LocalizationRegistry: locRegistry,
+		RateLimiter:          rateLimiter,
 	})
 
 	httpServer := &http.Server{

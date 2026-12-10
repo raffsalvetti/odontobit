@@ -1,5 +1,202 @@
 components:
   schemas:
+    AddressSchemaMetadata:
+      additionalProperties: false
+      properties:
+        district_visible:
+          description: Indica se o campo bairro/distrito é exibido na UI.
+          type: boolean
+        fallback_postal_code_label:
+          description: Rótulo padrão do código postal.
+          type: string
+        fallback_state_label:
+          description: Rótulo padrão do estado/província.
+          type: string
+        postal_code_label_key:
+          description: Chave i18n (.arb) do código postal.
+          type: string
+        postal_code_mask:
+          description: Máscara opcional do código postal.
+          type: string
+        state_label_key:
+          description: Chave i18n (.arb) do estado/província.
+          type: string
+        supports_postal_lookup:
+          description: Derivado dinamicamente se o pacote implementa PostalLookupProvider.
+          type: boolean
+      required:
+        - postal_code_label_key
+        - fallback_postal_code_label
+        - supports_postal_lookup
+        - state_label_key
+        - fallback_state_label
+        - district_visible
+      type: object
+    CapabilitiesMetadata:
+      additionalProperties: false
+      properties:
+        controlled_prescription:
+          description: Indica se o pacote implementa ControlledPrescriptionProvider.
+          type: boolean
+        postal_lookup:
+          description: Indica se o pacote implementa PostalLookupProvider.
+          type: boolean
+        reference_catalog_systems:
+          description: "Catálogos oficiais de procedimentos suportados (ex.: TUSS)."
+          items:
+            type: string
+          type: array
+        tax_exports:
+          description: Códigos de exportações fiscais derivados de TaxExportProvider.
+          items:
+            type: string
+          type: array
+      required:
+        - postal_lookup
+        - controlled_prescription
+        - reference_catalog_systems
+        - tax_exports
+      type: object
+    ClientLocalizationMetadata:
+      additionalProperties: false
+      properties:
+        address_schema:
+          $ref: "#/components/schemas/AddressSchemaMetadata"
+          description: Esquema de endereço postal e suporte a lookup.
+        capabilities:
+          $ref: "#/components/schemas/CapabilitiesMetadata"
+          description: Capacidades dinâmicas derivadas por type assertion ISP.
+        clinic_tax_id_types:
+          description: Tipos de documentos fiscais de clínica por entity_type.
+          items:
+            $ref: "#/components/schemas/ClinicTaxIDTypeSpec"
+          type: array
+        compliance:
+          $ref: "#/components/schemas/CompliancePolicy"
+          description: Políticas legais e de retenção da jurisdição.
+        country_code:
+          description: Código ISO 3166-1 alpha-2 ou GENERIC.
+          type: string
+        currency_code:
+          description: Código de moeda padrão ISO 4217.
+          type: string
+        currency_minor_units:
+          description: Casas decimais ISO 4217 da moeda padrão.
+          format: int64
+          type: integer
+        default_timezone:
+          description: Fuso horário IANA padrão do país.
+          type: string
+        extra_clinic_fields:
+          description: Campos adicionais declarativos de clínica por entity_type.
+          items:
+            $ref: "#/components/schemas/ExtraClinicFieldSpec"
+          type: array
+        is_generic_fallback:
+          description: Indica se o pacote ativo é o fallback GENERIC.
+          type: boolean
+        license_schema:
+          $ref: "#/components/schemas/LicenseSchemaMetadata"
+          description: Esquema de validação/exibição de licença de conselho.
+        locale:
+          description: Locale efetivo BCP 47 dos metadados.
+          type: string
+        module_code:
+          description: Código do módulo MOD-LOC-<ISO> ou vazio para GENERIC.
+          type: string
+        paper_sizes:
+          description: Tamanhos de papel suportados.
+          items:
+            type: string
+          type: array
+        payment_methods:
+          description: Meios de pagamento locais suportados.
+          items:
+            $ref: "#/components/schemas/PaymentMethodSpec"
+          type: array
+        person_document_types:
+          description: Tipos de documentos pessoais suportados.
+          items:
+            $ref: "#/components/schemas/PersonDocumentTypeSpec"
+          type: array
+        supported_locales:
+          description: Locales BCP 47 suportados pelo pacote.
+          items:
+            type: string
+          type: array
+        tooth_notation:
+          description: Notação de exibição/impressão do odontograma.
+          type: string
+      required:
+        - country_code
+        - module_code
+        - is_generic_fallback
+        - locale
+        - supported_locales
+        - currency_code
+        - currency_minor_units
+        - default_timezone
+        - paper_sizes
+        - tooth_notation
+        - person_document_types
+        - clinic_tax_id_types
+        - license_schema
+        - address_schema
+        - extra_clinic_fields
+        - payment_methods
+        - compliance
+        - capabilities
+      type: object
+    ClinicTaxIDTypeSpec:
+      additionalProperties: false
+      properties:
+        code:
+          description: "Código canônico do documento fiscal (ex.: CPF, CNPJ)."
+          type: string
+        entity_type:
+          description: Tipo de entidade aplicável (INDIVIDUAL ou ORGANIZATION).
+          type: string
+        fallback_label:
+          description: Rótulo padrão de fallback.
+          type: string
+        label_key:
+          description: Chave i18n (.arb) do rótulo.
+          type: string
+        mask:
+          description: Máscara declarativa opcional para preenchimento na UI.
+          type: string
+        pattern:
+          description: Expressão regular opcional de pré-validação.
+          type: string
+      required:
+        - code
+        - entity_type
+        - label_key
+        - fallback_label
+      type: object
+    CompliancePolicy:
+      additionalProperties: false
+      properties:
+        age_of_majority:
+          description: Idade de maioridade civil na jurisdição.
+          format: int64
+          type: integer
+        privacy_framework:
+          description: "Arcabouço regulatório de privacidade (ex.: LGPD, GENERIC)."
+          type: string
+        requires_license_on_clinical_docs:
+          description: Indica se documentos clínicos exigem licença de conselho ativa.
+          type: boolean
+        retention_years:
+          description: Prazo mínimo legal de guarda de prontuários em anos.
+          format: int64
+          type: integer
+      required:
+        - retention_years
+        - age_of_majority
+        - privacy_framework
+        - requires_license_on_clinical_docs
+      type: object
     ErrorDetail:
       additionalProperties: false
       properties:
@@ -11,6 +208,44 @@ components:
           type: string
         value:
           description: The value at the given location
+      type: object
+    ExtraClinicFieldSpec:
+      additionalProperties: false
+      properties:
+        entity_types:
+          description: Tipos de entidade aplicáveis (INDIVIDUAL, ORGANIZATION).
+          items:
+            type: string
+          type: array
+        fallback_label:
+          description: Rótulo padrão de fallback.
+          type: string
+        key:
+          description: Chave oficial aceita em country_metadata_json.
+          type: string
+        label_key:
+          description: Chave i18n (.arb) do rótulo.
+          type: string
+        options:
+          description: Opções válidas quando type=enum.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        required:
+          description: Indica se o campo é obrigatório.
+          type: boolean
+        type:
+          description: "Tipo de dado do campo (ex.: string, enum)."
+          type: string
+      required:
+        - key
+        - type
+        - label_key
+        - fallback_label
+        - entity_types
+        - required
       type: object
     HealthResponseBody:
       additionalProperties: false
@@ -29,6 +264,88 @@ components:
           type: string
       required:
         - status
+      type: object
+    LicenseSchemaMetadata:
+      additionalProperties: false
+      properties:
+        allowed_regions:
+          description: Lista fechada de regiões/UFs válidas, ou vazia quando livre.
+          items:
+            type: string
+          type: array
+        authority_default:
+          description: "Autoridade ou conselho de classe padrão (ex.: CRO)."
+          type: string
+        authority_label_key:
+          description: Chave i18n (.arb) da autoridade.
+          type: string
+        fallback_authority_label:
+          description: Rótulo padrão da autoridade.
+          type: string
+        fallback_region_label:
+          description: Rótulo padrão da região/UF.
+          type: string
+        region_label_key:
+          description: Chave i18n (.arb) da região/UF.
+          type: string
+        region_required:
+          description: Indica se a região/UF é obrigatória.
+          type: boolean
+      required:
+        - authority_default
+        - authority_label_key
+        - fallback_authority_label
+        - region_required
+        - region_label_key
+        - fallback_region_label
+        - allowed_regions
+      type: object
+    PaymentMethodSpec:
+      additionalProperties: false
+      properties:
+        code:
+          description: Código canônico do meio de pagamento.
+          type: string
+        fallback_label:
+          description: Rótulo padrão de fallback.
+          type: string
+        label_key:
+          description: Chave i18n (.arb) do rótulo localizado.
+          type: string
+      required:
+        - code
+        - label_key
+        - fallback_label
+      type: object
+    PersonDocumentTypeSpec:
+      additionalProperties: false
+      properties:
+        code:
+          description: "Código canônico do documento (ex.: CPF, PASSPORT)."
+          type: string
+        fallback_label:
+          description: Rótulo padrão de fallback.
+          type: string
+        is_default:
+          description: Indica se é o tipo de documento padrão.
+          type: boolean
+        label_key:
+          description: Chave i18n (.arb) do rótulo.
+          type: string
+        mask:
+          description: Máscara declarativa opcional para preenchimento na UI.
+          type: string
+        pattern:
+          description: Expressão regular opcional de pré-validação.
+          type: string
+        requires_issuing_country:
+          description: Indica se exige país emissor ISO 3166-1 alpha-2.
+          type: boolean
+      required:
+        - code
+        - label_key
+        - fallback_label
+        - is_default
       type: object
     ProblemDetail:
       additionalProperties: false
@@ -53,6 +370,17 @@ components:
           type:
             - array
             - "null"
+        field:
+          description: Campo afetado em erros de validação de domínio/localização.
+          type: string
+        params:
+          additionalProperties:
+            type: string
+          description: Parâmetros estruturados auxiliares para tradução no cliente.
+          type: object
+        reason_code:
+          description: Código estruturado traduzível do motivo da falha.
+          type: string
         request_id:
           description: Identificador de correlação da requisição.
           type: string
@@ -73,6 +401,24 @@ components:
         - detail
         - code
         - request_id
+      type: object
+    PublicLocalizationCountriesResponseBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/PublicLocalizationCountriesResponseBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          description: Lista tipada dos pacotes de localização disponíveis em memória.
+          items:
+            $ref: "#/components/schemas/ClientLocalizationMetadata"
+          type: array
+      required:
+        - items
       type: object
 info:
   title: OdontoBit API
@@ -99,6 +445,34 @@ paths:
       summary: Liveness probe
       tags:
         - Health
+  /public/v1/localization/countries:
+    get:
+      description: Retorna os metadados tipados dos pacotes de localização registrados em memória (GENERIC e MOD-LOC-<ISO>) sem exigir login.
+      operationId: list-public-localization-countries
+      parameters:
+        - description: Idioma preferido em formato BCP 47 opcional para localização dos metadados.
+          explode: false
+          in: query
+          name: locale
+          schema:
+            description: Idioma preferido em formato BCP 47 opcional para localização dos metadados.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicLocalizationCountriesResponseBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      summary: Lista pacotes de localização disponíveis
+      tags:
+        - Localization
   /readyz:
     get:
       description: Verifica se o services/api possui conectividade ativa com o PostgreSQL.
