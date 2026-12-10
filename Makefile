@@ -5,7 +5,7 @@ ENV_FILE := $(if $(wildcard .env.local),.env.local,.env.example)
 API_DIR := services/api
 MIGRATIONS_DIR := $(API_DIR)/migrations
 
-.PHONY: help up down db-migrate db-migrate-down api-run sqlc lint test openapi-gen openapi-check docs-check
+.PHONY: help up down db-migrate db-migrate-down api-run sqlc lint test openapi-gen openapi-check docs-check skills-check verify
 
 help: ## Lista os alvos disponíveis do Makefile
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -45,3 +45,11 @@ openapi-check: ## Verifica se docs/api/openapi.yaml está sincronizado com o có
 
 docs-check: ## Executa o validador estrito da documentação em docs/
 	python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict
+
+skills-check: ## Valida todas as skills em .agents/skills/ e executa seus testes unitários
+	python3 .agents/skills/criador-skills-odontobit/scripts/validar_skill.py --all --strict
+	python3 -B -m unittest discover -s .agents/skills/especificacao-odontobit/tests -p "test_*.py" -v
+	python3 -B -m unittest discover -s .agents/skills/criador-skills-odontobit/tests -p "test_*.py" -v
+	python3 -B -m unittest discover -s .agents/skills/execucao-fatia-odontobit/tests -p "test_*.py" -v
+
+verify: docs-check skills-check sqlc lint test openapi-check ## Executa bateria completa de verificação local (docs, skills e backend Go)
