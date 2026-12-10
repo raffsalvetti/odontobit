@@ -54,6 +54,35 @@ type ControlledPrescriptionProvider interface {
 
 // DeriveCapabilities inspeciona dinamicamente via type assertion quais interfaces ISP opcionais
 // o CountryPack implementa, evitando hardcode de capacidades em ClientLocalizationMetadata (ADR-0008).
-func DeriveCapabilities(_ CountryPack, _ []string) CapabilitiesMetadata {
-	return CapabilitiesMetadata{}
+func DeriveCapabilities(pack CountryPack, referenceCatalogSystems []string) CapabilitiesMetadata {
+	catalogs := make([]string, len(referenceCatalogSystems))
+	copy(catalogs, referenceCatalogSystems)
+
+	taxExports := make([]string, 0)
+
+	var (
+		hasPostalLookup bool
+		hasControlled   bool
+	)
+
+	if pack != nil {
+		_, hasPostalLookup = pack.(PostalLookupProvider)
+		_, hasControlled = pack.(ControlledPrescriptionProvider)
+		if provider, ok := pack.(TaxExportProvider); ok {
+			specs := provider.SupportedTaxExports()
+			taxExports = make([]string, 0, len(specs))
+			for _, spec := range specs {
+				if spec.Code != "" {
+					taxExports = append(taxExports, spec.Code)
+				}
+			}
+		}
+	}
+
+	return CapabilitiesMetadata{
+		PostalLookup:            hasPostalLookup,
+		ControlledPrescription:  hasControlled,
+		ReferenceCatalogSystems: catalogs,
+		TaxExports:              taxExports,
+	}
 }

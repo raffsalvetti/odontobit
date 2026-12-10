@@ -1,12 +1,16 @@
 package br
 
 import (
-	"errors"
-
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/localization"
 )
 
-var errNotImplemented = errors.New("not implemented")
+const (
+	moduleCodeBR      = "MOD-LOC-BR"
+	countryCodeBR     = "BR"
+	defaultLocaleBR   = "pt-BR"
+	defaultCurrencyBR = "BRL"
+	defaultTimezoneBR = "America/Sao_Paulo"
+)
 
 // Pack implementa o contrato localization.CountryPack para o módulo MOD-LOC-BR (Brasil).
 type Pack struct{}
@@ -16,70 +20,92 @@ func NewPack() *Pack {
 	return &Pack{}
 }
 
+// ModuleCode retorna o código oficial do módulo de localização do Brasil.
 func (p *Pack) ModuleCode() string {
-	return ""
+	return moduleCodeBR
 }
 
+// CountryCode retorna o código ISO 3166-1 alpha-2 do Brasil.
 func (p *Pack) CountryCode() string {
-	return ""
+	return countryCodeBR
 }
 
+// DefaultLocale retorna o locale BCP 47 padrão do Brasil.
 func (p *Pack) DefaultLocale() string {
-	return ""
+	return defaultLocaleBR
 }
 
+// SupportedLocales retorna os locales BCP 47 suportados pelo MOD-LOC-BR.
 func (p *Pack) SupportedLocales() []string {
-	return nil
+	return []string{defaultLocaleBR}
 }
 
+// DefaultCurrency retorna a moeda ISO 4217 padrão do Brasil.
 func (p *Pack) DefaultCurrency() string {
-	return ""
+	return defaultCurrencyBR
 }
 
+// DefaultTimezone retorna o fuso horário IANA padrão do Brasil.
 func (p *Pack) DefaultTimezone() string {
-	return ""
+	return defaultTimezoneBR
 }
 
+// SupportedPaperSizes retorna os formatos de papel suportados no MOD-LOC-BR (ADR-0005, ADR-0008).
 func (p *Pack) SupportedPaperSizes() []localization.PaperSize {
-	return nil
+	return []localization.PaperSize{
+		localization.PaperSizeA4,
+		localization.PaperSizeA5,
+		localization.PaperSizeLetterhead,
+	}
 }
 
+// ToothNotation retorna a notação FDI utilizada no Brasil.
 func (p *Pack) ToothNotation() localization.ToothNotation {
-	return ""
+	return localization.ToothNotationFDI
 }
 
-func (p *Pack) ValidatePersonDocument(_, _ string) (localization.NormalizedDocument, error) {
-	return localization.NormalizedDocument{}, errNotImplemented
-}
-
-func (p *Pack) ValidateClinicTaxID(_, _, _ string) (localization.NormalizedDocument, error) {
-	return localization.NormalizedDocument{}, errNotImplemented
-}
-
-func (p *Pack) ValidateProfessionalLicense(_ localization.ProfessionalLicense) (localization.NormalizedLicense, error) {
-	return localization.NormalizedLicense{}, errNotImplemented
-}
-
-func (p *Pack) ValidateAddress(_ localization.Address) (localization.Address, error) {
-	return localization.Address{}, errNotImplemented
-}
-
-func (p *Pack) ValidateClinicMetadata(_ map[string]any) (map[string]any, error) {
-	return nil, errNotImplemented
-}
-
-func (p *Pack) FormatDocument(_, _ string) string {
-	return ""
-}
-
+// SupportedPaymentMethods retorna os meios de pagamento locais suportados no Brasil.
 func (p *Pack) SupportedPaymentMethods() []localization.PaymentMethodSpec {
-	return nil
+	return []localization.PaymentMethodSpec{
+		{
+			Code:          "CASH",
+			LabelKey:      "fin.payment.cash",
+			FallbackLabel: "Dinheiro",
+		},
+		{
+			Code:          "PIX",
+			LabelKey:      "loc.br.payment.pix",
+			FallbackLabel: "PIX",
+		},
+		{
+			Code:          "BOLETO",
+			LabelKey:      "loc.br.payment.boleto",
+			FallbackLabel: "Boleto",
+		},
+		{
+			Code:          "CREDIT_CARD",
+			LabelKey:      "fin.payment.credit_card",
+			FallbackLabel: "Cartão de Crédito",
+		},
+		{
+			Code:          "DEBIT_CARD",
+			LabelKey:      "fin.payment.debit_card",
+			FallbackLabel: "Cartão de Débito",
+		},
+		{
+			Code:          "BANK_TRANSFER",
+			LabelKey:      "fin.payment.bank_transfer",
+			FallbackLabel: "Transferência Bancária",
+		},
+	}
 }
 
+// CompliancePolicy retorna a política legal e regulatória brasileira (CFO 20 anos, maioridade 18, LGPD).
 func (p *Pack) CompliancePolicy() localization.CompliancePolicy {
-	return localization.CompliancePolicy{}
-}
-
-func (p *Pack) ClientMetadata(_ string) localization.ClientLocalizationMetadata {
-	return localization.ClientLocalizationMetadata{}
+	return localization.CompliancePolicy{
+		RetentionYears:                20,
+		AgeOfMajority:                 18,
+		PrivacyFramework:              "LGPD",
+		RequiresLicenseOnClinicalDocs: true,
+	}
 }

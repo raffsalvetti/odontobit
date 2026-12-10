@@ -22,7 +22,7 @@ const (
 	errorBaseURI   = "https://api.odontobit.com/errors/"
 	problemCT      = "application/problem+json"
 	headerReqID    = "X-Request-Id"
-	corsExposeHdrs = "ETag, X-Request-Id"
+	corsExposeHdrs = "ETag, X-Request-Id, Retry-After"
 	corsAllowHdrs  = "Authorization, Content-Type, X-Session-Id, X-Unit-Id, Idempotency-Key, If-Match, X-Request-Id"
 	corsAllowMeths = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
 )
@@ -108,6 +108,16 @@ func configureHumaErrors() {
 }
 
 func buildProblemFromHuma(ctx context.Context, status int, msg string, errs ...error) huma.StatusError {
+	for _, err := range errs {
+		if err == nil {
+			continue
+		}
+		var valErr *localization.ValidationError
+		if errors.As(err, &valErr) {
+			return MapLocalizationError(ctx, valErr)
+		}
+	}
+
 	var details []*huma.ErrorDetail
 	for _, err := range errs {
 		if err == nil {

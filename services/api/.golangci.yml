@@ -133,6 +133,15 @@ linters:
             - pkg: "github.com/raffsalvetti/odontobit/services/api/internal/modules/loc"
               desc: "Módulos de domínio nunca devem importar pacotes MOD-LOC-<ISO> (internal/modules/loc/...); use internal/platform/localization (ADR-0008)."
 
+        platform_boundaries:
+          list-mode: lax
+          files:
+            - "**/internal/platform/**/*.go"
+            - "!$test"
+          deny:
+            - pkg: "github.com/raffsalvetti/odontobit/services/api/internal/modules/loc"
+              desc: "A plataforma nunca deve importar pacotes MOD-LOC-<ISO> (internal/modules/loc/...); pacotes de país são registrados exclusivamente em cmd/api (ADR-0008)."
+
   exclusions:
     generated: lax
     rules:
