@@ -23,7 +23,7 @@
 ### Recorte Exato do PR
 - **Entra nesta fatia:**
   - **Backend Go (`services/api/` — sem novas migrations):**
-    - Extensão da interface `internal/platform/idp.AdminClient` (adaptador Identity Platform / Firebase Auth Emulator usando `net/http` stdlib — **zero novas dependências em `services/api/go.mod`** — + fake determinístico *in-memory*) com `VerifyPasswordResetCode(ctx, oobCode)` e `ConfirmPasswordReset(ctx, oobCode, newPassword)` sobre a Identity Toolkit REST API (`accounts:resetPassword`), complementando `PasswordResetLinkWithSettings` e `RevokeRefreshTokens` já entregues nas fatias `03-US-01-01a` e `04-US-02-04a`, e extensão de `internal/platform/config/config.go` + `.env.example` com `APP_MANAGER_BASE_URL` e `FIREBASE_WEB_API_KEY` (com validação *fail-fast* de `FIREBASE_WEB_API_KEY` quando `APP_ENV != "local"` e valor default não vazio quando `FIREBASE_AUTH_EMULATOR_HOST` estiver ativo em `APP_ENV=local`, pois a Identity Toolkit REST API no emulador exige `?key=<non-empty>`).
+    - Extensão da interface `internal/platform/idp.AdminClient` (adaptador Identity Platform / Firebase Auth Emulator usando `net/http` stdlib — **zero novas dependências em `services/api/go.mod`** — + fake determinístico *in-memory*) com `VerifyPasswordResetCode(ctx, oobCode)` e `ConfirmPasswordReset(ctx, oobCode, newPassword)` sobre a Identity Toolkit REST API (`accounts:resetPassword`), complementando `PasswordResetLinkWithSettings` e `RevokeRefreshTokens` já entregues nas fatias `03-US-01-01a` e `04-US-02-04a`, e extensão de `internal/platform/config/config.go` + `.env.example` com `APP_MANAGER_BASE_URL` (normalizando barra final) e `FIREBASE_WEB_API_KEY` (com validação *fail-fast* de `FIREBASE_WEB_API_KEY` avaliada **após** as checagens `ErrUnsafeLocalCfg` quando `APP_ENV != "local"`, valor default não vazio quando `FIREBASE_AUTH_EMULATOR_HOST` estiver ativo em `APP_ENV=local`, pois a Identity Toolkit REST API no emulador exige `?key=<non-empty>`, e **atualização expressamente autorizada** de `baseProductionEnv()` em `services/api/internal/platform/config/config_test.go`). Todas as rotas públicas desta fatia devem ser registradas incondicionalmente em `platformhttp.NewServer` (tolerando dependências `nil` quando `cmd/openapi-gen` invoca `ServerOptions{}`), e cada disparo de e-mail via `tasks.Enqueuer` deve usar `IdempotencyKey` único por solicitação (UUID).
     - Endpoint público Huma v2 `POST /public/v1/auth/password-reset` (exportado em `docs/api/openapi.yaml`):
       - Rate limiting via `LayeredLimiter` por IP/sub-rede **e** por hash `SHA-256` do e-mail normalizado avaliado **antes** de qualquer consulta ao banco (`429 RATE_LIMIT_EXCEEDED` + `Retry-After`).
       - Resolução restrita (*read-only*) de `(tenant_id, default_unit_id, user_id, full_name, role_code, firebase_uid, status, locale_efetivo)` no pool de controle `odontobit_provisioner` (mesmo padrão de `POST /internal/v1/audit/auth-events`, zero acesso a `user_sessions` ou tabelas clínicas/financeiras).
@@ -168,7 +168,7 @@ Funcionalidade: Fluxo dedicado de recuperação de senha ("Esqueci minha senha")
   Regra: Confirmação da redefinição (POST /public/v1/auth/password-reset/confirm) — uso único, política do tenant, revogação total e RLS
 
     @http-contract @integration-db @security
-    Esquema do Cenário: CA-06 — Confirmação válida (ACTIVE e READ_ONLY) consome oob_code, atualiza password_changed_at, revoga todas as sessões, audita e envia alerta
+    Esquema do Cenário: CA-06 — Confirmação válida (ACTIVE, GRACE_PERIOD e READ_ONLY) consome oob_code, atualiza password_changed_at, revoga todas as sessões, audita e envia alerta
       Dado um tenant "<status_tenant>" com "password_expiration_days = 90" e um usuário "ACTIVE" com senha vencida ("password_changed_at" há 120 dias) e duas sessões ativas ("sess-1" e "sess-2") em "user_sessions"
       E um "oob_code = valid-oob-001" ativo no Identity Platform associado ao e-mail do usuário
       Quando o cliente envia POST para "/public/v1/auth/password-reset/confirm" com "oob_code = valid-oob-001" e uma "new_password" compatível com "tenants.password_policy_json" no body JSON
@@ -180,6 +180,7 @@ Funcionalidade: Fluxo dedicado de recuperação de senha ("Esqueci minha senha")
       Exemplos:
         | status_tenant |
         | ACTIVE        |
+        | GRACE_PERIOD  |
         | READ_ONLY     |
 
     @http-contract @security
@@ -299,6 +300,13 @@ Funcionalidade: Fluxo dedicado de recuperação de senha ("Esqueci minha senha")
         | largura |
         | 360     |
         | 1280    |
+
+    @unit @security
+    Cenário: CA-18 — Configuração fail-fast de FIREBASE_WEB_API_KEY/APP_MANAGER_BASE_URL e cliente HTTP accounts:resetPassword funcionam deterministicamente
+      Dado a função "config.LoadFromEnv" e o adaptador "idp" conectado a um servidor HTTP de teste "httptest.Server" simulando a Identity Toolkit REST API "accounts:resetPassword"
+      Quando valido a configuração em "production" sem "FIREBASE_WEB_API_KEY", em "local" com "FIREBASE_AUTH_EMULATOR_HOST" (default não vazio) e com "APP_MANAGER_BASE_URL" terminando em barra, e executo "VerifyPasswordResetCode" e "ConfirmPasswordReset" no adaptador HTTP real
+      Então "config.LoadFromEnv" deve falhar fora de "local" sem "FIREBASE_WEB_API_KEY", preencher chave default não vazia sob o emulador em "local" e normalizar "APP_MANAGER_BASE_URL" sem barra final
+      E o adaptador HTTP deve rotear corretamente entre emulador e produção enviando "oobCode"/"newPassword" no corpo JSON e mapeando "INVALID_OOB_CODE" e "EXPIRED_OOB_CODE" para o erro tipado de token inválido
 ```
 
 ---
@@ -306,7 +314,7 @@ Funcionalidade: Fluxo dedicado de recuperação de senha ("Esqueci minha senha")
 ## 5. Definition of Done (DoD) e Evidência do Agente
 
 ### Verificação Automatizada
-- [ ] Todos os cenários `CA-01..CA-17` implementados 1-para-1 como testes automatizados (ciclo *Contract → Red → Green* sem `t.Skip`/`skip: true` nem enfraquecimento de asserções), usando PostgreSQL real via `testcontainers-go` nos testes `@integration-db` e `flutter_test` nos testes `@widget`/`@unit`.
+- [ ] Todos os cenários `CA-01..CA-18` implementados 1-para-1 como testes automatizados (ciclo *Contract → Red → Green* sem `t.Skip`/`skip: true` nem enfraquecimento de asserções), usando PostgreSQL real via `testcontainers-go` nos testes `@integration-db` e `flutter_test` nos testes `@widget`/`@unit`.
 - [ ] Zero novas migrations adicionadas em `services/api/migrations/`; privilégio mínimo de `odontobit_provisioner` preservado (sem acesso a `user_sessions`, `rate_limit_buckets` ou tabelas clínicas).
 - [ ] `services/api/`: `sqlc generate && sqlc vet`, `golangci-lint run`, `go test -race ./...` e `go run ./cmd/openapi-gen --check` passam com saída `0`.
 - [ ] `apps/manager/`: `<meta name="referrer" content="no-referrer">` incluído em `apps/manager/web/index.html`; cliente Dart regenerado exclusivamente em `lib/generated/` via `dart run swagger_parser && dart run build_runner build --delete-conflicting-outputs` (sem edições manuais); `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, `flutter analyze --fatal-infos lib/app lib/core lib/features` e `flutter test` passam com saída `0`; `avoid_print: error` mantido ativo.
@@ -314,7 +322,7 @@ Funcionalidade: Fluxo dedicado de recuperação de senha ("Esqueci minha senha")
 
 ### Evidência Obrigatória no Resumo do PR
 - [ ] Resumo do diff de contrato em `docs/api/openapi.yaml` (rotas `POST /public/v1/auth/password-reset` e `POST /public/v1/auth/password-reset/confirm`, código `400 PASSWORD_RESET_TOKEN_INVALID`) e arquivos regenerados em `apps/manager/lib/generated/`.
-- [ ] Tabela `CA-01..CA-17` → arquivo e nome exato do teste em `services/api/` e `apps/manager/test/` (confirmando *Red* antes da lógica e *Green* ao final).
+- [ ] Tabela `CA-01..CA-18` → arquivo e nome exato do teste em `services/api/` e `apps/manager/test/` (confirmando *Red* antes da lógica e *Green* ao final).
 - [ ] Log resumido dos comandos Go, Flutter e validador de especificação com saída `0`.
 - [ ] **Guia de Revisão Go (HITL)** conforme Seção 6 de [services/api/AGENTS.md](../../../services/api/AGENTS.md).
 
@@ -328,4 +336,4 @@ Funcionalidade: Fluxo dedicado de recuperação de senha ("Esqueci minha senha")
   1. abrir `/login`, clicar em *"Esqueci minha senha"* → solicitar redefinição para um usuário local → abrir o e-mail no **Mailpit** (`http://localhost:8025`);
   2. clicar no link `/auth/reset-password?oobCode=...`, tentar uma senha fraca (confirmar `422` mantendo o link funcional) e depois definir uma senha forte (confirmar `204`, e-mail de notificação no Mailpit e revogação imediata da sessão antiga);
   3. tentar reutilizar o mesmo link `/auth/reset-password?oobCode=...` e confirmar `400 PASSWORD_RESET_TOKEN_INVALID` com botão para solicitar novo link.
-- [ ] Conferir na tabela de rastreabilidade do PR que todos os `CA-01..CA-17` possuem teste correspondente sem `t.Skip`/`skip: true` e revisar o **Guia de Revisão Go (HITL)**.
+- [ ] Conferir na tabela de rastreabilidade do PR que todos os `CA-01..CA-18` possuem teste correspondente sem `t.Skip`/`skip: true` e revisar o **Guia de Revisão Go (HITL)**.

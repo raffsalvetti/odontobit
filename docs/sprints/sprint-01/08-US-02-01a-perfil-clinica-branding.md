@@ -30,7 +30,7 @@
     - `PUT /api/v1/clinic/profile` (`core:clinic:edit`): exige concorrência otimista (`If-Match: "v<int>"` → `412 CONCURRENT_MODIFICATION`), resolve o `CountryPack` efetivo via `localization.Registry.Resolve(coalesce(unit, tenant), enabledModules)`, valida e normaliza `tax_id` (conforme `entity_type`), `address` e `country_metadata` (`MOD-LOC-BR`: CPF/CNPJ, CEP/UF e chaves `cnes`, `cro_cl`, `municipal_reg`, `state_reg`, `tax_regime`, `ibge_city_code`; `GENERIC`: validação estrutural neutra), aplica preservação pós-troca regional (`RN-LOC-004` — não bloqueia edição de outros campos quando o documento **ou o endereço** legado não foi alterado), valida `technical_director_user_id` contra usuário `ACTIVE` e dentista com licença válida no mesmo tenant (`RN-CLI-003`), grava trilha *append-only* em `audit_logs` (`before_state_json`/`after_state_json`) e mantém documentos históricos intactos (`RN-CLI-001`).
     - **Upload seguro em 2 fases de logomarca (`PNG`/`JPEG` até `2 MiB`, sem `SVG` — `ADR-0005`, `RF-CLI-003`, `RN-MOD-005`):**
       - `POST /api/v1/clinic/logo/upload-url` (`core:clinic:edit`): valida `variant` (`PRIMARY` | `MONOCHROME`), `content_type` (`image/png` | `image/jpeg` — rejeitando `image/svg+xml` e demais MIMEs com `422 VALIDATION_ERROR`), tamanho máximo (`2 MiB`) e cota `max_storage_bytes` (`403 PLAN_LIMIT_EXCEEDED` considerando delta líquido contra `logo_size_bytes`/`logo_mono_size_bytes`), emitindo Signed URL V4 temporária para `staging/{tenant_id}/{upload_id}` via `internal/platform/storage.Client.PresignUpload` (GCS em produção / `storage/local` HMAC em `APP_ENV=local`).
-      - `POST /api/v1/clinic/logo/confirm` (`core:clinic:edit` + `If-Match`, exigindo `upload_id` em formato `uuid` no DTO Huma v2 contra *path traversal*): verifica existência e tamanho real em `staging/{tenant_id}/{upload_id}` via `Stat`/`Get`, valida *magic bytes*/MIME real (`image/png` ou `image/jpeg`), checa dimensões máximas contra *image bombs* via **`image.DecodeConfig` antes de `image.Decode`** (teto explícito: **`4096×4096` px / `16 MP`**) e integridade de decodificação usando apenas a stdlib Go (`image/png`, `image/jpeg` — **zero nova dependência em `services/api/go.mod`**), revalida cota `max_storage_bytes` atomicamente dentro de `WithTenantTx`, promove o ativo via `Put` para `tenants/{tenant_id}/branding/...`, remove o objeto em `staging/` e o ativo anterior substituído via `Delete`, atualiza `clinic_profiles.logo_gcs_path` + `logo_size_bytes` (ou `logo_mono_gcs_path` + `logo_mono_size_bytes`) + `version` e `tenants.storage_used_bytes` pelo delta líquido (`GREATEST(0, storage_used_bytes + delta)`), grava auditoria e devolve Signed URL temporária via `PresignDownload` + novo `ETag`.
+      - `POST /api/v1/clinic/logo/confirm` (`core:clinic:edit` + `If-Match`, exigindo `upload_id` em formato `uuid` no DTO Huma v2 contra *path traversal*): verifica existência e tamanho real `<= 2 MiB` em `staging/{tenant_id}/{upload_id}` via `Stat`/`Get` (rejeitando `> 2 MiB` com `422 VALIDATION_ERROR` e limpando `staging/`), valida *magic bytes*/MIME real (`image/png` ou `image/jpeg`), checa dimensões máximas contra *image bombs* via **`image.DecodeConfig` antes de `image.Decode`** (teto explícito: **`4096×4096` px / `16 MP`**) e integridade de decodificação usando apenas a stdlib Go (`image/png`, `image/jpeg` — **zero nova dependência em `services/api/go.mod`**), valida `If-Match`/versão e revalida cota `max_storage_bytes` pelo delta líquido atomicamente dentro de `WithTenantTx` antes de promover, promove o ativo via `Put` para `tenants/{tenant_id}/branding/...`, atualiza `clinic_profiles.logo_gcs_path` + `logo_size_bytes` (ou `logo_mono_gcs_path` + `logo_mono_size_bytes`) + `version` e `tenants.storage_used_bytes` pelo delta líquido (`GREATEST(0, storage_used_bytes + delta)`), grava auditoria e somente após commit remove o objeto em `staging/` e o ativo anterior substituído via `Delete`, devolvendo Signed URL temporária via `PresignDownload` + novo `ETag`. Todas as rotas `/api/v1/clinic/*` desta fatia devem ser registradas incondicionalmente em `platformhttp.NewServer` (tolerando dependências `nil` quando `cmd/openapi-gen` invoca `ServerOptions{}`).
     - Regeneração do contrato `docs/api/openapi.yaml` via `cmd/openapi-gen` e do cliente Dart em `apps/manager/lib/generated/` via `swagger_parser`.
   - **Frontend Flutter (`apps/manager/lib/features/clinic/` + `apps/manager/pubspec.yaml`):**
     - **Dependência justificada (`AGENTS.md §5`, `ADR-0006`):** adição explícita do plugin oficial **`file_selector`** em `apps/manager/pubspec.yaml` para seleção portável de arquivos (`PNG`/`JPEG`) operando exclusivamente sobre **`XFile`** (`readAsBytes()` / `openRead()`, **proibido** usar `File(path)` de `dart:io`), enviando bytes/stream diretamente para a Signed URL com validação de tipo/tamanho no cliente (UX) e no servidor (segurança). **Nenhuma** dependência de SVG (`flutter_svg`) é adicionada.
@@ -154,6 +154,7 @@ Funcionalidade: Cadastro institucional da clínica, validação por CountryPack 
         | dentista_ativo_com_cro_sp_12345         | 200    | true   |
         | nulo                                    | 200    | false  |
         | recepcionista_ativo_nao_dentista        | 422    | false  |
+        | dentista_ativo_sem_licenca_valida       | 422    | false  |
         | dentista_inativo_com_cro_sp_99999       | 422    | false  |
 
     @http-contract
@@ -214,6 +215,7 @@ Funcionalidade: Cadastro institucional da clínica, validação por CountryPack 
         | POST /api/v1/clinic/logo/upload-url | content_type "image/png" e 3145728 bytes (> 2 MiB)                           | 422    | VALIDATION_ERROR |
         | POST /api/v1/clinic/logo/confirm    | upload_id inexistente em staging com If-Match "v1"                           | 404    | NOT_FOUND        |
         | POST /api/v1/clinic/logo/confirm    | objeto em staging com SVG disfarçado de PNG (remove staging/) com If-Match "v1" | 422 | VALIDATION_ERROR |
+        | POST /api/v1/clinic/logo/confirm    | objeto em staging com tamanho real > 2 MiB (remove staging/) com If-Match "v1"  | 422 | VALIDATION_ERROR |
         | POST /api/v1/clinic/logo/confirm    | objeto em staging com image bomb acima do limite (remove staging/) com If-Match "v1" | 422 | VALIDATION_ERROR |
 
     @http-contract @integration-db
@@ -230,10 +232,11 @@ Funcionalidade: Cadastro institucional da clínica, validação por CountryPack 
         | /api/v1/clinic/logo/confirm         |
 
     @integration-db
-    Cenário: CA-12 — Substituição de logo principal e adição de logo monocromática ajustam logo_size_bytes e storage_used_bytes pelo delta líquido
-      Dado um tenant no PostgreSQL real com "storage_used_bytes = 120000" e "clinic_profiles.logo_size_bytes = 120000" referentes à logomarca "PRIMARY" atual
-      Quando confirmo a substituição da variante "PRIMARY" por um JPEG de 80000 bytes e em seguida confirmo a variante "MONOCHROME" com um PNG de 50000 bytes
-      Então "clinic_profiles.logo_gcs_path" e "clinic_profiles.logo_mono_gcs_path" devem apontar para os novos objetos em "tenants/{tenant_id}/branding/"
+    Cenário: CA-12 — Substituição de logo principal sob cota apertada e adição de logo monocromática ajustam logo_size_bytes e storage_used_bytes pelo delta líquido
+      Dado um tenant no PostgreSQL real com "plan_limits_json.max_storage_bytes = 140000", "storage_used_bytes = 120000" e "clinic_profiles.logo_size_bytes = 120000" referentes à logomarca "PRIMARY" atual
+      Quando solicito "upload-url" e confirmo a substituição da variante "PRIMARY" por um JPEG de 80000 bytes (delta líquido -40000) e em seguida confirmo a variante "MONOCHROME" com um PNG de 50000 bytes
+      Então ambas as operações devem ser aceitas sem falso "403 PLAN_LIMIT_EXCEEDED"
+      E "clinic_profiles.logo_gcs_path" e "clinic_profiles.logo_mono_gcs_path" devem apontar para os novos objetos em "tenants/{tenant_id}/branding/"
       E "clinic_profiles.logo_size_bytes" deve ser 80000 e "clinic_profiles.logo_mono_size_bytes" deve ser 50000
       E "tenants.storage_used_bytes" deve ser exatamente 130000 (delta líquido -40000 + 50000)
 
