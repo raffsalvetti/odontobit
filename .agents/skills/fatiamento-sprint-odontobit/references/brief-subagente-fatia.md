@@ -1,6 +1,6 @@
 # Molde de Brief para Subagente de Fatia (`1 Agente = 1 Fatia`)
 
-Use este molde ao invocar cada subagente (`invoke_subagent`, `TypeName: "self"`), preenchendo os campos `<...>` a partir da Matriz de Fronteiras construída na Etapa 2.
+Use este molde ao invocar cada subagente (`invoke_subagent`, `TypeName: "self"`, `Model: "flash"` por padrão), preenchendo os campos `<...>` a partir da Matriz de Fronteiras construída na Etapa 2.
 
 ---
 
@@ -11,8 +11,8 @@ Você é responsável exclusivamente por redigir a fatia executável **<MM>/<TT>
 - **Arquivo a criar (ÚNICO arquivo que você deve criar/editar):** `/home/raffaello/dev/workspace/FLUTTER/odontobit/docs/sprints/sprint-<NN>/<NN>-<US-XX-YY[letra]>-<slug>.md`
 - **NÃO edite** `docs/sprints/sprint-<NN>/README.md`, `docs/sprints/README.md`, `docs/arquitetura/*` nem nenhum outro arquivo (a consolidação será feita pelo coordenador).
 
-### 1. Leitura obrigatória antes de escrever
-Leia os documentos canônicos aplicáveis para extrair IDs, tabelas, colunas, rotas, permissões RBAC e códigos RFC 9457 exatos (NUNCA invente IDs `RF-*`/`RN-*`/`RNF-*`/`ADR-*`/`MOD-*`, nomes de tabelas ou rotas):
+### 1. Leitura obrigatória antes de escrever (Focada na Fatia)
+Consulte os documentos canônicos aplicáveis — **lendo apenas as seções, tabelas e rotas pertencentes a esta fatia** nos arquivos extensos para economizar contexto — para extrair IDs, tabelas, colunas, rotas, permissões RBAC e códigos RFC 9457 exatos (NUNCA invente IDs `RF-*`/`RN-*`/`RNF-*`/`ADR-*`/`MOD-*`, nomes de tabelas ou rotas):
 - `/home/raffaello/dev/workspace/FLUTTER/odontobit/docs/sprints/README.md`
 - `/home/raffaello/dev/workspace/FLUTTER/odontobit/docs/sprints/_template-fatia.md`
 - `<fatia de referência recente para nível de detalhe, ex.: docs/sprints/sprint-01/02-US-01-06a-country-pack-nucleo.md>`

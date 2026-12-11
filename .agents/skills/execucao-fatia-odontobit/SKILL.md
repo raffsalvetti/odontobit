@@ -28,11 +28,27 @@ Esta skill define o protocolo do **agente coordenador** para implementar qualque
 
 ---
 
+## Política de Modelos e Economia de Tokens
+
+Para evitar desperdício de tokens sem comprometer o isolamento de `ADR-0007`:
+- **Hotfixes pequenos (`fix/` pós-PR com 1–3 arquivos, sem nova migration/contrato):** **não** dispare os 3 subagentes — execute TDD enxuto (*Red → Green*) diretamente na conversa principal (idealmente em modo **Orchestrator** ou **Gemini 4 Hydrogen**).
+- **Classificação da fatia (feita no Pré-voo):**
+  - **Crítica/Fundacional:** migrations/RLS, Auth/Gates, `CountryPack`, financeiro, sigilo clínico/LGPD ou concorrência crítica (`If-Match`, `EXCLUDE USING gist`, `tenant_sequences`).
+  - **Rotineira:** CRUDs padrão, telas Flutter seguindo padrão já estabelecido ou ajustes lineares sobre contratos existentes.
+- **Matriz de `Model` no `invoke_subagent`:**
+  | Estágio / Subagente | Fatia Rotineira | Fatia Crítica/Fundacional | Motivo |
+  | :--- | :---: | :---: | :--- |
+  | **Testador (*Contract + Red*)** | `"flash"` | `"inherit"` (ou `"pro"`) | Contrato e testes fundacionais definem toda a barra de segurança. |
+  | **Implementador (*Green*)** | `"flash"` | `"flash"` *(escalar para `"pro"` após 2 falhas no mesmo erro)* | Estágio com mais turnos de edição/compilação/lint; protegido por testes *Red* imutáveis e QA. |
+  | **QA Adversarial** | `"flash"` | `"inherit"` (ou `"pro"`) | Gate determinístico (`auditar_fatia.py --strict`) e mutações objetivas em rotineiras; rigor máximo em críticas. |
+
+---
+
 ## Fluxo de Orquestração (5 Estágios)
 
 ### Pré-voo (Coordenador)
 Antes de disparar o primeiro subagente:
-1. Leia o cabeçalho da fatia alvo (`docs/sprints/sprint-NN/NN-US-*.md`): confirme **Branch sugerida**, **Entra vs. Não entra** e documentos de referência.
+1. Leia o cabeçalho da fatia alvo (`docs/sprints/sprint-NN/NN-US-*.md`): confirme **Branch sugerida**, **Entra vs. Não entra**, documentos de referência e classifique a fatia como **Crítica/Fundacional** ou **Rotineira** (para aplicar a Matriz de `Model` acima).
 2. Verifique `git status`: garanta working tree limpo (se houver alterações não relacionadas pendentes, avise o usuário antes de prosseguir).
 3. Crie ou posicione-se na branch da fatia (ex.: `git checkout -b feat/us-01-06a-country-pack-nucleo`) e registre o SHA base (`BASE_SHA = git rev-parse HEAD`).
 4. Decida se o **Checkpoint Humano pós-Red** estará ativo: ative por padrão em fatias fundacionais (migrations/RLS, Auth/Gates, `CountryPack`, financeiro ou segurança crítica), salvo se o usuário pedir execução direta até o QA.
@@ -40,7 +56,7 @@ Antes de disparar o primeiro subagente:
 ---
 
 ### Estágio 1 — Subagente Testador (*Contract + Red*)
-Carregue [brief-testador-red.md](./references/brief-testador-red.md) e lance **1 subagente isolado** via `invoke_subagent` (`TypeName: "self"`, `Role: "Testador Contract-Red"`):
+Carregue [brief-testador-red.md](./references/brief-testador-red.md) e lance **1 subagente isolado** via `invoke_subagent` (`TypeName: "self"`, `Role: "Testador Contract-Red"`, `Model: "inherit"` em fatias críticas ou `Model: "flash"` em fatias rotineiras):
 - O Testador recebe **apenas** a fatia, os documentos oficiais referenciados e o estado atual do repositório.
 - Ele cria contratos (migrations `goose`/`sqlc`, structs/rotas stub Huma v2, diff de `docs/api/openapi.yaml` ou contratos Dart) e **todos os testes `CA-01..CA-NN`** (unitários de domínio puro + integração Postgres/HTTP/Widget).
 - Ele executa os testes para **provar que compilam contra o contrato e falham pelo motivo esperado (*Red*)** e gera o commit âncora:
@@ -57,7 +73,7 @@ Se o checkpoint estiver ativo:
 ---
 
 ### Estágio 3 — Subagente Implementador (*Green*)
-Carregue [brief-implementador-green.md](./references/brief-implementador-green.md) e lance um **novo subagente isolado** via `invoke_subagent` (`TypeName: "self"`, `Role: "Implementador Green"`):
+Carregue [brief-implementador-green.md](./references/brief-implementador-green.md) e lance um **novo subagente isolado** via `invoke_subagent` (`TypeName: "self"`, `Role: "Implementador Green"`, `Model: "flash"` por padrão — escale para `Model: "pro"` apenas se travar 2× no mesmo erro complexo ou em reprovação complexa do QA):
 - O Implementador trabalha sobre `RED_SHA` com a restrição estrita de **não editar nenhum arquivo de teste criado/modificado no commit *Red*** nem editar o arquivo da fatia.
 - Se precisar testar helpers privados/internos que surgiram durante o design, ele pode **criar arquivos de teste novos** sem tocar nos testes congelados do *Red*.
 - Se identificar um erro genuíno em um teste do *Red* (ex.: dado de teste matematicamente inválido ou contradição com `ADR-*`), ele **deve parar e reportar ao coordenador** em vez de editar silenciosamente — apenas o usuário autoriza exceção (`--allow-red-test-edit`).
@@ -67,7 +83,7 @@ Carregue [brief-implementador-green.md](./references/brief-implementador-green.m
 ---
 
 ### Estágio 4 — Subagente QA Adversarial (Contexto Limpo)
-Carregue [brief-qa-adversarial.md](./references/brief-qa-adversarial.md) e lance um **terceiro subagente isolado** via `invoke_subagent` (`TypeName: "self"`, `Role: "QA Adversarial"`). **Não passe o raciocínio nem justificativas do Implementador** — passe apenas `BASE_SHA`, `RED_SHA`, caminho da fatia e caminho do log de testes.
+Carregue [brief-qa-adversarial.md](./references/brief-qa-adversarial.md) e lance um **terceiro subagente isolado** via `invoke_subagent` (`TypeName: "self"`, `Role: "QA Adversarial"`, `Model: "inherit"` em fatias críticas ou `Model: "flash"` em fatias rotineiras). **Não passe o raciocínio nem justificativas do Implementador** — passe apenas `BASE_SHA`, `RED_SHA`, caminho da fatia e caminho do log de testes.
 
 O QA Adversarial executa obrigatoriamente:
 1. **Auditoria determinística (bloqueante):**

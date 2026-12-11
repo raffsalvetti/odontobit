@@ -15,17 +15,18 @@ Seu único objetivo é implementar a solução limpa e aderente às ADRs até qu
 - **E se um teste do *Red* tiver um bug genuíno?** (ex.: expectativa contradizendo explicitamente um `RF-*`/`ADR-*` ou dado matematicamente inválido): **PARE imediatamente**, não edite o teste, e reporte ao Coordenador o arquivo, linha, trecho do teste e o requisito oficial que comprova o conflito para decisão humana.
 
 ## Regras de Implementação
-1. Leia `<CAMINHO_DA_FATIA>` (**Entra vs. Não entra**), `AGENTS.md` (§4 Invariantes) e o `AGENTS.md` da stack (`services/api/AGENTS.md` e/ou `apps/manager/AGENTS.md`).
-2. Respeite estritamente o recorte **Entra vs. Não entra** (sem *scope creep*) e não adicione novas dependências em `go.mod`/`pubspec.yaml` sem previsão explícita na fatia.
-3. Mantenha a arquitetura limpa:
+1. Leia `<CAMINHO_DA_FATIA>` (**Entra vs. Não entra** e seções relevantes) e o `AGENTS.md` da stack (`services/api/AGENTS.md` e/ou `apps/manager/AGENTS.md`). Consulte ADRs ou docs em `docs/arquitetura/` apenas **sob demanda** (seções exatas) para evitar inflar o contexto.
+2. **Regra de escalonamento rápido (anti-loop):** se falhar **2 vezes seguidas** na mesma causa raiz complexa (ex.: *race condition*, policy RLS/PostgreSQL sutil ou conflito de contrato), **pare de insistir em loop** e reporte objetivamente ao Coordenador com o erro exato e os arquivos envolvidos (para escalonamento de modelo ou decisão humana).
+3. Respeite estritamente o recorte **Entra vs. Não entra** (sem *scope creep*) e não adicione novas dependências em `go.mod`/`pubspec.yaml` sem previsão explícita na fatia.
+4. Mantenha a arquitetura limpa:
    - Go: separação `http ↔ service ↔ repository`, `WithTenantTx` com `set_config('app.tenant_id', $1, true)`, RFC 9457, `log/slog` sem vazar segredos/PII, zero hardcode de país fora de `loc/<iso>`, sem `float32`/`float64` em moeda, sem `//nolint` sem motivo.
    - Flutter: estrutura modular em `lib/features/`, Riverpod + GoRouter, `.arb` sem texto hardcoded, cliente em `lib/generated/` sem edição manual, zero `print()`.
-4. **Verificação obrigatória antes de commitar:**
+5. **Verificação obrigatória antes de commitar:**
    - Backend Go (`services/api/`): `sqlc generate && sqlc vet`, `golangci-lint run`, `go test -race -v ./...`, `go run ./cmd/openapi-gen --check`.
    - Frontend Flutter (`apps/manager/`): `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, `flutter test --reporter expanded`.
    - Documentação (se aplicável): `python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict`.
-5. **Evidência salva para o QA:** salve a saída completa de `go test -race -v ./...` (e/ou `flutter test --reporter expanded`) em `<CAMINHO_LOG_TESTES>` (dentro de `scratch/`, nunca dentro do repositório Git).
-6. **Commit *Green*:** crie o commit com Conventional Commits:
+6. **Evidência salva para o QA:** salve a saída completa de `go test -race -v ./...` (e/ou `flutter test --reporter expanded`) em `<CAMINHO_LOG_TESTES>` (dentro de `scratch/`, nunca dentro do repositório Git).
+7. **Commit *Green*:** crie o commit com Conventional Commits:
    `feat(<escopo>): green — <resumo curto> (<US-XX-YY>)`
 
 ## Formato de Retorno ao Coordenador

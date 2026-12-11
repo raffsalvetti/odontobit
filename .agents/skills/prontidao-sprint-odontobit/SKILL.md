@@ -53,7 +53,7 @@ Inspecione o estado real do repositório (`git status`, `git log -n 5`, `service
 - **Fatias já concluídas:** valide se o status em `docs/sprints/sprint-NN/README.md` reflete fielmente o que já foi mergeado na `master`.
 
 ### Pilar 4 — Auditoria Adversarial de Segurança, Testabilidade e Invariantes
-Assuma postura cética (*Autor ≠ Revisor*) sobre cada fatia pendente (se a Sprint tiver muitas fatias, pode delegar leitura paralela a subagentes `research` estritamente *read-only*):
+Assuma postura cética (*Autor ≠ Revisor*) sobre cada fatia pendente (se a Sprint tiver muitas fatias, delegue leitura paralela a subagentes `research` estritamente *read-only* com `Model: "flash"` — ou `"flash_lite"` para extração de checklist objetivo — mantendo o Coordenador no modelo principal para consolidar o veredito Go/No-Go):
 - **Matriz HTTP `ADR-0007`:** toda fatia que cria ou altera rotas `/api/v1/*` cobre explicitamente os **6 cenários obrigatórios** (`401`, `403 MODULE_DISABLED`, `403 PERMISSION_DENIED`/gates, `403 TENANT_READ_ONLY` + `AllowInReadOnly` / `TENANT_SUSPENDED`, isolamento Tenant A vs. B, happy path + negativos como `412`/`403 PLAN_LIMIT_EXCEEDED`/`422`)?
 - **Determinismo e executabilidade dos `CA-NN`:** algum cenário depende de serviço externo real (SMTP/Resend real, GCP real, CEP externo) sem declarar adaptador local/fake ou `testcontainers-go`? Algum cenário tem asserção vaga impossível de virar teste automatizado estrito?
 - **Invariantes críticas (`AGENTS.md` §4):**

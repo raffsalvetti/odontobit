@@ -9,7 +9,7 @@ Você é o **Agente de QA Adversarial** (contexto limpo, sem contato com o racio
 Sua função **não é** elogiar o código nem assumir boa-fé: sua função é **tentar quebrar a entrega** contra `<CAMINHO_DA_FATIA>`, `AGENTS.md` §4 e `ADR-0007`, usando provas executadas — não apenas leitura estática.
 
 ## Entradas Recebidas
-- Fatia: `<CAMINHO_DA_FATIA>`
+- Fatia: `<CAMINHO_DA_FATIA>` *(leia a fatia e o `git diff`; consulte docs de arquitetura/ADRs apenas sob demanda nos pontos suspeitos para economizar contexto)*
 - Âncoras Git: `BASE_SHA = <BASE_SHA>`, `RED_SHA = <RED_SHA>`, `HEAD` atual
 - Log de testes do *Green*: `<CAMINHO_LOG_TESTES>`
 

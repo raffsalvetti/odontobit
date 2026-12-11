@@ -46,7 +46,7 @@ Crie **2 a 3 prompts realistas** — com o nível de detalhe, nomes de arquivos 
 **Como escolher o tipo de subagente:**
 - **Skill *read-only*** (auditoria, validação, parecer): use `invoke_subagent` com `TypeName: "research"`.
 - **Skill que cria/edita arquivos ou roda build/testes:** use `invoke_subagent` com `TypeName: "self"` e `Workspace: "share"` (ou `"branch"`), garantindo isolamento total da working tree principal.
-- **Disparo simultâneo:** lance todas as execuções `with_skill` e `baseline` **no mesmo turno** em paralelo (sem polling em loop; aguarde as notificações).
+- **Disparo simultâneo e modelo:** lance todas as execuções `with_skill` e `baseline` **no mesmo turno** em paralelo (sem polling em loop; aguarde as notificações). Use `Model: "flash"` para manter evals e Graders econômicos (ou `"inherit"` apenas quando o objetivo for medir comportamento específico do modelo principal).
 
 > **Dica de produtividade:** enquanto os subagentes executam, refine as asserções objetivas e explique ao usuário o que cada uma mede.
 
@@ -110,6 +110,6 @@ Como o Antigravity roteia skills pelo catálogo `name + description` de `.agents
 1. **Monte 12 a 20 queries realistas** (divididas em treino ~60% e validação *holdout* ~40%):
    - **50% *should-trigger*:** formulações variadas (formais, casuais, sem mencionar o nome da skill, casos de borda que realmente precisam dela).
    - **50% *should-not-trigger* (*near-misses*):** prompts que compartilham vocabulário com a skill, mas pertencem a **outra skill** em `.agents/skills/` ou a nenhuma skill. Evite negativos óbvios demais (ex.: *"faça um fibonacci"*).
-2. **Simule o roteamento em subagente isolado (`research`):** forneça **somente** a lista `name + description` de todas as skills de `.agents/skills/` (sem o corpo dos `SKILL.md`) e peça que classifique cada query informando qual skill ativaria (ou `NENHUMA`) e o motivo em 1 linha.
+2. **Simule o roteamento em subagente isolado (`research`, `Model: "flash_lite"`):** forneça **somente** a lista `name + description` de todas as skills de `.agents/skills/` (sem o corpo dos `SKILL.md`) e peça que classifique cada query informando qual skill ativaria (ou `NENHUMA`) e o motivo em 1 linha.
 3. **Ajuste a `description` apenas pelos erros do conjunto de treino** — generalizando categorias de intenção (sem colar palavras literais das queries) — e valide o ganho no conjunto *holdout* para garantir que não houve overfitting nem regressão nas skills irmãs.
 4. Reexecute `validar_skill.py --all --strict` para confirmar tamanho (`<= 1024` chars) e baixa sobreposição lexical.

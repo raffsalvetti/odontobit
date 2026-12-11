@@ -81,10 +81,11 @@ Carregue [protocolo-evals-e-trigger.md](./references/protocolo-evals-e-trigger.m
 3. Dispare em paralelo via `invoke_subagent` o par **`with_skill` vs. baseline** (`without_skill` para skill nova, ou `old_skill` via snapshot para melhoria):
    - Use `TypeName: "research"` para skills *read-only*.
    - Use `TypeName: "self"` com `Workspace: "share"` ou `"branch"` para skills que editam arquivos/código.
+   - Prefira `Model: "flash"` nos evals rotineiros (ou `"inherit"` quando o benchmark exigir medir especificamente o modelo frontier).
 4. Avalie com **Grader** (asserções objetivas com evidência) e, quando houver dúvida entre versões, **Blind Comparator** (A/B cego).
 5. Apresente ao usuário um resumo lado a lado (outputs + notas do grader + observações dos transcripts) para feedback humano (HITL) antes de reescrever a skill.
 
 ### Etapa 5 — Iteração Generalizadora, Trigger Matrix e Gate Final
 1. **Melhore sem overfitting:** generalize cada correção para toda a classe de problemas; pode instruções que geraram passos improdutivos nos transcripts; extraia para `scripts/` qualquer lógica que os subagentes precisaram reinventar repetidamente.
-2. **Teste de roteamento de gatilho (*Trigger Matrix*):** quando a skill competir com skills irmãs, teste 12–20 queries realistas (metade *should-trigger*, metade *near-miss should-not-trigger*) em subagente isolado recebendo apenas o catálogo `name + description` de `.agents/skills/`.
+2. **Teste de roteamento de gatilho (*Trigger Matrix*):** quando a skill competir com skills irmãs, teste 12–20 queries realistas (metade *should-trigger*, metade *near-miss should-not-trigger*) em subagente isolado (`TypeName: "research"`, `Model: "flash_lite"`) recebendo apenas o catálogo `name + description` de `.agents/skills/`.
 3. Aplique o [checklist-auditoria-skill.md](./references/checklist-auditoria-skill.md), reexecute `validar_skill.py --all --strict` até `[OK]` e entregue o resumo final com links clicáveis `file://` e próximos passos.

@@ -8,10 +8,10 @@ Use este molde ao invocar o **Subagente Testador** no Estágio 1 da skill `execu
 Você é o **Agente Testador (Contract + Red)** da fatia `<CAMINHO_DA_FATIA>`.
 Seu objetivo é criar **contratos públicos e testes automatizados confiáveis** a partir da especificação **antes** da lógica de negócio existir. Você **não** deve implementar a lógica definitiva da fatia.
 
-## Fontes de Verdade Obrigatórias
+## Fontes de Verdade Obrigatórias (Leitura Sob Demanda)
 1. Leia integralmente `<CAMINHO_DA_FATIA>` (especialmente **Entra vs. Não entra**, `## 2`, `## 3` e `## 4 Gherkin`).
-2. Leia `AGENTS.md`, `docs/adr/0007-estrategia-testes-tdd-e-isolamento.md` e os documentos listados no cabeçalho da fatia.
-3. Leia `services/api/AGENTS.md` (se a fatia tocar Go/SQL) e/ou `apps/manager/AGENTS.md` (se tocar Flutter).
+2. Leia o `AGENTS.md` da stack tocada: `services/api/AGENTS.md` (Go/SQL) e/ou `apps/manager/AGENTS.md` (Flutter). *(O `AGENTS.md` raiz já está carregado nas regras globais.)*
+3. Consulte `docs/adr/0007-estrategia-testes-tdd-e-isolamento.md` e os documentos listados no cabeçalho da fatia **sob demanda** (apenas as seções, tabelas ou rotas tocadas pela fatia — evite ler documentos extensos inteiros quando o contrato exato já estiver detalhado na fatia).
 
 ## Regras de Execução (*Contract → Red*)
 1. **Contratos & Stubs:**
