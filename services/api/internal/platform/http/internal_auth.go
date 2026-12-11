@@ -124,8 +124,8 @@ func (v *oidcTokenVerifier) Verify(ctx context.Context, bearerToken string) (Int
 		return InternalPrincipal{}, fmt.Errorf("%w: %w", ErrInternalAuthInvalid, err)
 	}
 
-	if v.audience != "" && claims.Audience != "" && claims.Audience != v.audience {
-		return InternalPrincipal{}, fmt.Errorf("%w: audience divergente", ErrInternalAuthInvalid)
+	if v.audience != "" && strings.TrimSpace(claims.Audience) != v.audience {
+		return InternalPrincipal{}, fmt.Errorf("%w: audience ausente ou divergente", ErrInternalAuthInvalid)
 	}
 
 	email := strings.TrimSpace(claims.Email)

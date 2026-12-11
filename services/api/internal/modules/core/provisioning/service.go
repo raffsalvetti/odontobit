@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -278,6 +279,10 @@ func (s *Service) provisionInTx(
 		CreatedAt:      nowTS,
 	})
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return false, fmt.Errorf("%w: onboarding_id já registrado em outra requisição", ErrIdempotencyKeyConflict)
+		}
 		return false, fmt.Errorf("provisioning: falha ao registrar provisioning_requests PENDING: %w", err)
 	}
 	if rowsAffected == 0 {

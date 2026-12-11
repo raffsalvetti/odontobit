@@ -148,5 +148,9 @@ func (c Config) Validate() error {
 		return fmt.Errorf("%w: PORT é obrigatório", ErrInvalidConfig)
 	}
 
+	if c.AppEnv != EnvLocal && c.InternalOIDCAudience == "" {
+		return fmt.Errorf("%w: INTERNAL_OIDC_AUDIENCE é obrigatório fora de APP_ENV=local", ErrInvalidConfig)
+	}
+
 	return nil
 }
