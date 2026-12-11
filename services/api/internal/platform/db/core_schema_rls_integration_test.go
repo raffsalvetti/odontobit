@@ -561,19 +561,23 @@ func TestCoreSchemaRLSImmutabilityAndSequences(t *testing.T) {
 				}
 			}
 
-			// Tentativa de INSERT em units com tenant_id do Tenant B deve ser bloqueada por RLS WITH CHECK.
-			_, crossInsertErr := tx.Exec(txCtx, `
-				INSERT INTO units (
-					tenant_id, id, name, is_default, timezone,
-					slot_minutes, default_appt_minutes, inactivity_timeout_min, operating_hours_json, status
-				) VALUES ($1, $2, 'Unidade Invasora', false, 'America/Sao_Paulo', 30, 30, 30, '{}'::jsonb, 'ACTIVE')
-			`, tenantB.TenantID, uuid.Must(uuid.NewV7()))
-			assertPgErrorCode(t, crossInsertErr, "42501", "INSERT cruzado Tenant A -> Tenant B em units")
 			return nil
 		})
 		if err != nil {
 			t.Fatalf("WithTenantTx Tenant A falhou: %v", err)
 		}
+
+		// Tentativa de INSERT em units com tenant_id do Tenant B deve ser bloqueada por RLS WITH CHECK.
+		crossInsertErr := db.WithTenantTx(ctx, appPool, tenantA.TenantID, func(txCtx context.Context, tx pgx.Tx) error {
+			_, execErr := tx.Exec(txCtx, `
+				INSERT INTO units (
+					tenant_id, id, name, is_default, timezone,
+					slot_minutes, default_appt_minutes, inactivity_timeout_min, operating_hours_json, status
+				) VALUES ($1, $2, 'Unidade Invasora', false, 'America/Sao_Paulo', 30, 30, 30, '{}'::jsonb, 'ACTIVE')
+			`, tenantB.TenantID, uuid.Must(uuid.NewV7()))
+			return execErr
+		})
+		assertPgErrorCode(t, crossInsertErr, "42501", "INSERT cruzado Tenant A -> Tenant B em units")
 	})
 
 	t.Run("CA-04_tabelas_append_only_rejeitam_update_e_delete", func(t *testing.T) {
