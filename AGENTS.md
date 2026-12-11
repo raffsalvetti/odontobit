@@ -27,7 +27,7 @@ O **OdontoBit** é um SaaS modular **global-ready (multi-país)** para gestão d
    - Sempre referencie os identificadores relevantes (`RF-*`, `RN-*`, `RNF-*`, `EP-*`, `US-*`) em planos técnicos, ADRs e descrições de mudanças.
 
 2. **Modularidade e Degradação Graciosa:**
-   - Respeite o catálogo de módulos (`MOD-CORE`, `MOD-PAC`, `MOD-AGE`, `MOD-CLIN`, `MOD-SERV`, `MOD-CONV`, `MOD-CRM`, `MOD-FIN`, `MOD-FISC`, `MOD-EST`, `MOD-PROT`, `MOD-PER`, `MOD-AUD`, `MOD-REL`, `MOD-MULTI` e pacotes de país `MOD-LOC-<ISO>`, iniciando por `MOD-LOC-BR`) e a matriz de dependências definida em `docs/especificacao-funcional/01-visao-geral-e-arquitetura-modular.md`.
+   - Respeite o catálogo de módulos (`MOD-CORE`, `MOD-PAC`, `MOD-AGE`, `MOD-CLIN`, `MOD-SERV`, `MOD-CONV`, `MOD-CRM`, `MOD-FIN`, `MOD-FISC`, `MOD-EST`, `MOD-PROT`, `MOD-PER`, `MOD-AUD`, `MOD-REL`, `MOD-MULTI`, `MOD-IA` e pacotes de país `MOD-LOC-<ISO>`, iniciando por `MOD-LOC-BR`) e a matriz de dependências definida em `docs/especificacao-funcional/01-visao-geral-e-arquitetura-modular.md`.
    - Integrações opcionais entre módulos devem degradar graciosamente quando o módulo alvo estiver desabilitado no *tenant* (*Feature Flags* / *Entitlements*).
 
 3. **Segurança, Multi-Tenancy e Conformidade:**

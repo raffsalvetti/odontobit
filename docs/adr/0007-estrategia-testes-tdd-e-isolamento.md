@@ -79,5 +79,5 @@ Para toda história de negócio ou segurança, a ordem padrão de execução ser
 
 ## Consequências
 
-- **Positivas:** validação real de RLS, triggers e concorrência no PostgreSQL; contrato executável para agentes no ciclo *Contract → Red → Green*; menor custo de manutenção que E2E pesado; e garantia contínua de degradação graciosa dos 16 módulos (incluindo alternância e fallback `GENERIC` vs. `MOD-LOC-<ISO>`).
+- **Positivas:** validação real de RLS, triggers e concorrência no PostgreSQL; contrato executável para agentes no ciclo *Contract → Red → Green*; menor custo de manutenção que E2E pesado; e garantia contínua de degradação graciosa dos 17 módulos (incluindo alternância e fallback `GENERIC` vs. `MOD-LOC-<ISO>`).
 - **Trade-offs / Atenções:** o ambiente local e o CI precisam suportar Docker (ou instância PostgreSQL de teste) para rodar a suíte de integração do `services/api/`; testes de integração devem ser mantidos rápidos (reutilizando o container Postgres por pacote com isolamento por tenant/transação ou *truncate* controlado).

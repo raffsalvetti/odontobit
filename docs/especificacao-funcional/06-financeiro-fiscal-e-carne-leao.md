@@ -34,6 +34,11 @@
 | `RF-FIN-010` | **Fluxo de Caixa (Previsto vs. Realizado) e DRE Gerencial:** Exibir projeção diária, semanal e mensal de entradas previstas, saídas previstas e saldo projetado, além de Demonstrativo de Resultado do Exercício (**DRE gerencial**) por competência e por caixa. | Essencial |
 | `RF-FIN-011` | **Conciliação Bancária (OFX / Extrato):** Permitir importar extrato bancário (arquivo OFX/CSV) para conciliar automaticamente lançamentos do sistema com movimentações reais da conta bancária. | Importante |
 | `RF-FIN-012` | **Comissionamento e Repasse de Cirurgiões-Dentistas:** Calcular automaticamente o repasse devido a cada dentista parceiro por período, suportando regras configuráveis: percentual fixo ou por procedimento, gatilho por **procedimento executado** ou **efetivamente recebido do paciente/convênio**, com desconto configurável de taxas de cartão, custos de laboratório de prótese, materiais especiais e impostos. Gera demonstrativo analítico detalhado para aprovação do dentista e lança o pagamento em Contas a Pagar. | Essencial |
+| `RF-FIN-013` | **Cobrança Digital de Pacientes via Gateway/PSP (PIX Dinâmico, Boleto e Link de Pagamento):** Disponibilizar camada adaptadora desacoplada para integração com provedores de pagamento (PSP/subcontas suportados pelo `CountryPack` ativo), permitindo gerar a partir de títulos em Contas a Receber (`RF-FIN-005`) cobranças digitais enviáveis ao paciente — **PIX dinâmico** (QR Code / Copia-e-Cola), **Boleto bancário registrado** e **Link de Pagamento** (cartão/PIX) — com liquidação automática via webhook, registro das taxas do provedor e degradação graciosa para registro manual (`RF-FIN-006`) quando nenhum gateway estiver habilitado. | Importante |
+
+### 1.4. Regras de Negócio Financeiras
+
+- **`RN-FIN-001` (Idempotência e Desacoplamento de Cobranças via PSP):** Todo webhook de confirmação de pagamento recebido de um provedor externo (`RF-FIN-013`) deve ter sua assinatura criptográfica validada e ser processado de forma idempotente por identificador de evento (impedindo baixas duplicadas no Livro Caixa); a indisponibilidade ou desativação do gateway PSP nunca impede o registro manual de recebimentos (`RF-FIN-006`) nem a operação dos demais módulos.
 
 ---
 

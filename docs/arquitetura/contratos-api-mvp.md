@@ -253,26 +253,25 @@ Todas autenticadas via OIDC IAM, com `reason` obrigatório nas mutações admini
 | `GET /api/v1/patients/{id}/documents` e `.../documents/{docId}/download-url` | `MOD-CLIN` | `clinical:documents:view` / `print` | Histórico imutável de documentos emitidos e Signed URL do PDF original (ou 2ª via). (`US-07-05`) |
 | `GET /public/v1/documents/verify/{verificationCode}` | *(público)* | *(nenhuma)* | Consulta `document_verifications` (sem relaxar RLS) e valida autenticidade de documentos clínicos e recibos financeiros (clínica, profissional/licença, data e hash SHA-256) sem expor dados sigilosos. (`US-07-05`, `ADR-0002`, `ADR-0005`) |
 
-### 4.6. Financeiro Básico, Livro Caixa e Exportações Fiscais (`MOD-FIN` — `EP-08`, Opcional)
+### 4.6. Financeiro Básico e Livro Caixa (`MOD-FIN` — `EP-08`, Opcional)
 
 | Método e Rota | Módulo | Permissão RBAC | Escopo / História |
 | :--- | :---: | :--- | :--- |
 | `GET / POST / PATCH /api/v1/financial/accounts` | `MOD-FIN` | `financial:accounts:*` | Contas/caixas multi-moeda e saldo atual em tempo real. (`US-08-01`) |
 | `GET / POST /api/v1/financial/transfers` | `MOD-FIN` | `financial:accounts:edit` | Transferências internas entre contas de mesma moeda (`financial_account_transfers`, `409 CURRENCY_MISMATCH` se moedas distintas), excluídas de exportações fiscais (`RN-IR-001`, `RN-LOC-005`). (`US-08-01`) |
-| `GET / POST / PATCH /api/v1/financial/categories` | `MOD-FIN` | `financial:categories:*` | Plano de contas odontológico + `tax_metadata_json` validado pelo `CountryPack` ativo (ex.: naturezas dedutíveis Carnê-Leão no `MOD-LOC-BR`). (`US-08-01`) |
+| `GET / POST / PATCH /api/v1/financial/categories` | `MOD-FIN` | `financial:categories:*` | Plano de contas odontológico + `tax_metadata_json` preparado para validação via `CountryPack` ativo. (`US-08-01`) |
 | `GET / POST / PATCH /api/v1/financial/entries` | `MOD-FIN` | `financial:entries:*` | Contas a receber (à vista/parceladas) e contas a pagar/recorrentes (`If-Match`/`version` no `PATCH`). (`US-08-02`, `US-08-03`) |
 | `POST /api/v1/financial/payments` | `MOD-FIN` | `financial:payments:create` | Registra recebimento/pagamento (suporta pagamento misto) com `Idempotency-Key`. (`US-08-02`) |
 | `POST /api/v1/financial/payments/{id}/reverse` | `MOD-FIN` | `financial:payments:reverse` | Estorno auditado com justificativa obrigatória (`RF-FIN-008`). (`US-08-02`) |
 | `POST /api/v1/financial/payments/{id}/receipt` | `MOD-FIN` | `financial:receipts:create` | Gera/obtém PDF imutável do Recibo Odontológico numerado (na moeda/idioma do pagamento). (`US-08-02`) |
 | `GET /api/v1/financial/cashbook` | `MOD-FIN` | `financial:cashbook:view` | Livro Caixa cronológico (regime de caixa, agrupado por moeda quando aplicável) com saldo acumulado + exportação PDF/CSV. (`US-08-04`) |
-| `GET /api/v1/financial/tax-exports` | `MOD-FIN` | `financial:tax:export` | Lista exportadores fiscais suportados pelo `CountryPack` ativo (ex.: `br-carne-leao` com `MOD-LOC-BR`) e histórico em `tax_exports`. (`US-08-05`, `ADR-0008`) |
-| `POST /api/v1/financial/tax-exports/{exportType}/validate` | `MOD-FIN` + `MOD-LOC-<ISO>` | `financial:tax:export` *(**`AllowInReadOnly: true`**)* | Despacha validação pré-exportação ao `TaxExportProvider` do pacote de país ativo (ex.: `exportType=br-carne-leao` exige `MOD-LOC-BR`, retornando `403 MODULE_DISABLED` se inativo — `RN-LOC-002`). (`US-08-05`) |
-| `POST /api/v1/financial/tax-exports/{exportType}/export` | `MOD-FIN` + `MOD-LOC-<ISO>` | `financial:tax:export` *(**`AllowInReadOnly: true`**)* | Executa geração de arquivo regulatório (ex.: CSV/TXT Carnê-Leão Web + conferência PDF/CSV para `br-carne-leao`) via `TaxExportProvider` e persiste o histórico em `tax_exports` (`RN-LOC-002`). (`US-08-05`) |
+
+> **Evolução Release 2 (`EP-12` — `US-12-04`):** os endpoints agnósticos de exportação fiscal (`GET /api/v1/financial/tax-exports`, `POST /api/v1/financial/tax-exports/{exportType}/validate` e `POST /api/v1/financial/tax-exports/{exportType}/export`, com `AllowInReadOnly: true` — ex.: `br-carne-leao` e `br-dmed` via `MOD-LOC-BR`, `ADR-0008`, `RN-LOC-002`) entram na Release 2, fora do MVP.
 
 ### 4.7. Dashboard e Relatórios Essenciais (`MOD-REL` — `EP-09`)
 
 | Método e Rota | Módulo | Permissão RBAC | Escopo / História |
 | :--- | :---: | :--- | :--- |
 | `GET /api/v1/reports/dashboard` | `MOD-REL` | `reports:dashboard:view` | Retorna exclusivamente os KPIs dos módulos ativos e permitidos ao perfil/escopo do usuário. (`US-09-01`) |
-| `GET /api/v1/reports/{reportKey}` | `MOD-REL` | `reports:<domain>:view` | Executa os 4 relatórios do MVP (`agenda-noshow`, `clinical-production`, `financial-cashbook`, `core-access-logs`), validando o módulo dono de cada relatório. (`US-09-02`) |
+| `GET /api/v1/reports/{reportKey}` | `MOD-REL` | `reports:<domain>:view` | Executa os relatórios essenciais do MVP (`patients-attended-by-date`, `agenda-noshow`, `clinical-production`, `financial-cashbook`, `core-access-logs`), validando o módulo dono de cada relatório. (`US-09-02`) |
 | `POST /api/v1/reports/{reportKey}/export` | `MOD-REL` | `reports:<domain>:export` *(**`AllowInReadOnly: true`**)* | Exporta relatório filtrado em PDF ou CSV (UTF-8) e registra a exportação em auditoria. (`US-09-02`) |

@@ -1,6 +1,6 @@
-# 04 — Backlog Pós-MVP: Expansão (Releases 2, 3 e 4)
+# 04 — Backlog Pós-MVP: Expansão (Releases 2, 3 e 4+)
 
-Este documento mapeia o restante da especificação funcional em épicos (**`EP-10` a `EP-17`**) e histórias de usuário prontas para refinamento nas releases subsequentes ao MVP, mantendo rastreabilidade integral com todos os módulos (`MOD-*`) e requisitos (`RF-*`, `RN-*`).
+Este documento mapeia o restante da especificação funcional em épicos (**`EP-10` a `EP-18`**) e histórias de usuário prontas para refinamento nas releases subsequentes ao MVP, mantendo rastreabilidade integral com todos os módulos (`MOD-*`) e requisitos (`RF-*`, `RN-*`).
 
 ---
 
@@ -9,7 +9,7 @@ Este documento mapeia o restante da especificação funcional em épicos (**`EP-
 ### `EP-10` — CRM Odontológico e Automação de Relacionamento (`MOD-CRM`)
 
 - **Dependências:** `EP-03`, `EP-04` *(integração opcional com `EP-06` e `EP-08`)*
-- **Requisitos cobertos:** `RF-CRM-001` a `RF-CRM-009`, `RN-CRM-001` a `RN-CRM-003`.
+- **Requisitos cobertos:** `RF-CRM-001` a `RF-CRM-010`, `RN-CRM-001` a `RN-CRM-003`, `RF-REL-005`.
 
 | ID | História de Usuário | Rastreabilidade | Tam. |
 | :--- | :--- | :--- | :---: |
@@ -18,13 +18,14 @@ Este documento mapeia o restante da especificação funcional em épicos (**`EP-
 | `US-10-03` | **Lembretes e Confirmação Automática Multicanal:** Como **Recepcionista**, quero disparar lembretes automáticos via WhatsApp/SMS/E-mail (48h/24h antes) com resposta rápida (`1-Confirmar` / `2-Remarcar`) que atualiza automaticamente o status na agenda e respeita janela de silêncio, para reduzir drasticamente o *no-show*. | `RF-CRM-003`, `RN-CRM-001`, `RN-CRM-002` | `G` |
 | `US-10-04` | **Motor de Recall Preventivo e Relacionamento:** Como **Gestor da Clínica**, quero automatizar alertas/mensagens de retorno periódico (ex.: profilaxia 6 meses), cuidados pós-operatórios, resgate de faltosos e aniversariantes, para fidelizar pacientes ativos. | `RF-CRM-004`, `RF-CRM-005`, `RN-CRM-001`, `RN-CRM-002` | `M` |
 | `US-10-05` | **Pesquisa NPS, Campanhas Segmentadas e Régua de Cobrança:** Como **Gestor da Clínica**, quero coletar NPS pós-consulta (com alerta imediato para notas ≤ 6), enviar campanhas segmentadas respeitando opt-in LGPD e ativar régua amigável de cobrança quando `MOD-FIN` estiver ativo. | `RF-CRM-006`, `RF-CRM-008`, `RF-CRM-009`, `RN-CRM-001`, `RN-CRM-003` | `G` |
+| `US-10-06` | **Programa de Indicações e Metas de Vendas:** Como **Gestor da Clínica**, quero gerenciar indicações de pacientes (rastreando quem indicou, links/códigos e conversões) e configurar metas mensais de vendas/faturamento por clínica, unidade, dentista ou avaliador com acompanhamento no dashboard, para impulsionar crescimento previsível. | `RF-CRM-010`, `RF-REL-005` | `M` |
 
 ---
 
-### `EP-11` — Agenda Avançada, Prontuário Digital Remoto e Assinatura ICP-Brasil (`MOD-AGE`, `MOD-CLIN`, `MOD-SERV`)
+### `EP-11` — Agenda Avançada, Prontuário Digital Remoto, Contratos, HOF e Assinatura ICP-Brasil (`MOD-AGE`, `MOD-CLIN`, `MOD-SERV`)
 
 - **Dependências:** `EP-04`, `EP-05`, `EP-06`, `EP-07`
-- **Requisitos cobertos:** `RF-AGE-007`, `RF-CON-002`, `RF-CON-004`, `RF-CON-007`, `RF-CLN-002`, `RF-CLN-008`, `RF-DOC-008`, `RF-SRV-005`.
+- **Requisitos cobertos:** `RF-AGE-007`, `RF-CON-002`, `RF-CON-004`, `RF-CON-007`, `RF-CLN-002`, `RF-CLN-008`, `RF-CLN-009`, `RF-DOC-008`, `RF-DOC-011`, `RF-SRV-005`.
 
 | ID | História de Usuário | Rastreabilidade | Tam. |
 | :--- | :--- | :--- | :---: |
@@ -33,20 +34,22 @@ Este documento mapeia o restante da especificação funcional em épicos (**`EP-
 | `US-11-03` | **Anamnese Digital Remota e Assinatura de TCLE pelo Paciente:** Como **Recepcionista**, quero gerar um link seguro/modo tablet para o paciente preencher e assinar a anamnese e TCLE antes de entrar no consultório, agilizando a recepção. | `RF-CLN-002`, `RF-DOC-006` | `M` |
 | `US-11-04` | **Assinatura Digital Qualificada (ICP-Brasil A1/A3):** Como **Cirurgião-Dentista**, quero assinar digitalmente receitas, atestados, solicitações de exames e laudos com meu certificado ICP-Brasil (validável no ITI/CFO), para enviá-los com validade jurídica total sem papel. | `RF-DOC-008`, `RN-DOC-001` | `G` |
 | `US-11-05` | **Múltiplas Tabelas Particulares, Reajuste em Massa e Fichas Especializadas:** Como **Administrador e Dentista**, quero gerenciar múltiplas tabelas particulares com vigência e reajuste em massa (CSV/XLSX), além de utilizar periodontograma e ficha ortodôntica opcionais. | `RF-SRV-004`, `RF-SRV-005`, `RF-CLN-008` | `G` |
+| `US-11-06` | **Modelos de Contratos Integrados ao Orçamento, Faceograma HOF e Alinhadores:** Como **Cirurgião-Dentista/Gestor**, quero gerar contratos de prestação de serviços preenchidos automaticamente a partir do orçamento aprovado (com assinatura do paciente), utilizar faceograma gráfico feminino/masculino para HOF (com vínculo opcional a lotes ANVISA) e acompanhar ciclos de trocas de placas de alinhadores estéticos. | `RF-DOC-011`, `RF-CLN-009` | `G` |
 
 ---
 
-### `EP-12` — Financeiro Avançado, Repasses de Dentistas e DMED (`MOD-FIN`)
+### `EP-12` — Financeiro Avançado, Cobrança Digital PSP, Repasses, Carnê-Leão e DMED (`MOD-FIN`)
 
 - **Dependências:** `EP-08`
-- **Requisitos cobertos:** `RF-FIN-004`, `RF-FIN-006` *(taxas MDR/PIX)*, `RF-FIN-010`, `RF-FIN-011`, `RF-FIN-012`, `RF-USR-007`, `RF-SRV-007`, `RF-IR-004`, `RF-IR-005`.
+- **Requisitos cobertos:** `RF-FIN-004`, `RF-FIN-006` *(taxas MDR/PIX)*, `RF-FIN-010`, `RF-FIN-011`, `RF-FIN-012`, `RF-FIN-013`, `RN-FIN-001`, `RF-USR-007`, `RF-SRV-007`, `RF-IR-001` a `RF-IR-005`, `RN-IR-001` a `RN-IR-003`, `RN-LOC-002`.
 
 | ID | História de Usuário | Rastreabilidade | Tam. |
 | :--- | :--- | :--- | :---: |
 | `US-12-01` | **Abertura e Fechamento de Caixa Diário de Balcão:** Como **Recepcionista/Financeiro**, quero abrir o caixa com fundo de troco, registrar sangrias/suprimentos e realizar fechamento conferido por forma de pagamento com comprovante auditável. | `RF-FIN-004` | `M` |
 | `US-12-02` | **Comissionamento e Repasse de Cirurgiões-Dentistas:** Como **Gestor Financeiro**, quero calcular automaticamente repasses de dentistas parceiros (por percentual global ou por procedimento, gatilho por execução ou recebimento, abatendo taxas de cartão/prótese/impostos) com demonstrativo para aprovação. | `RF-FIN-012`, `RF-USR-007`, `RF-SRV-007` | `G` |
 | `US-12-03` | **Fluxo de Caixa Projetado, DRE Gerencial e Conciliação OFX:** Como **Administrador**, quero acompanhar fluxo de caixa previsto × realizado, DRE gerencial por competência/caixa, cálculo automático de taxas MDR de cartão e conciliação bancária via importação OFX/CSV. | `RF-FIN-006`, `RF-FIN-010`, `RF-FIN-011` | `G` |
-| `US-12-04` | **Simulador Mensal IRPF e Exportação Auxiliar DMED (PJ):** Como **Dentista PF ou Gestor PJ**, quero visualizar o resumo mensal da base de cálculo do IRPF (com transporte de excesso de despesas no ano) e gerar o arquivo/relatório anual de **DMED** para clínicas PJ. | `RF-IR-004`, `RF-IR-005`, `RN-IR-001`, `RN-IR-003` | `M` |
+| `US-12-04` | **Engine `tax_exports`, Carnê-Leão Web (PF), Simulador IRPF e DMED (PJ):** Como **Dentista PF (plano Essencial ou add-on no Individual) ou Gestor PJ (Clínica/Corporativo)**, quero validar pendências fiscais, exportar o arquivo oficial do **Carnê-Leão Web** (com rateio por profissional e simulador de base IRPF) e gerar o arquivo/relatório anual da **DMED** por meio da engine agnóstica `tax_exports` (`MOD-LOC-BR`). | `RF-IR-001`, `RF-IR-002`, `RF-IR-003`, `RF-IR-004`, `RF-IR-005`, `RN-IR-001`, `RN-IR-002`, `RN-IR-003`, `RN-LOC-002` | `G` |
+| `US-12-05` | **Cobrança Digital de Pacientes via Gateway/PSP (PIX Dinâmico, Boleto e Link de Pagamento):** Como **Gestor Financeiro/Recepcionista**, quero emitir cobranças digitais (PIX dinâmico, boleto registrado e link de pagamento) diretamente a partir de Contas a Receber com baixa automática idempotente via webhook, mantendo degradação graciosa para registro manual quando nenhum PSP estiver configurado. | `RF-FIN-013`, `RN-FIN-001` | `G` |
 
 ---
 
@@ -109,14 +112,27 @@ Este documento mapeia o restante da especificação funcional em épicos (**`EP-
 
 ---
 
-### `EP-17` — Auditoria Avançada, Multi-Unidade e BI Corporativo (`MOD-AUD`, `MOD-MULTI`, `MOD-REL`, `MOD-CORE`)
+### `EP-17` — Auditoria Avançada, Planos/Cotas Elásticas, Multi-Unidade e BI Corporativo (`MOD-AUD`, `MOD-MULTI`, `MOD-REL`, `MOD-CORE`)
 
 - **Dependências:** `EP-01`, `EP-02`, `EP-09`
-- **Requisitos cobertos:** `RF-AUD-003` a `RF-AUD-007`, `RF-USR-006`, `RF-PER-006`, `RF-MOD-007`, `RF-CLI-008`, `RF-REL-004`, `RNF-SEG-003`.
+- **Requisitos cobertos:** `RF-AUD-003` a `RF-AUD-007`, `RF-USR-006`, `RF-PER-006`, `RF-MOD-007`, `RF-MOD-008`, `RF-MOD-009`, `RF-MOD-010`, `RN-MOD-005`, `RN-MOD-007`, `RF-CLI-008`, `RF-REL-004`, `RNF-SEG-003`.
 
 | ID | História de Usuário | Rastreabilidade | Tam. |
 | :--- | :--- | :--- | :---: |
 | `US-17-01` | **Auditoria CRUD Completa (Diff), Leitura de Prontuários e Alertas de Anomalia:** Como **Administrador/DPO**, quero auditar todas as alterações com snapshot antes/depois, registrar quem visualizou ou exportou prontuários, receber alertas de anomalias (acesso fora do horário, exportação em massa) e enriquecer o dossiê exportável do paciente (`RF-PAC-009` do MVP) com o **Relatório Completo de Titular LGPD** contendo a trilha de acessos/leituras. | `RF-AUD-003`, `RF-AUD-004`, `RF-AUD-005`, `RF-AUD-006`, `RF-AUD-007`, `RNF-SEG-003` | `G` |
 | `US-17-02` | **Controles Corporativos de Acesso e Trial de Módulos:** Como **Administrador/Operador SaaS**, quero restringir login de funcionários por horário/IP, conceder permissões temporárias justificadas e oferecer período de *trial* automático (ex.: 14 dias) para módulos avulsos. | `RF-USR-006`, `RF-PER-006`, `RF-MOD-007` | `M` |
 | `US-17-03` | **Gestão Multi-Unidade / Redes de Clínicas (`MOD-MULTI`):** Como **Gestor de Rede**, quero administrar múltiplas filiais sob o mesmo tenant (cada qual com seu CNPJ, CNES, salas e agenda), configurando compartilhamento de pacientes e consolidando visão financeira e de estoque entre unidades. | `RF-CLI-008` | `GG` |
-| `US-17-04` | **Relatórios Completos por Módulo, Exportação XLSX e Envio Agendado:** Como **Gestor**, quero acessar o catálogo completo de relatórios dos módulos pós-MVP (CRM, Convênios/Glosas, Estoque/Curva ABC, DRE, Prótese), salvar filtros favoritos e agendar envio periódico por e-mail em PDF/XLSX. | `RF-REL-003`, `RF-REL-004` | `M` |
+| `US-17-04` | **Relatórios Completos por Módulo, Exportação XLSX e Envio Agendado:** Como **Gestor**, quero acessar o catálogo completo de relatórios dos módulos pós-MVP (CRM, Convênios/Glosas, Estoque/Curva ABC, DRE, Prótese, Inadimplência Aging), salvar filtros favoritos e agendar envio periódico por e-mail em PDF/XLSX. | `RF-REL-003`, `RF-REL-004` | `M` |
+| `US-17-05` | **Catálogo Editável de Planos e Pacotes de Expansão Elástica de Cotas:** Como **Operador SaaS / Administrador da Clínica**, quero gerenciar fluidamente planos comerciais (`INDIVIDUAL`, `ESSENCIAL`, `CLINICA`, `CORPORATIVO`), seus limites parametrizáveis (`max_active_dentists`, `max_active_users`, `max_units`, `max_storage_bytes`, `max_patients`, `max_files`) e a contratação de pacotes extras de capacidade (`+5/10/20/50 GB`, `+dentistas`) quando habilitados no plano, preservando *grandfathering* em reduções. | `RF-MOD-008`, `RF-MOD-009`, `RN-MOD-005` | `G` |
+| `US-17-06` | **Trial Self-Service de 7 Dias sem Cartão e Onboarding em 2 Etapas (`apps/landing-page/`):** Como **visitante / dono de clínica**, quero iniciar um teste gratuito de 7 dias sem cartão informando apenas meu e-mail na landing page e, após confirmar o e-mail, preencher os dados obrigatórios (senha, nome, nome da clínica, WhatsApp e aceite de Termos/DPA) para ter meu ambiente provisionado com cotas de avaliação, proteções anti-abuso e transição segura para `READ_ONLY` ao expirar sem assinatura. *(Pode ser antecipado para o lançamento comercial da `apps/landing-page/`.)* | `RF-MOD-010`, `RN-MOD-007`, `RN-MOD-004`, `RN-MOD-006` | `G` |
+
+---
+
+### `EP-18` — Inteligência Artificial Aplicada — *Stub* Release 4+ (`MOD-IA`)
+
+- **Dependências:** `EP-01`, `EP-02` *(integração opcional com `EP-04`, `EP-06` e `EP-10`)*
+- **Requisitos cobertos:** `RF-IA-001`, `RF-IA-002`, `RF-IA-003`, `RN-IA-001`, `RN-IA-002`.
+
+| ID | História de Usuário | Rastreabilidade | Tam. |
+| :--- | :--- | :--- | :---: |
+| `US-18-01` | **Fundação `MOD-IA`: Assistente por Voz, Secretária IA e Governança (*Esboço R4+*):** Como **Administrador da Clínica / Cirurgião-Dentista**, quero contratar opcionalmente capacidades de IA com controle estrito de cotas/auditoria e privacidade (assistente de voz gerando rascunhos sob revisão humana obrigatória e secretária IA para triagem/pré-agendamento com transbordo humano), sem impactar o núcleo quando desativadas. *(Será refinado em histórias detalhadas após a especificação completa de `09-inteligencia-artificial.md`.)* | `RF-IA-001`, `RF-IA-002`, `RF-IA-003`, `RN-IA-001`, `RN-IA-002` | `GG` |

@@ -44,7 +44,7 @@ Adotar o modelo **Banco Compartilhado + Schema Compartilhado** com defesa em pro
 ## Alternativas Consideradas
 
 - **Opção A — Schema separado por tenant (`schema-per-tenant`):** descartada porque eleva drasticamente a complexidade de migrações (`goose` precisaria iterar sobre milhares de schemas), degrada o catálogo interno do PostgreSQL em alta escala e complica *connection pooling*.
-- **Opção B — Banco separado por tenant (`database-per-tenant`):** descartada pelo custo e limite operacional no Cloud SQL para planos de entrada (*Individual* e *Consultório*).
+- **Opção B — Banco separado por tenant (`database-per-tenant`):** descartada pelo custo e limite operacional no Cloud SQL para planos de entrada (*Individual* e *Essencial*).
 - **Opção C — Filtragem apenas na camada de aplicação (`WHERE tenant_id = $1` sem RLS):** descartada porque um único esquecimento de `WHERE` em uma query ou relatório causaria vazamento crítico de prontuários entre clínicas.
 
 ## Consequências

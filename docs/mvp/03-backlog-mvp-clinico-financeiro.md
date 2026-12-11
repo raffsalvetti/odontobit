@@ -1,6 +1,6 @@
 # 03 — Backlog do MVP (Parte 2): Serviços, Clínico, Financeiro e Relatórios
 
-Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor clínico, documental, financeiro opcional (Carnê-Leão) e analítico essencial da Release 1 (`MOD-SERV`, `MOD-CLIN`, `MOD-FIN` e `MOD-REL`).
+Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor clínico, documental, financeiro básico opcional e analítico essencial da Release 1 (`MOD-SERV`, `MOD-CLIN`, `MOD-FIN` e `MOD-REL`).
 
 ---
 
@@ -143,21 +143,21 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
 
 ---
 
-## `EP-08` — Gestão Financeira Básica, Livro Caixa e Exportação Carnê-Leão
+## `EP-08` — Gestão Financeira Básica e Livro Caixa
 
 - **Módulo:** `MOD-FIN` *(Opcional — Ativável/Desativável no MVP)*
 - **Release:** MVP (Release 1 — Sprints 7 e 8)
 - **Dependências:** `EP-01`, `EP-02` *(integração opcional com `EP-03`, `EP-04` e `EP-06`)*
-- **Objetivo:** Entregar controle financeiro essencial (contas a pagar/receber, recibos e livro caixa) com exportação validada para o **Carnê-Leão Web (IRPF)** — e provar em produção que o módulo pode ser desativado sem nenhum impacto nos demais módulos.
-- **Requisitos cobertos:** `RF-FIN-001`, `RF-FIN-002`, `RF-FIN-003`, `RF-FIN-005`, `RF-FIN-006` *(sem gateway/MDR automático)*, `RF-FIN-007`, `RF-FIN-008`, `RF-FIN-009`, `RF-IR-001`, `RF-IR-002`, `RF-IR-003`, `RN-IR-001`, `RN-IR-002`, `RN-IR-003`.
+- **Objetivo:** Entregar controle financeiro essencial (contas a pagar/receber, controle de pagamentos de pacientes, recibos e livro caixa) — e provar em produção que o módulo pode ser desativado sem nenhum impacto nos demais módulos. *(A extensão **Carnê-Leão Web / DMED** entra na Release 2 — `EP-12`, comercializada como inclusa no plano `Essencial` e add-on no plano `Individual`.)*
+- **Requisitos cobertos:** `RF-FIN-001`, `RF-FIN-002`, `RF-FIN-003`, `RF-FIN-005`, `RF-FIN-006` *(sem gateway/MDR automático)*, `RF-FIN-007`, `RF-FIN-008`, `RF-FIN-009`.
 
 ### `US-08-01` — Cadastro de Contas Financeiras e Plano de Contas Odontológico
 - **Prioridade:** `P1` | **Tamanho:** `P`
-- **História:** Como **Administrador ou Dentista Autônomo**, quero configurar minhas contas/caixas multi-moeda e um plano de contas odontológico (com metadados fiscais locais quando aplicável), para classificar corretamente entradas e saídas desde o início.
-- **Rastreabilidade:** `RF-FIN-001`, `RF-FIN-002`, `RF-IR-001`, `RN-LOC-005`
+- **História:** Como **Administrador ou Dentista Autônomo**, quero configurar minhas contas/caixas multi-moeda e um plano de contas odontológico (já preparado para metadados fiscais locais quando aplicável), para classificar corretamente entradas e saídas desde o início.
+- **Rastreabilidade:** `RF-FIN-001`, `RF-FIN-002`, `RN-LOC-005`
 - **Critérios de Aceite:**
   1. Permite cadastrar contas (Caixa Recepção, Conta Bancária, Adquirente/Cartão) com `currency_code` (imutável após primeira movimentação), saldo inicial, saldo atual em tempo real e transferências internas exclusivamente entre contas de mesma moeda (`409 CURRENCY_MISMATCH` se moedas distintas).
-  2. Fornece plano de contas padrão odontológico editável, com `tax_metadata_json` validado pelo `CountryPack` ativo (no `MOD-LOC-BR`, vínculo opcional de despesas à **Natureza de Despesa Dedutível** do Carnê-Leão).
+  2. Fornece plano de contas padrão odontológico editável, com `tax_metadata_json` extensível e validado pelo `CountryPack` ativo (preparado para futuras exportações fiscais na R2).
 
 ### `US-08-02` — Contas a Receber, Recebimentos, Parcelamento e Recibo Odontológico
 - **Prioridade:** `P1` | **Tamanho:** `G`
@@ -171,7 +171,7 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
 
 ### `US-08-03` — Contas a Pagar e Despesas Recorrentes
 - **Prioridade:** `P1` | **Tamanho:** `P`
-- **História:** Como **Gestor Financeiro ou Dentista Autônomo**, quero cadastrar contas a pagar avulsas, parceladas ou recorrentes (aluguel, energia, materiais, CRO, protético) com anexo de comprovante, para controlar vencimentos e despesas dedutíveis.
+- **História:** Como **Gestor Financeiro ou Dentista Autônomo**, quero cadastrar contas a pagar avulsas, parceladas ou recorrentes (aluguel, energia, materiais, CRO, protético) com anexo de comprovante, para controlar vencimentos e despesas do consultório.
 - **Rastreabilidade:** `RF-FIN-009`
 - **Critérios de Aceite:**
   1. Permite cadastrar despesas com categoria do plano de contas, fornecedor/favorecido, data de vencimento, recorrência mensal opcional, anexo de boleto/comprovante e registro de pagamento efetivo.
@@ -179,22 +179,12 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
 
 ### `US-08-04` — Livro Caixa Diário e Mensal (Regime de Caixa)
 - **Prioridade:** `P1` | **Tamanho:** `M`
-- **História:** Como **Dentista Autônomo ou Gestor Financeiro**, quero consultar o Livro Caixa cronológico com saldo acumulado e filtros por conta, categoria, forma de pagamento e dedutibilidade fiscal, para acompanhar o caixa real do consultório.
-- **Rastreabilidade:** `RF-FIN-003`, `RN-IR-001`
+- **História:** Como **Dentista Autônomo ou Gestor Financeiro**, quero consultar o Livro Caixa cronológico com saldo acumulado e filtros por conta, categoria e forma de pagamento, para acompanhar o caixa real do consultório.
+- **Rastreabilidade:** `RF-FIN-003`
 - **Critérios de Aceite:**
   1. Exibe exclusivamente movimentações efetivamente pagas/recebidas (regime de caixa) com saldo anterior, saldo acumulado linha a linha e totais do período.
-  2. Permite filtrar por período, conta, categoria, forma de pagamento, profissional e classificação *Dedutível / Não Dedutível*.
+  2. Permite filtrar por período, conta, categoria, forma de pagamento e profissional.
   3. Exporta o **Livro Caixa** formatado em PDF (com cabeçalho da clínica) e CSV.
-
-### `US-08-05` — Engine Genérica `tax_exports` e Exportação Carnê-Leão Web (`MOD-LOC-BR`)
-- **Prioridade:** `P1` | **Tamanho:** `G`
-- **História:** Como **Cirurgião-Dentista Pessoa Física no Brasil (`MOD-LOC-BR`)**, quero validar minhas movimentações do mês e exportar o arquivo pronto para importação no **Carnê-Leão Web (e-CAC / Receita Federal)** por meio da engine genérica de exportações fiscais, para reduzir horas de digitação manual mantendo o `MOD-FIN` agnóstico para futuros países.
-- **Rastreabilidade:** `RF-IR-001`, `RF-IR-002`, `RF-IR-003`, `RN-IR-001`, `RN-IR-002`, `RN-IR-003`, `RN-LOC-002`
-- **Critérios de Aceite:**
-  1. `MOD-FIN` expõe rotas agnósticas (`GET /api/v1/financial/tax-exports`, `POST /api/v1/financial/tax-exports/{exportType}/validate` e `/export`) e persiste o histórico na tabela genérica `tax_exports`, despachando a execução ao `TaxExportProvider` do `CountryPack` ativo; chamadas com `exportType=br-carne-leao` quando `MOD-LOC-BR` não está ativo retornam `403 MODULE_DISABLED` (`RN-LOC-002`).
-  2. No `MOD-LOC-BR`, o **validador pré-exportação** aponta todas as pendências da competência (recebimentos PF sem CPF do pagador ou do beneficiário, CPFs inválidos, despesas dedutíveis sem natureza fiscal mapeada) com atalho direto para correção.
-  3. Considera exclusivamente valores efetivamente recebidos/pagos na competência (`RN-IR-001`), separando por CPF/CRO do profissional quando houver rateio de consultório compartilhado (`RN-IR-002`).
-  4. Gera arquivo CSV/TXT no layout oficial de importação em lote do **Carnê-Leão Web** + relatório conferência em PDF/CSV, exibindo o aviso legal de conferência contábil (`RN-IR-003`).
 
 ---
 
@@ -219,8 +209,8 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
 - **História:** Como **Administrador ou Dentista**, quero emitir e exportar relatórios operacionais, clínicos, financeiros (quando ativo) e de acessos com filtros de período e profissional, para tomar decisões baseadas em dados.
 - **Rastreabilidade:** `RF-REL-002`, `RF-REL-003`
 - **Critérios de Aceite:**
-  1. Disponibiliza os 4 relatórios essenciais do MVP conforme módulos ativos:
-     - **Agenda & No-Show (`MOD-AGE`):** consultas por status, taxa de faltas/cancelamentos e tempo médio de espera.
+  1. Disponibiliza os relatórios essenciais do MVP conforme módulos ativos:
+     - **Pacientes Atendidos por Data & Agenda/No-Show (`MOD-AGE` / `MOD-PAC`):** lista de pacientes atendidos por data/período (com dentista, horário, procedimento e status), taxa de faltas/cancelamentos e tempo médio de espera.
      - **Produção & Orçamentos (`MOD-CLIN`):** procedimentos realizados por dentista e conversão de orçamentos (emitidos × aprovados).
      - **Financeiro / Livro Caixa (`MOD-FIN`):** entradas × saídas, recebimentos por forma de pagamento e contas vencidas *(oculto se `MOD-FIN` desativado)*.
      - **Acessos de Funcionários (`MOD-CORE`):** histórico filtrado de logins e falhas de autenticação.

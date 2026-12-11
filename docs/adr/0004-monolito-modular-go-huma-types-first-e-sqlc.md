@@ -9,7 +9,7 @@
 ## Contexto
 
 O backend em `services/api/` será desenvolvido em **Go** como um monólito modular rodando no **Cloud Run**. Ele precisa:
-- refletir de forma rigorosa as fronteiras dos 16 módulos (`MOD-CORE` a `MOD-MULTI` + família de localização `MOD-LOC-<ISO>`, iniciando por `MOD-LOC-BR` — `ADR-0008`) evitando acoplamento indevido e dependências circulares (`RNF-ARQ-001`);
+- refletir de forma rigorosa as fronteiras dos 17 módulos (`MOD-CORE` a `MOD-IA` + família de localização `MOD-LOC-<ISO>`, iniciando por `MOD-LOC-BR` — `ADR-0008`) evitando acoplamento indevido e dependências circulares (`RNF-ARQ-001`);
 - garantir controle explícito de transações PostgreSQL para execução segura de RLS (`ADR-0002`);
 - expor contratos **REST + OpenAPI 3.1** estáveis e sem *drift* entre o código Go e o cliente Dart em `apps/manager/`.
 

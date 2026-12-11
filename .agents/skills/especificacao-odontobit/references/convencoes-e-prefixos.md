@@ -25,6 +25,7 @@ Fonte: `docs/especificacao-funcional/01-visao-geral-e-arquitetura-modular.md`.
 | `MOD-AUD` | Auditoria Avançada & Compliance | Opcional |
 | `MOD-REL` | Relatórios & Business Intelligence | Opcional |
 | `MOD-MULTI` | Multi-Unidade / Rede de Clínicas | Opcional |
+| `MOD-IA` | Inteligência Artificial Aplicada *(Stub R4+)* | Opcional (Add-on) |
 | `MOD-LOC-BR` | Localização & Conformidade Brasil *(família extensível `MOD-LOC-<ISO>`, com fallback `GENERIC` no `MOD-CORE`)* | Opcional (País) |
 
 ---
@@ -38,9 +39,10 @@ Fonte: `docs/especificacao-funcional/01-visao-geral-e-arquitetura-modular.md`.
 | `03-pacientes-prontuario-e-documentos.md` | `RF-PAC`, `RN-PAC`, `RF-CLN`, `RF-DOC`, `RN-DOC` | Cadastro de pacientes, prontuário, odontograma e documentos |
 | `04-agenda-consultas-e-crm.md` | `RF-AGE`, `RN-AGE`, `RF-CON`, `RF-CRM`, `RN-CRM` | Calendário, ciclo de consultas e CRM |
 | `05-servicos-convenios-e-estoque.md` | `RF-SRV`, `RN-SRV`, `RF-CNV`, `RF-EST`, `RN-EST`, `RF-PAT`, `RF-PRT` | Procedimentos, convênios, estoque, patrimônio e prótese |
-| `06-financeiro-fiscal-e-carne-leao.md` | `RF-FIN`, `RF-IR`, `RN-IR`, `RF-FIS`, `RN-FIS` | Financeiro, Carnê-Leão/DMED e NFS-e/NF-e |
+| `06-financeiro-fiscal-e-carne-leao.md` | `RF-FIN`, `RN-FIN`, `RF-IR`, `RN-IR`, `RF-FIS`, `RN-FIS` | Financeiro, cobrança digital PSP, Carnê-Leão/DMED e NFS-e/NF-e |
 | `07-perifericos-imagens-e-diagnostico.md` | `RF-DEV`, `RF-IMG`, `RN-DEV` | Periféricos, Device Bridge e imagens clínicas (`RN-PER` é exclusivo de RBAC no doc 02) |
-| `08-relatorios-requisitos-nao-funcionais.md` | `RF-REL`, `RNF-SEG`, `RNF-LEG`, `RNF-DES`, `RNF-DIS`, `RNF-USA`, `RNF-ARQ` | Relatórios, BI, RNFs e glossário |
+| `08-relatorios-requisitos-nao-funcionais.md` | `RF-REL`, `RNF-SEG`, `RNF-LEG`, `RNF-DES`, `RNF-DIS`, `RNF-USA`, `RNF-ARQ` | Relatórios, metas de vendas, BI, RNFs e glossário |
+| `09-inteligencia-artificial.md` | `RF-IA`, `RN-IA` | Esboço conceitual (*Stub* R4+) de `MOD-IA` (assistente por voz, secretária IA e governança/privacidade) |
 
 ---
 

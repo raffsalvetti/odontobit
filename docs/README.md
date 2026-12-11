@@ -17,7 +17,8 @@ Este diretório centraliza a documentação oficial do **OdontoBit**, um sistema
 | 05 | [Serviços, Convênios, Estoque e Prótese](especificacao-funcional/05-servicos-convenios-e-estoque.md) | Catálogo de procedimentos/exames/consultas (TUSS), tabelas de preços particulares e por plano odontológico (TISS/glosas), inventário, materiais de consumo e laboratório de prótese |
 | 06 | [Gestão Financeira, Fiscal e Carnê-Leão](especificacao-funcional/06-financeiro-fiscal-e-carne-leao.md) | Livro caixa, contas a pagar/receber, repasse de profissionais, exportação Carnê-Leão (IRPF) e DMED, emissão de NFS-e/recibos e importação de NF-e de fornecedores |
 | 07 | [Periféricos Tecnológicos, Imagens e Diagnóstico](especificacao-funcional/07-perifericos-imagens-e-diagnostico.md) | Gestão de drivers e periféricos (sensores de raio-X, câmeras intraorais, scanners 3D, impressoras), ponte local (Device Bridge), captura DICOM/TWAIN e visualizador clínico |
-| 08 | [Relatórios, BI e Requisitos Não-Funcionais](especificacao-funcional/08-relatorios-requisitos-nao-funcionais.md) | Catálogo de relatórios adaptativos aos módulos ativos, dashboards/KPIs, LGPD, conformidade CFO/ANVISA, segurança, disponibilidade, arquitetura offline/híbrida e glossário |
+| 08 | [Relatórios, BI e Requisitos Não-Funcionais](especificacao-funcional/08-relatorios-requisitos-nao-funcionais.md) | Catálogo de relatórios adaptativos aos módulos ativos, dashboards/KPIs, metas de vendas, LGPD, conformidade CFO/ANVISA, segurança, disponibilidade, arquitetura offline/híbrida e glossário |
+| 09 | [Inteligência Artificial Aplicada (*Stub* — Release 4+)](especificacao-funcional/09-inteligencia-artificial.md) | Esboço conceitual do módulo opcional `MOD-IA`: assistente por voz para documentação clínica, secretária IA de triagem/pré-agendamento e governança/privacidade (*Human-in-the-Loop*) |
 
 ---
 
@@ -28,8 +29,8 @@ Este diretório centraliza a documentação oficial do **OdontoBit**, um sistema
 | — | [Índice Executivo do MVP e Backlog](mvp/README.md) | Resumo executivo da Release 1, público-alvo inicial e convenções de Épicos (`EP-*`) e Histórias (`US-*`) |
 | 01 | [Escopo do MVP, Critérios de Corte e Roadmap](mvp/01-escopo-e-roadmap-mvp.md) | Matriz de corte (MVP vs. Releases 2–4), sequenciamento de Sprints (Sprints 1–8), DoR/DoD e métricas de validação |
 | 02 | [Backlog MVP — Parte 1: Núcleo, Pacientes e Agenda](mvp/02-backlog-mvp-nucleo-e-clinica.md) | `EP-01` a `EP-04`: Fundação modular multi-tenant, clínica, usuários, RBAC, acessos, pacientes/LGPD e agenda individual/global |
-| 03 | [Backlog MVP — Parte 2: Serviços, Clínico, Financeiro e Relatórios](mvp/03-backlog-mvp-clinico-financeiro.md) | `EP-05` a `EP-09`: Catálogo TUSS/preços, prontuário/odontograma/orçamentos, receitas/atestados/exames/declarações, livro caixa + Carnê-Leão (opcional) e relatórios essenciais |
-| 04 | [Backlog Pós-MVP — Expansão (Releases 2, 3 e 4)](mvp/04-backlog-pos-mvp-expansao.md) | `EP-10` a `EP-17`: CRM, ICP-Brasil, financeiro avançado/DMED, NFS-e/NF-e, convênios TISS, estoque/prótese, periféricos/raio-X, auditoria avançada e multi-unidade |
+| 03 | [Backlog MVP — Parte 2: Serviços, Clínico, Financeiro e Relatórios](mvp/03-backlog-mvp-clinico-financeiro.md) | `EP-05` a `EP-09`: Catálogo TUSS/preços, prontuário/odontograma/orçamentos, receitas/atestados/exames/declarações, controle financeiro básico/livro caixa (opcional) e relatórios essenciais |
+| 04 | [Backlog Pós-MVP — Expansão (Releases 2, 3 e 4+)](mvp/04-backlog-pos-mvp-expansao.md) | `EP-10` a `EP-18`: CRM/indicações/metas, contratos no orçamento, HOF/alinhadores, ICP-Brasil, Carnê-Leão/DMED/PSP, NFS-e/NF-e, convênios TISS, estoque/prótese, periféricos/raio-X, planos/cotas elásticas, auditoria/multi-unidade e stub `MOD-IA` |
 
 ---
 

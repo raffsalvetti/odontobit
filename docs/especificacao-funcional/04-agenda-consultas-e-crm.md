@@ -86,6 +86,7 @@ O módulo de CRM transforma o sistema em uma ferramenta ativa de captação, con
 | `RF-CRM-007` | **Histórico Centralizado de Interações:** Registrar na ficha do paciente/lead toda comunicação realizada (ligações anotadas, mensagens enviadas/recebidas, e-mails, tarefas concluídas), garantindo continuidade do atendimento por qualquer membro da recepção. | Essencial |
 | `RF-CRM-008` | **Segmentação de Base e Campanhas:** Permitir criar listas segmentadas de pacientes (por faixa etária, sexo, especialidade realizada, plano odontológico, tempo sem retorno, origem, tags) para campanhas pontuais, respeitando rigorosamente o opt-in LGPD e limites de frequência (*anti-spam*). | Desejável |
 | `RF-CRM-009` | **Régua de Cobrança Amigável (Integração opcional com `MOD-FIN`):** Quando o módulo financeiro estiver ativo, permitir envio automático de lembretes de parcelas a vencer (ex.: 3 dias antes) e avisos graduais de parcelas em atraso. | Importante |
+| `RF-CRM-010` | **Programa de Indicações de Pacientes:** Permitir gerenciar indicações para captação de novos pacientes, vinculando o paciente indicador ao novo lead/paciente (`RF-CRM-001`, `RF-PAC-001`), gerando código ou link compartilhável de indicação, acompanhando o funil de conversões originadas por indicação e registrando opcionalmente pontos, descontos ou benefícios de fidelização concedidos (com auditoria e respeito às normas éticas locais do `CountryPack` ativo). | Desejável |
 
 ### 3.2. Regras de Negócio de CRM
 

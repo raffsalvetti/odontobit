@@ -58,6 +58,7 @@ O sistema é estruturado em **Módulos Funcionais Desacoplados**. Cada módulo p
 | `MOD-AUD` | **Auditoria Avançada & Compliance** | Opcional | Trilha de auditoria completa (visualização de prontuários, diff antes/depois, alertas de acesso suspeito, relatórios de conformidade LGPD). *(Nota: logs básicos de autenticação existem no `MOD-CORE`.)* |
 | `MOD-REL` | **Relatórios & Business Intelligence** | Opcional (Níveis) | Relatórios operacionais, clínicos, financeiros e gerenciais, dashboards com KPIs e exportação/agendamento. Adapta-se automaticamente aos módulos ativos. |
 | `MOD-MULTI` | **Multi-Unidade / Rede de Clínicas** | Opcional | Gestão centralizada de múltiplas filiais, compartilhamento controlado de pacientes, consolidação financeira e estoque multi-unidade. |
+| `MOD-IA` | **Inteligência Artificial Aplicada *(Stub R4+)*** | Opcional (Add-on) | Camada opcional de assistentes de IA sob supervisão humana (ditado clínico por voz, secretária IA de triagem/agendamento e governança de consumo). *(Esboço conceitual em `09-inteligencia-artificial.md`, detalhamento futuro.)* |
 | `MOD-LOC-BR` | **Localização & Conformidade Brasil** | Opcional (País) | Primeiro módulo da família extensível `MOD-LOC-<ISO>` (`ADR-0008`): validações oficiais de CPF, CNPJ, CRO/UF, CNES e CEP/IBGE, receituário ANVISA, regras LGPD/CFO (20 anos) e extensões brasileiras (TUSS/TISS, Carnê-Leão, DMED, NFS-e/NF-e). |
 
 ### 4.2. Grafo e Matriz de Dependências entre Módulos
@@ -82,6 +83,7 @@ flowchart TD
     AUD["MOD-AUD<br/>Auditoria Avançada"]
     REL["MOD-REL<br/>Relatórios e BI"]
     MULTI["MOD-MULTI<br/>Multi-Unidade"]
+    IA["MOD-IA<br/>Inteligência Artificial (Stub)"]
     LOCBR["MOD-LOC-BR<br/>Localização Brasil<br/>(família MOD-LOC-&lt;ISO&gt;)"]
 
     PAC --> CORE
@@ -101,6 +103,7 @@ flowchart TD
     AUD --> CORE
     REL --> CORE
     MULTI --> CORE
+    IA --> CORE
     LOCBR --> CORE
 
     FIN -. "extensões BR (Carnê-Leão/DMED)" .-> LOCBR
@@ -117,6 +120,9 @@ flowchart TD
     EST -. "integração opcional" .-> FIN
     EST -. "integração opcional" .-> FISC
     CRM -. "integração opcional" .-> CLIN
+    IA -. "integração opcional" .-> CLIN
+    IA -. "integração opcional" .-> CRM
+    IA -. "integração opcional" .-> AGE
 ```
 
 > **Legenda:** Setas contínuas (`-->`) indicam **dependência obrigatória**. Setas tracejadas (`-.->`) indicam **integração opcional (enriquecimento)** — se o módulo alvo estiver desativado, a integração simplesmente não é exibida e o módulo de origem continua funcionando integralmente.
@@ -134,37 +140,42 @@ flowchart TD
 | **`MOD-CRM` (CRM)** | `MOD-PAC`, `MOD-AGE` | `MOD-CLIN`, `MOD-FIN` | Funciona para captação, lembretes de consulta e recall. Se `MOD-CLIN` estiver ativo, acompanha funil de orçamentos pendentes. Se `MOD-FIN` estiver ativo, habilita régua de cobrança preventiva/inadimplência. |
 | **`MOD-PER` (Periféricos)** | `MOD-PAC` | `MOD-CLIN` | Captura ou importa imagens e vincula à galeria do paciente sem exigir associação a dentes do odontograma (com suporte opcional a marcação de dentes na própria imagem, título e texto explicativo). Se `MOD-CLIN` estiver ativo, permite referenciar essas imagens em evoluções clínicas ou filtrá-las por dente marcado. |
 | **`MOD-REL` (Relatórios)** | `MOD-CORE` | Todos os demais | Exibe dinamicamente apenas os grupos de relatórios correspondentes aos módulos ativos no tenant. |
+| **`MOD-IA` (Inteligência Artificial)** | `MOD-CORE` | `MOD-CLIN`, `MOD-CRM`, `MOD-AGE` | Totalmente desacoplado: quando desativado (ou sem créditos), todos os fluxos clínicos, de agenda e de CRM operam normalmente sem qualquer dependência de IA. |
 | **`MOD-LOC-BR` (Localização Brasil)** | `MOD-CORE` | `MOD-PAC`, `MOD-CLIN`, `MOD-SERV`, `MOD-CONV`, `MOD-FIN`, `MOD-FISC` | Quando desativado (ou para tenants de outros países sem módulo `MOD-LOC-<ISO>` dedicado), o sistema opera automaticamente no perfil global **`GENERIC`** (`RN-LOC-001`), mantendo 100% dos módulos universais funcionais sem validações ou obrigações exclusivas do Brasil. |
 
 ---
 
 ## 5. Planos Comerciais e Modularização de Venda
 
-Os planos são composições configuráveis de **módulos habilitados** + **limites quantitativos** (usuários, profissionais/dentistas, unidades, armazenamento de imagens, cota de mensagens CRM/NFS-e), podendo ser expandidos com **Módulos Avulsos (Add-ons)**.
+Os planos são composições **editáveis e parametrizáveis** (`RF-MOD-008`) de **módulos habilitados** + **limites quantitativos base** (dentistas ativos, usuários ativos, unidades, armazenamento de imagens/arquivos, e limites opcionais de pacientes ou arquivos cadastrados em `plan_limits_json`), podendo ser expandidos com **Módulos Avulsos (Add-ons)** e **Pacotes de Expansão Elástica de Cotas** (`RF-MOD-009` — ex.: pacotes adicionais de `+5 GB`, `+10 GB`, `+20 GB` ou `+50 GB` de armazenamento e pacotes de dentistas ativos, cuja disponibilidade pode ser ativada ou desativada em qualquer nível de plano).
 
-### 5.1. Matriz Sugerida de Planos
+### 5.1. Matriz de Referência dos 4 Planos Comerciais
 
-| Recurso / Módulo | **Individual** *(Autônomo PF)* | **Consultório** *(Pequena equipe)* | **Clínica** *(Multiprofissional)* | **Rede / Enterprise** *(Multi-unidade)* |
+| Recurso / Módulo | **Individual** *(Autônomo PF — porta de entrada)* | **Essencial** *(Consultório / entrada completo)* | **Clínica** *(Multiprofissional / crescimento)* | **Corporativo** *(Avançado, CRM completo & Redes)* |
 | :--- | :---: | :---: | :---: | :---: |
-| **Limites Base** | 1 dentista + 1 recepção, 1 unidade | Até 3 dentistas, 1 unidade | Dentistas ilimitados*, 1 unidade | Múltiplas unidades e usuários ilimitados* |
-| `MOD-CORE` Núcleo, Clínica & RBAC | Incluso (perfis padrão) | Incluso (perfis customizáveis) | Incluso (RBAC completo) | Incluso (RBAC + SSO/2FA obrigatório) |
+| **Código Canônico (`plan_code`)** | `INDIVIDUAL` | `ESSENCIAL` | `CLINICA` | `CORPORATIVO` |
+| **Limites Base (Parametrizáveis)** | 1 dentista + 1 recepção, 1 unidade, 30 GB* | Até 3 dentistas, 1 unidade, cota ampliada* | Dentistas ampliados/ilimitados*, 1 unidade | Múltiplas unidades, usuários e cota corporativa* |
+| **Expansão Elástica de Cotas (`RF-MOD-009`)** | Habilitável (+GB / +dentistas) | Habilitável (+GB / +dentistas) | Habilitável (+GB / +dentistas) | Habilitável (+GB / +dentistas / +unidades) |
+| `MOD-CORE` Núcleo, Clínica & RBAC | Incluso (perfis padrão) | Incluso (perfis customizáveis) | Incluso (RBAC completo) | Incluso (RBAC + políticas corporativas) |
 | `MOD-PAC` Pacientes | Incluso | Incluso | Incluso | Incluso |
-| `MOD-AGE` Agenda Individual & Global | Incluso (individual) | Incluso (individual + global) | Incluso (global + salas/cadeiras) | Incluso (multi-unidade) |
-| `MOD-CLIN` Prontuário, Odontograma & Documentos | Incluso | Incluso | Incluso | Incluso |
+| `MOD-AGE` Agenda Individual & Global | Incluso (individual) | Incluso (global + cadeiras) | Incluso (global + cadeiras + recorrência) | Incluso (multi-unidade) |
+| `MOD-CLIN` Prontuário, Odontograma & Documentos | Incluso (essencial) | Incluso (+ assinatura eletrônica) | Incluso (+ orto/alinhadores) | Incluso (+ contratos no orçamento e HOF) |
 | `MOD-SERV` Procedimentos, Exames & Preços | Incluso (1 tabela) | Incluso (múltiplas tabelas) | Incluso (múltiplas tabelas) | Incluso (tabelas centralizadas/locais) |
-| `MOD-FIN` Financeiro, Livro Caixa & Carnê-Leão | Add-on (ou Incluso PF) | Incluso | Incluso (+ repasses) | Incluso (+ DRE consolidado) |
+| `MOD-FIN` Financeiro & Livro Caixa | Incluso (básico) / opcional | Incluso (+ cobrança digital PSP) | Incluso (+ fluxo de caixa, comissões e DMED) | Incluso (+ DRE consolidado e DMED) |
+| **Extensão Carnê-Leão (PF — `MOD-LOC-BR`)** | **Add-on (pago à parte)** | **Incluso** | Opcional / Add-on *(foco PJ: DMED)* | Opcional / Add-on *(foco PJ: DMED)* |
 | `MOD-FISC` Emissão de NFS-e / Entrada NF-e | Add-on | Add-on | Incluso | Incluso |
-| `MOD-CONV` Planos Odontológicos & TISS | Add-on | Add-on | Incluso | Incluso |
-| `MOD-CRM` CRM, Recall & Lembretes Automáticos | Add-on | Incluso (básico) | Incluso (completo) | Incluso (completo + campanhas) |
-| `MOD-EST` Inventário & Materiais de Consumo | Add-on | Add-on | Incluso | Incluso (transferência entre unidades) |
-| `MOD-PROT` Laboratório de Prótese | Add-on | Add-on | Add-on / Incluso | Incluso |
+| `MOD-CONV` Planos Odontológicos & TISS | Add-on | Incluso (ou Add-on) | Incluso | Incluso |
+| `MOD-CRM` CRM, Recall, Funil & Indicações | Add-on | Incluso (lembretes/recall) | Incluso (intermediário) | Incluso (funil completo, indicações e campanhas) |
+| `MOD-EST` Inventário & Materiais de Consumo | Add-on | Incluso (ou Add-on) | Incluso | Incluso (transferência entre unidades) |
+| `MOD-PROT` Laboratório de Prótese | Add-on | Add-on | Incluso | Incluso |
 | `MOD-PER` Periféricos & Raio-X (Drivers) | Add-on | Add-on | Incluso | Incluso |
 | `MOD-AUD` Auditoria Avançada & Compliance | Log básico | Log básico | Incluso | Incluso (+ retenção estendida) |
-| `MOD-REL` Relatórios & BI | Essenciais | Gerenciais | Completos + Exportação | Completos + BI Consolidado |
-| `MOD-MULTI` Gestão Multi-Unidade | — | — | — | Incluso |
+| `MOD-REL` Relatórios, Metas & BI | Essenciais | Gerenciais | Completos + Excel (XLSX) | Completos + Metas de Vendas + BI Consolidado |
+| `MOD-MULTI` Gestão Multi-Unidade | — | — | Add-on | Incluso |
+| `MOD-IA` Inteligência Artificial *(R4+)* | Add-on *(consumo)* | Add-on *(consumo)* | Add-on *(consumo)* | Add-on *(consumo)* |
 | `MOD-LOC-<ISO>` Localização por País (`MOD-LOC-BR` / `GENERIC`) | Incluso automaticamente | Incluso automaticamente | Incluso automaticamente | Incluso automaticamente (por unidade) |
 
-*\*Limites comerciais configuráveis por faixa de assinatura no painel do operador SaaS. Os pacotes de localização instalados (`MOD-LOC-<ISO>`, iniciando por `MOD-LOC-BR`) são inclusos em todos os planos, pré-selecionados pelo idioma/região na landing page e alternáveis posteriormente pelo Administrador da Clínica nas configurações (`RF-LOC-005`, `RN-LOC-004`).*
+*\*Todos os valores base de limites (`max_active_dentists`, `max_active_users`, `max_units`, `max_storage_bytes`, `max_patients`, `max_files`, onde `null` representa ilimitado) e a permissão de contratação de pacotes adicionais (`allow_quota_expansion`) são editáveis dinamicamente no catálogo de planos (`RF-MOD-008`, `RF-MOD-009`). Os pacotes de localização instalados (`MOD-LOC-<ISO>`, iniciando por `MOD-LOC-BR`) são inclusos em todos os planos, pré-selecionados pelo idioma/região na landing page e alternáveis posteriormente pelo Administrador da Clínica nas configurações (`RF-LOC-005`, `RN-LOC-004`).*
 
 ---
 
@@ -179,6 +190,9 @@ Os planos são composições configuráveis de **módulos habilitados** + **limi
 | `RF-MOD-005` | **Preservação de Dados na Desativação (Soft Disable):** Ao desativar um módulo (ex.: downgrade retirando `MOD-FIN` ou `MOD-EST`), todos os dados históricos previamente registrados devem ser **preservados de forma segura e imutável** (com opção de exportação antes/após desativação), ficando novamente acessíveis caso o módulo seja reativado no futuro. | Essencial |
 | `RF-MOD-006` | **Autonomia do Administrador da Clínica para Ocultar Módulos Contratados:** Mesmo quando um módulo está incluso no plano contratado, o Administrador da Clínica deve poder desativá-lo operacionalmente nas configurações (ex.: clínica que usa financeiro externo e deseja desativar `MOD-FIN` para simplificar a interface da equipe). | Importante |
 | `RF-MOD-007` | **Período de Avaliação (Trial) por Módulo:** Permitir habilitar um módulo avulso em modo de degustação por prazo determinado (ex.: 14 dias), com aviso automático de expiração e reversão segura para desativado ao término. | Desejável |
+| `RF-MOD-008` | **Catálogo Editável de Planos Comerciais e Cotas Parametrizáveis:** Permitir ao Operador SaaS criar, versionar e editar fluidamente planos comerciais (ex.: `INDIVIDUAL`, `ESSENCIAL`, `CLINICA`, `CORPORATIVO`), definindo módulos inclusos, módulos/extensões elegíveis como add-on (ex.: extensão `br-carne-leao`) e tetos quantitativos opcionais (`max_active_dentists`, `max_active_users`, `max_units`, `max_storage_bytes`, `max_patients` e `max_files`, onde `null` significa ilimitado), refletindo a configuração efetiva em `tenants.plan_limits_json` sem necessidade de deploy. | Importante |
+| `RF-MOD-009` | **Pacotes de Expansão Elástica de Cotas (Add-ons de Capacidade):** Permitir configurar e contratar pacotes avulsos de expansão de capacidade sobre qualquer plano cuja flag `allow_quota_expansion` esteja ativa (ativável ou desativável por nível de plano) — por exemplo, pacotes de armazenamento adicional (`+5 GB`, `+10 GB`, `+20 GB`, `+50 GB`), pacotes de dentistas ativos adicionais (`+1`, `+3`, `+5`) ou pacotes extras de arquivos/pacientes — mantendo rastreabilidade separada entre cotas base do plano e pacotes adicionais contratados na composição do limite efetivo em `plan_limits_json`. | Importante |
+| `RF-MOD-010` | **Teste Gratuito Self-Service sem Cartão de Crédito e Onboarding em 2 Etapas:** Permitir que novas clínicas iniciem um período de teste gratuito sem exigir cartão de crédito (padrão configurável de **7 dias**) por meio de onboarding em 2 etapas na `apps/landing-page/`: (**Etapa 1**) coleta exclusivamente do **e-mail** (com pré-seleção automática de país/idioma/moeda/fuso via navegador — `RF-LOC-005`) e envio de confirmação de e-mail; (**Etapa 2**, somente após confirmação efetiva do e-mail) coleta obrigatória de **Senha** (conforme `RF-USR-004`), **Nome completo**, **Nome do Consultório/Clínica**, **Telefone/WhatsApp (`E.164`)** e **aceite versionado dos Termos de Uso e DPA (`RN-MOD-006`)**, disparando então o provisionamento idempotente do tenant pronto para acesso imediato. | Essencial |
 
 ### Regras de Negócio de Modularização
 
@@ -186,8 +200,9 @@ Os planos são composições configuráveis de **módulos habilitados** + **limi
 - **`RN-MOD-002`:** As permissões de perfil (RBAC) vinculadas a um módulo desativado ficam suspensas, mas preservadas na configuração do perfil para o caso de reativação futura.
 - **`RN-MOD-003`:** O sistema deve registrar em log de auditoria toda alteração de ativação/desativação de módulos (tanto comercial quanto operacional pelo administrador da clínica) e toda transição de status da assinatura do tenant.
 - **`RN-MOD-004`:** No status **`READ_ONLY`** (inadimplência após o período de carência `GRACE_PERIOD`), o sistema deve bloquear mutações operacionais retornando `403 TENANT_READ_ONLY`, mas **manter liberadas** (via *allowlist* explícita de rotas, e não apenas por verbo HTTP) todas as operações de leitura (`GET`/`HEAD`), a gestão da própria sessão/troca obrigatória de senha e as rotas de **exportação legal** de prontuários, documentos clínicos, relatórios e obrigações fiscais (`POST /api/v1/patients/{id}/export`, `POST .../reports/*/export`, `POST .../tax-exports/*` — conformidade CFO/LGPD, `RF-PAC-009`, `RNF-LEG-001`). Apenas o status `SUSPENDED` (ou `PENDING_PAYMENT` antes da ativação) bloqueia integralmente o acesso operacional (`403 TENANT_SUSPENDED`).
-- **`RN-MOD-005` (Limites Comerciais e Downgrade Seguro):** Os limites quantitativos do plano contratado (dentistas ativos, usuários ativos, unidades e cota de armazenamento em `tenants.plan_limits_json`, além de limites específicos por módulo) são validados no backend retornando `403 PLAN_LIMIT_EXCEEDED` (incluindo uso atual e teto) ao tentar criar ou reativar recursos acima da cota. Usuários contam nos status `ACTIVE` e `INVITED`; cota de armazenamento bloqueia novos uploads de anexos, mas **nunca** impede a emissão de documentos médico-legais obrigatórios durante um atendimento. Em caso de **downgrade** para um plano com limite inferior ao uso atual, o sistema **nunca** inativa usuários nem exclui arquivos existentes (`RF-MOD-005`), mantendo-os operacionais (*grandfathering*) e bloqueando apenas novas inclusões acima do teto.
+- **`RN-MOD-005` (Limites Comerciais, Pacotes de Expansão e Downgrade Seguro):** Os limites quantitativos efetivos do tenant (`max_active_dentists`, `max_active_users`, `max_units`, `max_storage_bytes` e, quando configurados, `max_patients` e `max_files`, compostos por cotas base do plano + pacotes adicionais ativos de `RF-MOD-009` em `tenants.plan_limits_json`, além de limites específicos por módulo) são validados no backend retornando `403 PLAN_LIMIT_EXCEEDED` (incluindo uso atual e teto) ao tentar criar ou reativar recursos acima da cota. Usuários contam nos status `ACTIVE` e `INVITED`; cotas de armazenamento (`max_storage_bytes`) e quantidade de arquivos (`max_files`) bloqueiam novos uploads de anexos, mas **nunca** impedem a emissão de documentos médico-legais obrigatórios durante um atendimento. Em caso de **downgrade** de plano ou **cancelamento de pacote de expansão** que reduza o limite abaixo do uso atual, o sistema **nunca** inativa usuários, exclui pacientes nem remove arquivos existentes (`RF-MOD-005`), mantendo-os operacionais (*grandfathering*) e bloqueando apenas novas inclusões acima do teto vigente.
 - **`RN-MOD-006` (Termos/DPA, Offboarding e Sigilo de Suporte):** Sob a LGPD e legislações equivalentes, a clínica atua como Controladora e o OdontoBit como Operador: o aceite versionado de **Termos de Uso e DPA** pelo Administrador da Clínica deve ser registrado de forma imutável (*append-only*) antes da operação plena (`403 LEGAL_ACCEPTANCE_REQUIRED`). O operador SaaS (Superadmin / `admin-cli`) possui acesso estritamente limitado a metadados administrativos de tenant/assinatura — **sem acesso a prontuários, pacientes ou lançamentos financeiros**. No encerramento/offboarding da clínica, garante-se janela em `READ_ONLY` para exportação integral de dados pelo Controlador antes da transição para `SUSPENDED`.
+- **`RN-MOD-007` (Anti-Abuso, Cotas e Expiração Segura do Trial Self-Service):** Nenhum tenant ou usuário operacional deve ser provisionado no PostgreSQL ou no Identity Platform antes da confirmação efetiva do e-mail na Etapa 1 (`RF-MOD-010`). O fluxo deve bloquear domínios de e-mail descartáveis, aplicar *rate limiting* e proteção anti-bot, e restringir múltiplos trials para o mesmo e-mail, telefone ou documento fiscal (`tax_id`). Durante o período de teste gratuito, aplicam-se cotas próprias de avaliação em `plan_limits_json` (ex.: teto reduzido de armazenamento e usuários) e bloqueiam-se recursos com custo variável externo (ex.: disparos pagos de WhatsApp/SMS, emissão real de NFS-e em produção e `MOD-IA`). Ao expirar o prazo do trial sem contratação, o tenant transita automaticamente para **`READ_ONLY`** (`RN-MOD-004`), preservando todos os registros criados (permitindo assinatura com 1 clique e mantendo liberada a exportação legal `RF-PAC-009` durante a janela de retenção) antes da transição para **`SUSPENDED`**.
 
 ---
 
