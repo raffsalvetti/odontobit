@@ -20,26 +20,28 @@ var (
 
 // Config centraliza todas as configurações de startup do services/api.
 type Config struct {
-	AppEnv                   string
-	Port                     string
-	LogLevel                 string
-	DatabaseURLApp           string
-	DatabaseURLMigrator      string
-	DatabaseURLProvisioner   string
-	FirebaseProjectID        string
-	FirebaseAuthEmulatorHost string
-	StorageDriver            string
-	LocalStorageDir          string
-	LocalStorageBaseURL      string
-	LocalStorageSigningKey   string
-	TasksDriver              string
-	MailerDriver             string
-	SMTPHost                 string
-	SMTPPort                 int
-	SMTPFrom                 string
-	InternalAuthMode         string
-	LocalInternalToken       string
-	CORSAllowedOrigins       []string
+	AppEnv                         string
+	Port                           string
+	LogLevel                       string
+	DatabaseURLApp                 string
+	DatabaseURLMigrator            string
+	DatabaseURLProvisioner         string
+	FirebaseProjectID              string
+	FirebaseAuthEmulatorHost       string
+	StorageDriver                  string
+	LocalStorageDir                string
+	LocalStorageBaseURL            string
+	LocalStorageSigningKey         string
+	TasksDriver                    string
+	MailerDriver                   string
+	SMTPHost                       string
+	SMTPPort                       int
+	SMTPFrom                       string
+	InternalAuthMode               string
+	LocalInternalToken             string
+	InternalOIDCAudience           string
+	InternalAllowedServiceAccounts []string
+	CORSAllowedOrigins             []string
 }
 
 // LoadFromEnv carrega a configuração a partir de uma função de leitura de variáveis de ambiente

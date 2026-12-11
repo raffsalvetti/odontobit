@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/provisioning"
+	platformhttp "github.com/raffsalvetti/odontobit/services/api/internal/platform/http"
 )
 
 func TestOpenAPIGenContractAndDrift(t *testing.T) {
@@ -37,6 +40,31 @@ func TestOpenAPIGenContractAndDrift(t *testing.T) {
 
 		if err := CheckDrift(tmpFile); !errors.Is(err, errOpenAPIDrift) {
 			t.Fatalf("esperava errOpenAPIDrift para YAML divergente, obteve: %v", err)
+		}
+	})
+
+	t.Run("rotas_internas_hidden_nao_vazam_para_openapi_yaml", func(t *testing.T) {
+		generated, err := GenerateYAML()
+		if err != nil {
+			t.Fatalf("GenerateYAML falhou: %v", err)
+		}
+		if strings.Contains(string(generated), "/internal/v1/") {
+			t.Fatalf("rotas internas /internal/v1/* vazaram no YAML gerado por cmd/openapi-gen")
+		}
+
+		srv := platformhttp.NewServer(platformhttp.ServerOptions{})
+		provisioning.RegisterInternalRoutes(
+			srv.API,
+			platformhttp.InternalAuthMiddleware(srv.API, nil, nil),
+			nil,
+		)
+
+		withInternalYAML, err := srv.API.OpenAPI().YAML()
+		if err != nil {
+			t.Fatalf("falha ao serializar srv.API.OpenAPI().YAML() com rotas internas registradas: %v", err)
+		}
+		if strings.Contains(string(withInternalYAML), "/internal/v1/") {
+			t.Fatalf("rotas internas /internal/v1/* vazaram em srv.API.OpenAPI().YAML() mesmo com Hidden: true")
 		}
 	})
 }

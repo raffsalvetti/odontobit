@@ -18,8 +18,10 @@ const (
 )
 
 var (
-	ErrEmptyTenantID = errors.New("db: tenant_id obrigatório para transação multi-tenant")
-	ErrNilPool       = errors.New("db: pool PostgreSQL não inicializado")
+	ErrEmptyTenantID    = errors.New("db: tenant_id obrigatório para transação multi-tenant")
+	ErrEmptySequenceKey = errors.New("db: sequence_key obrigatória para sequência por tenant")
+	ErrNilPool          = errors.New("db: pool PostgreSQL não inicializado")
+	ErrNotImplemented   = errors.New("db: operação não implementada")
 )
 
 // PoolConfig define parâmetros opcionais para abertura do pool odontobit_app.
@@ -92,4 +94,15 @@ func WithTenantTx(ctx context.Context, pool *pgxpool.Pool, tenantID uuid.UUID, f
 	}
 
 	return nil
+}
+
+// NewProvisionerPool cria um pgxpool isolado para a role odontobit_provisioner (ADR-0002, ADR-0009).
+// Nunca deve ser exposto aos módulos de domínio /api/v1/*.
+func NewProvisionerPool(_ context.Context, _ string, _ ...PoolConfig) (*pgxpool.Pool, error) {
+	return nil, ErrNotImplemented
+}
+
+// NextTenantSequence inicializa sob demanda e incrementa atomicamente a sequência por tenant dentro de WithTenantTx.
+func NextTenantSequence(_ context.Context, _ pgx.Tx, _ uuid.UUID, _ string) (int64, error) {
+	return 0, ErrNotImplemented
 }
