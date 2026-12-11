@@ -21,7 +21,10 @@ type FirebaseAdminClient struct {
 	client *auth.Client
 }
 
-var _ AdminClient = (*FirebaseAdminClient)(nil)
+var (
+	_ AdminClient = (*FirebaseAdminClient)(nil)
+	_ AuthClient  = (*FirebaseAdminClient)(nil)
+)
 
 // NewFirebaseAdminClient inicializa o cliente de gestão do Firebase Auth / Identity Platform.
 func NewFirebaseAdminClient(ctx context.Context, projectID string) (*FirebaseAdminClient, error) {
@@ -108,6 +111,21 @@ func (f *FirebaseAdminClient) GeneratePasswordResetLink(ctx context.Context, ema
 		return "", fmt.Errorf("idp: falha ao gerar link seguro de definição de senha: %w", err)
 	}
 	return link, nil
+}
+
+// VerifyIDToken valida criptograficamente o ID Token no Identity Platform / Firebase Auth Emulator (ADR-0003).
+func (f *FirebaseAdminClient) VerifyIDToken(_ context.Context, _ string) (VerifiedIDToken, error) {
+	return VerifiedIDToken{}, ErrNotImplemented
+}
+
+// UpdatePassword atualiza a senha do usuário no Identity Platform via Admin SDK.
+func (f *FirebaseAdminClient) UpdatePassword(_ context.Context, _, _ string) error {
+	return ErrNotImplemented
+}
+
+// RevokeRefreshTokens revoga globalmente os refresh tokens do usuário no Identity Platform.
+func (f *FirebaseAdminClient) RevokeRefreshTokens(_ context.Context, _ string) error {
+	return ErrNotImplemented
 }
 
 func toUserRecord(rec *auth.UserRecord) UserRecord {

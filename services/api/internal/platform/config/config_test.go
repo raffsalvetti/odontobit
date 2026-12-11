@@ -145,4 +145,34 @@ func TestConfigProvisionerAndInternalOIDC(t *testing.T) {
 			t.Fatalf("InternalAllowedServiceAccounts=%v, esperava %v", cfg.InternalAllowedServiceAccounts, wantSAs)
 		}
 	})
+
+	t.Run("valida_documentos_legais_vigentes_e_rejeita_sha256_invalido", func(t *testing.T) {
+		env := baseProductionEnv()
+		env["INTERNAL_OIDC_AUDIENCE"] = "https://api.odontobit.com"
+
+		cfg, err := config.LoadFromEnv(mapLookup(env))
+		if err != nil {
+			t.Fatalf("esperava defaults determinísticos válidos para LEGAL_*, obteve erro: %v", err)
+		}
+		if cfg.LegalTermsVersion != config.DefaultLegalTermsVersion || cfg.LegalTermsSHA256 != config.DefaultLegalTermsSHA256 {
+			t.Fatalf("defaults de TERMS inesperados: version=%q sha256=%q", cfg.LegalTermsVersion, cfg.LegalTermsSHA256)
+		}
+		if cfg.LegalDPAVersion != config.DefaultLegalDPAVersion || cfg.LegalDPASHA256 != config.DefaultLegalDPASHA256 {
+			t.Fatalf("defaults de DPA inesperados: version=%q sha256=%q", cfg.LegalDPAVersion, cfg.LegalDPASHA256)
+		}
+
+		invalidTerms := baseProductionEnv()
+		invalidTerms["INTERNAL_OIDC_AUDIENCE"] = "https://api.odontobit.com"
+		invalidTerms["LEGAL_TERMS_SHA256"] = "not-a-valid-sha256"
+		if _, err := config.LoadFromEnv(mapLookup(invalidTerms)); !errors.Is(err, config.ErrInvalidConfig) {
+			t.Fatalf("esperava ErrInvalidConfig para LEGAL_TERMS_SHA256 inválido, obteve: %v", err)
+		}
+
+		invalidDPA := baseProductionEnv()
+		invalidDPA["INTERNAL_OIDC_AUDIENCE"] = "https://api.odontobit.com"
+		invalidDPA["LEGAL_DPA_SHA256"] = "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+		if _, err := config.LoadFromEnv(mapLookup(invalidDPA)); !errors.Is(err, config.ErrInvalidConfig) {
+			t.Fatalf("esperava ErrInvalidConfig para LEGAL_DPA_SHA256 não-hexadecimal, obteve: %v", err)
+		}
+	})
 }

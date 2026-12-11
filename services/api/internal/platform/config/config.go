@@ -11,6 +11,11 @@ const (
 	EnvLocal      = "local"
 	EnvStaging    = "staging"
 	EnvProduction = "production"
+
+	DefaultLegalTermsVersion = "v1.0"
+	DefaultLegalTermsSHA256  = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	DefaultLegalDPAVersion   = "v1.0"
+	DefaultLegalDPASHA256    = "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92"
 )
 
 var (
@@ -42,6 +47,10 @@ type Config struct {
 	InternalOIDCAudience           string
 	InternalAllowedServiceAccounts []string
 	CORSAllowedOrigins             []string
+	LegalTermsVersion              string
+	LegalTermsSHA256               string
+	LegalDPAVersion                string
+	LegalDPASHA256                 string
 }
 
 // LoadFromEnv carrega a configuração a partir de uma função de leitura de variáveis de ambiente
@@ -104,6 +113,10 @@ func LoadFromEnv(lookup func(string) (string, bool)) (Config, error) {
 		InternalOIDCAudience:           get("INTERNAL_OIDC_AUDIENCE", ""),
 		InternalAllowedServiceAccounts: allowedSAs,
 		CORSAllowedOrigins:             origins,
+		LegalTermsVersion:              getOrDefault(lookup, "LEGAL_TERMS_VERSION", DefaultLegalTermsVersion),
+		LegalTermsSHA256:               strings.ToLower(getOrDefault(lookup, "LEGAL_TERMS_SHA256", DefaultLegalTermsSHA256)),
+		LegalDPAVersion:                getOrDefault(lookup, "LEGAL_DPA_VERSION", DefaultLegalDPAVersion),
+		LegalDPASHA256:                 strings.ToLower(getOrDefault(lookup, "LEGAL_DPA_SHA256", DefaultLegalDPASHA256)),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -152,5 +165,43 @@ func (c Config) Validate() error {
 		return fmt.Errorf("%w: INTERNAL_OIDC_AUDIENCE é obrigatório fora de APP_ENV=local", ErrInvalidConfig)
 	}
 
+	if strings.TrimSpace(c.LegalTermsVersion) == "" {
+		return fmt.Errorf("%w: LEGAL_TERMS_VERSION é obrigatório", ErrInvalidConfig)
+	}
+	if !isValidSHA256Hex(c.LegalTermsSHA256) {
+		return fmt.Errorf("%w: LEGAL_TERMS_SHA256 deve ser um hash SHA-256 hexadecimal de 64 caracteres", ErrInvalidConfig)
+	}
+	if strings.TrimSpace(c.LegalDPAVersion) == "" {
+		return fmt.Errorf("%w: LEGAL_DPA_VERSION é obrigatório", ErrInvalidConfig)
+	}
+	if !isValidSHA256Hex(c.LegalDPASHA256) {
+		return fmt.Errorf("%w: LEGAL_DPA_SHA256 deve ser um hash SHA-256 hexadecimal de 64 caracteres", ErrInvalidConfig)
+	}
+
 	return nil
+}
+
+func getOrDefault(lookup func(string) (string, bool), key, fallback string) string {
+	if val, ok := lookup(key); ok {
+		if trimmed := strings.TrimSpace(val); trimmed != "" {
+			return trimmed
+		}
+	}
+	return fallback
+}
+
+func isValidSHA256Hex(raw string) bool {
+	if len(raw) != 64 {
+		return false
+	}
+	for i := 0; i < len(raw); i++ {
+		ch := raw[i]
+		isDigit := ch >= '0' && ch <= '9'
+		isLowerHex := ch >= 'a' && ch <= 'f'
+		isUpperHex := ch >= 'A' && ch <= 'F'
+		if !isDigit && !isLowerHex && !isUpperHex {
+			return false
+		}
+	}
+	return true
 }

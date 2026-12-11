@@ -1,5 +1,28 @@
 components:
   schemas:
+    AcceptLegalDocumentInput:
+      additionalProperties: false
+      properties:
+        document_sha256:
+          description: Hash SHA-256 hexadecimal do documento aceito.
+          maxLength: 64
+          minLength: 64
+          type: string
+        document_type:
+          description: Tipo do documento legal aceito.
+          enum:
+            - TERMS_OF_USE
+            - DPA
+          type: string
+        document_version:
+          description: Versão oficial vigente do documento aceito.
+          minLength: 1
+          type: string
+      required:
+        - document_type
+        - document_version
+        - document_sha256
+      type: object
     AddressSchemaMetadata:
       additionalProperties: false
       properties:
@@ -31,6 +54,117 @@ components:
         - state_label_key
         - fallback_state_label
         - district_visible
+      type: object
+    BootstrapPlanLimits:
+      additionalProperties: false
+      properties:
+        allow_quota_expansion:
+          description: Indica se o plano aceita expansão de cota.
+          type: boolean
+        max_active_dentists:
+          description: Limite máximo de profissionais ativos (null = ilimitado).
+          format: int64
+          type:
+            - integer
+            - "null"
+        max_active_users:
+          description: Limite máximo de usuários ativos/convidados (null = ilimitado).
+          format: int64
+          type:
+            - integer
+            - "null"
+        max_files:
+          description: Limite opcional de arquivos armazenados (null = ilimitado).
+          format: int64
+          type: integer
+        max_patients:
+          description: Limite opcional de pacientes ativos (null = ilimitado).
+          format: int64
+          type: integer
+        max_storage_bytes:
+          description: Limite máximo de armazenamento em bytes (null = ilimitado).
+          format: int64
+          type:
+            - integer
+            - "null"
+        max_units:
+          description: Limite máximo de unidades/filiais (null = ilimitado).
+          format: int64
+          type:
+            - integer
+            - "null"
+      required:
+        - max_active_dentists
+        - max_active_users
+        - max_units
+        - max_storage_bytes
+      type: object
+    BootstrapUnit:
+      additionalProperties: false
+      properties:
+        clinic_name:
+          description: Nome fantasia ou razão social da clínica nesta unidade.
+          type: string
+        id:
+          description: UUID da unidade de atendimento ativa.
+          type: string
+        inactivity_timeout_min:
+          description: Timeout de inatividade da unidade em minutos (RF-CLI-007).
+          format: int64
+          type: integer
+        name:
+          description: Nome da unidade de atendimento.
+          type: string
+      required:
+        - id
+        - name
+        - clinic_name
+        - inactivity_timeout_min
+      type: object
+    BootstrapUser:
+      additionalProperties: false
+      properties:
+        can_view_clinical_data:
+          description: Indica se o perfil possui permissão de sigilo clínico (RF-PER-005).
+          type: boolean
+        data_scope:
+          description: Escopo de visibilidade RBAC (OWN, UNIT ou TENANT).
+          type: string
+        display_name:
+          description: Nome de exibição do usuário.
+          type: string
+        email:
+          description: E-mail do usuário.
+          type: string
+        full_name:
+          description: Nome completo do usuário.
+          type: string
+        id:
+          description: UUID interno do usuário.
+          type: string
+        is_dentist:
+          description: Indica se o usuário é cirurgião-dentista.
+          type: boolean
+        role_code:
+          description: Código do perfil RBAC efetivo lido do PostgreSQL.
+          type: string
+        role_name:
+          description: Nome legível do perfil RBAC efetivo.
+          type: string
+        status:
+          description: Status atual da conta do usuário.
+          type: string
+      required:
+        - id
+        - full_name
+        - display_name
+        - email
+        - role_code
+        - role_name
+        - data_scope
+        - can_view_clinical_data
+        - is_dentist
+        - status
       type: object
     CapabilitiesMetadata:
       additionalProperties: false
@@ -265,6 +399,89 @@ components:
       required:
         - status
       type: object
+    LegalAcceptanceRecord:
+      additionalProperties: false
+      properties:
+        accepted_at:
+          description: Instante UTC em que o aceite foi registrado.
+          format: date-time
+          type: string
+        accepted_by_user_id:
+          description: UUID do Administrador que registrou o aceite.
+          type: string
+        document_sha256:
+          description: Hash SHA-256 do documento legal aceito.
+          type: string
+        document_type:
+          description: Tipo do documento legal aceito.
+          type: string
+        document_version:
+          description: Versão do documento legal aceito.
+          type: string
+        id:
+          description: UUID do registro de aceite legal.
+          type: string
+        ip_address:
+          description: Endereço IP de origem registrado no aceite.
+          type: string
+        user_agent:
+          description: User-Agent do cliente registrado no aceite.
+          type: string
+      required:
+        - id
+        - document_type
+        - document_version
+        - document_sha256
+        - accepted_by_user_id
+        - accepted_at
+      type: object
+    LegalAcceptancesView:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/LegalAcceptancesView.json
+          format: uri
+          readOnly: true
+          type: string
+        current_documents:
+          description: Documentos legais vigentes exigidos pela plataforma.
+          items:
+            $ref: "#/components/schemas/LegalDocumentSpec"
+          type: array
+        history:
+          description: Histórico append-only de aceites legais registrados pelo tenant.
+          items:
+            $ref: "#/components/schemas/LegalAcceptanceRecord"
+          type: array
+        pending_documents:
+          description: Documentos vigentes ainda pendentes de aceite pelo tenant.
+          items:
+            $ref: "#/components/schemas/LegalDocumentSpec"
+          type: array
+      required:
+        - current_documents
+        - pending_documents
+        - history
+      type: object
+    LegalDocumentSpec:
+      additionalProperties: false
+      properties:
+        document_sha256:
+          description: Hash SHA-256 hexadecimal oficial do documento vigente.
+          type: string
+        document_type:
+          description: Tipo do documento legal (TERMS_OF_USE ou DPA).
+          type: string
+        document_version:
+          description: Versão oficial vigente configurada na plataforma.
+          type: string
+      required:
+        - document_type
+        - document_version
+        - document_sha256
+      type: object
     LicenseSchemaMetadata:
       additionalProperties: false
       properties:
@@ -373,6 +590,9 @@ components:
         field:
           description: Campo afetado em erros de validação de domínio/localização.
           type: string
+        module:
+          description: Código do módulo desativado quando o erro for MODULE_DISABLED.
+          type: string
         params:
           additionalProperties:
             type: string
@@ -420,11 +640,356 @@ components:
       required:
         - items
       type: object
+    RecordLegalAcceptancesHTTPInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/RecordLegalAcceptancesHTTPInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        documents:
+          description: Lista de documentos legais vigentes aceitos pelo Administrador da Clínica.
+          items:
+            $ref: "#/components/schemas/AcceptLegalDocumentInput"
+          minItems: 1
+          type:
+            - array
+            - "null"
+      required:
+        - documents
+      type: object
+    RecordLegalAcceptancesResult:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/RecordLegalAcceptancesResult.json
+          format: uri
+          readOnly: true
+          type: string
+        accepted:
+          description: Registros append-only gravados nesta solicitação.
+          items:
+            $ref: "#/components/schemas/LegalAcceptanceRecord"
+          type: array
+        pending_documents:
+          description: Documentos legais ainda pendentes após esta operação.
+          items:
+            $ref: "#/components/schemas/LegalDocumentSpec"
+          type: array
+      required:
+        - accepted
+        - pending_documents
+      type: object
+    SessionBootstrap:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/SessionBootstrap.json
+          format: uri
+          readOnly: true
+          type: string
+        country_code:
+          description: Código ISO 3166-1 alpha-2 efetivo (coalesce unit/tenant).
+          type: string
+        currency_code:
+          description: Código de moeda ISO 4217 efetivo (coalesce unit/tenant).
+          type: string
+        effective_ui_locale:
+          description: Idioma BCP 47 efetivo da interface (coalesce user/unit/tenant).
+          type: string
+        enabled_modules:
+          description: Módulos efetivamente ativos (contracted_enabled AND operational_enabled) no tenant.
+          items:
+            type: string
+          type: array
+        locale:
+          description: Locale BCP 47 efetivo da unidade/clínica (coalesce unit/tenant).
+          type: string
+        localization:
+          $ref: "#/components/schemas/ClientLocalizationMetadata"
+          description: Metadados tipados do CountryPack efetivo resolvido no idioma effective_ui_locale.
+        password_expired:
+          description: Indica se a senha do usuário está expirada segundo a política opcional do tenant.
+          type: boolean
+        pending_legal_acceptances:
+          description: Documentos legais vigentes pendentes de aceite pelo Administrador da Clínica.
+          items:
+            $ref: "#/components/schemas/LegalDocumentSpec"
+          type: array
+        permissions:
+          description: Permissões RBAC efetivas do usuário lidas do PostgreSQL.
+          items:
+            type: string
+          type: array
+        plan_limits:
+          $ref: "#/components/schemas/BootstrapPlanLimits"
+          description: Tetos comerciais efetivos do plano do tenant.
+        session_id:
+          description: Identificador da sessão ativa (usado no cabeçalho X-Session-Id).
+          type: string
+        tenant_id:
+          description: UUID do tenant autenticado (extraído exclusivamente do ID Token).
+          type: string
+        tenant_status:
+          description: Status da assinatura do tenant (PENDING_PAYMENT, ACTIVE, GRACE_PERIOD, READ_ONLY, SUSPENDED).
+          type: string
+        timezone:
+          description: Fuso horário IANA efetivo da unidade.
+          type: string
+        unit:
+          $ref: "#/components/schemas/BootstrapUnit"
+          description: Unidade de atendimento ativa na sessão.
+        user:
+          $ref: "#/components/schemas/BootstrapUser"
+          description: Dados do usuário autenticado e perfil RBAC efetivo.
+        user_preferred_locale:
+          description: Idioma BCP 47 preferido do usuário (null quando herda da unidade/clínica).
+          type:
+            - string
+            - "null"
+      required:
+        - session_id
+        - tenant_id
+        - tenant_status
+        - password_expired
+        - pending_legal_acceptances
+        - plan_limits
+        - country_code
+        - locale
+        - user_preferred_locale
+        - effective_ui_locale
+        - currency_code
+        - timezone
+        - localization
+        - enabled_modules
+        - permissions
+        - user
+        - unit
+      type: object
+    UpdatePasswordHTTPInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/UpdatePasswordHTTPInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        new_password:
+          description: Nova senha validada contra NIST SP 800-63B e tenants.password_policy_json.
+          minLength: 1
+          type: string
+      required:
+        - new_password
+      type: object
 info:
   title: OdontoBit API
   version: 0.1.0
 openapi: 3.1.0
 paths:
+  /api/v1/auth/me:
+    get:
+      description: Retorna contexto efetivo do usuário, tenant, unidade, localização, módulos ativos e permissões RBAC lidas imediatamente do PostgreSQL.
+      operationId: get-auth-me
+      parameters:
+        - description: UUID da sessão ativa em user_sessions.
+          in: header
+          name: X-Session-Id
+          schema:
+            description: UUID da sessão ativa em user_sessions.
+            type: string
+        - description: UUID opcional da unidade de atendimento selecionada.
+          in: header
+          name: X-Unit-Id
+          schema:
+            description: UUID opcional da unidade de atendimento selecionada.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionBootstrap"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      summary: Consulta bootstrap atualizado da sessão autenticada
+      tags:
+        - Auth
+  /api/v1/auth/password:
+    put:
+      description: Valida força contra NIST SP 800-63B e tenants.password_policy_json, atualiza a senha no Identity Platform, renova password_changed_at, revoga demais sessões e audita o evento.
+      operationId: update-auth-password
+      parameters:
+        - description: UUID da sessão ativa em user_sessions.
+          in: header
+          name: X-Session-Id
+          schema:
+            description: UUID da sessão ativa em user_sessions.
+            type: string
+        - description: UUID opcional da unidade de atendimento selecionada.
+          in: header
+          name: X-Unit-Id
+          schema:
+            description: UUID opcional da unidade de atendimento selecionada.
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePasswordHTTPInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      summary: Altera a senha do usuário autenticado
+      tags:
+        - Auth
+  /api/v1/auth/sessions:
+    post:
+      description: Valida o ID Token (exigindo email_verified = true), promove INVITED para ACTIVE no 1º acesso, cria user_sessions, grava auditoria LOGIN e devolve o contexto regional e de segurança.
+      operationId: create-auth-session
+      parameters:
+        - description: UUID opcional da unidade de atendimento selecionada.
+          in: header
+          name: X-Unit-Id
+          schema:
+            description: UUID opcional da unidade de atendimento selecionada.
+            type: string
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionBootstrap"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      summary: Cria sessão autenticada e retorna bootstrap completo
+      tags:
+        - Auth
+  /api/v1/auth/sessions/current:
+    delete:
+      description: Marca revoked_at na sessão atual em user_sessions (sem revogar outros dispositivos) e registra LOGOUT em audit_logs.
+      operationId: delete-current-auth-session
+      parameters:
+        - description: UUID da sessão ativa em user_sessions.
+          in: header
+          name: X-Session-Id
+          schema:
+            description: UUID da sessão ativa em user_sessions.
+            type: string
+        - description: UUID opcional da unidade de atendimento selecionada.
+          in: header
+          name: X-Unit-Id
+          schema:
+            description: UUID opcional da unidade de atendimento selecionada.
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      summary: Encerra exclusivamente a sessão atual
+      tags:
+        - Auth
+  /api/v1/clinic/legal-acceptances:
+    get:
+      description: Retorna os documentos legais vigentes da plataforma, pendências atuais e histórico append-only de tenant_legal_acceptances.
+      operationId: list-clinic-legal-acceptances
+      parameters:
+        - description: UUID da sessão ativa em user_sessions.
+          in: header
+          name: X-Session-Id
+          schema:
+            description: UUID da sessão ativa em user_sessions.
+            type: string
+        - description: UUID opcional da unidade de atendimento selecionada.
+          in: header
+          name: X-Unit-Id
+          schema:
+            description: UUID opcional da unidade de atendimento selecionada.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegalAcceptancesView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      summary: Consulta Termos de Uso/DPA vigentes, pendências e histórico
+      tags:
+        - Clinic
+    post:
+      description: Grava aceite legal append-only em tenant_legal_acceptances exclusivamente pelo Administrador da Clínica (core:clinic:configure) e audita o evento.
+      operationId: record-clinic-legal-acceptances
+      parameters:
+        - description: UUID da sessão ativa em user_sessions.
+          in: header
+          name: X-Session-Id
+          schema:
+            description: UUID da sessão ativa em user_sessions.
+            type: string
+        - description: UUID opcional da unidade de atendimento selecionada.
+          in: header
+          name: X-Unit-Id
+          schema:
+            description: UUID opcional da unidade de atendimento selecionada.
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordLegalAcceptancesHTTPInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordLegalAcceptancesResult"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      summary: Registra aceite versionado de Termos de Uso e DPA
+      tags:
+        - Clinic
   /healthz:
     get:
       description: Verifica se o processo HTTP do services/api está vivo.

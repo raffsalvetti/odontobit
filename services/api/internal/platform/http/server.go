@@ -8,12 +8,15 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	platformauth "github.com/raffsalvetti/odontobit/services/api/internal/platform/auth"
+	"github.com/raffsalvetti/odontobit/services/api/internal/platform/idp"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/localization"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/ratelimit"
 )
@@ -41,6 +44,7 @@ type ProblemDetail struct {
 	Status     int                 `json:"status" doc:"Código de status HTTP."`
 	Detail     string              `json:"detail" doc:"Descrição legível e segura para o cliente."`
 	Code       string              `json:"code" doc:"Código de erro de domínio do OdontoBit."`
+	Module     string              `json:"module,omitempty" doc:"Código do módulo desativado quando o erro for MODULE_DISABLED."`
 	RequestID  string              `json:"request_id" doc:"Identificador de correlação da requisição."`
 	Field      string              `json:"field,omitempty" doc:"Campo afetado em erros de validação de domínio/localização."`
 	ReasonCode string              `json:"reason_code,omitempty" doc:"Código estruturado traduzível do motivo da falha."`
@@ -163,6 +167,8 @@ func mapStatusToCodeAndSlug(status int) (code, slug string) {
 		return "VALIDATION_ERROR", "validation-error"
 	case http.StatusTooManyRequests:
 		return "RATE_LIMIT_EXCEEDED", "rate-limit-exceeded"
+	case http.StatusNotImplemented:
+		return "NOT_IMPLEMENTED", "not-implemented"
 	case http.StatusServiceUnavailable:
 		return "SERVICE_UNAVAILABLE", "service-unavailable"
 	default:
@@ -180,6 +186,16 @@ type ServerOptions struct {
 	LocalizationRegistry    *localization.Registry
 	RateLimiter             ratelimit.Limiter
 	PublicLocalizationLimit PublicLocalizationRateLimitConfig
+	IDPVerifier             idp.TokenVerifier
+	AccessContextStore      platformauth.AccessContextStore
+	AuthService             platformauth.AuthService
+	LegalService            platformauth.LegalService
+	InternalAuthAudit       platformauth.InternalAuthAuditService
+	InternalTokenVerifier   InternalTokenVerifier
+	SessionThrottleWindow   time.Duration
+	LegalDocuments          platformauth.LegalDocumentsConfig
+	AuthSessionsRateLimit   RateLimitConfig
+	AuthPasswordRateLimit   RateLimitConfig
 }
 
 // Server encapsula o roteador chi e a instância Huma v2.
@@ -241,6 +257,9 @@ func NewServer(opts ServerOptions) *Server {
 
 	registerHealthRoutes(api, opts.Pinger, logger)
 	registerPublicLocalizationRoutes(api, opts, logger)
+	registerAuthRoutes(api, opts, logger)
+	registerLegalAcceptanceRoutes(api, opts, logger)
+	registerInternalAuthAuditRoutes(api, opts, logger)
 
 	return &Server{
 		Router: router,

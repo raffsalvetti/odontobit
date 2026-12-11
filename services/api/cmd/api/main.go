@@ -13,8 +13,10 @@ import (
 	"syscall"
 	"time"
 
+	coreauth "github.com/raffsalvetti/odontobit/services/api/internal/modules/core/auth"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/provisioning"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/loc/br"
+	platformauth "github.com/raffsalvetti/odontobit/services/api/internal/platform/auth"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/config"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/db"
 	platformhttp "github.com/raffsalvetti/odontobit/services/api/internal/platform/http"
@@ -115,14 +117,38 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
-	srv := platformhttp.NewServer(platformhttp.ServerOptions{
-		AppEnv:               cfg.AppEnv,
-		Logger:               logger,
-		Pinger:               pool,
-		CORSAllowedOrigins:   cfg.CORSAllowedOrigins,
-		DevStorageHandler:    devStorageHandler,
+	legalDocs := platformauth.LegalDocumentsConfig{
+		TermsVersion: cfg.LegalTermsVersion,
+		TermsSHA256:  cfg.LegalTermsSHA256,
+		DPAVersion:   cfg.LegalDPAVersion,
+		DPASHA256:    cfg.LegalDPASHA256,
+	}
+
+	authService := coreauth.NewService(coreauth.ServiceDeps{
+		AppPool:              pool,
+		ProvisionerPool:      provisionerPool,
+		IDPClient:            idpClient,
 		LocalizationRegistry: locRegistry,
-		RateLimiter:          rateLimiter,
+		LegalDocuments:       legalDocs,
+		Logger:               logger,
+	})
+	accessStore := coreauth.NewPostgresAccessContextStore(pool, nil)
+
+	srv := platformhttp.NewServer(platformhttp.ServerOptions{
+		AppEnv:                cfg.AppEnv,
+		Logger:                logger,
+		Pinger:                pool,
+		CORSAllowedOrigins:    cfg.CORSAllowedOrigins,
+		DevStorageHandler:     devStorageHandler,
+		LocalizationRegistry:  locRegistry,
+		RateLimiter:           rateLimiter,
+		IDPVerifier:           idpClient,
+		AccessContextStore:    accessStore,
+		AuthService:           authService,
+		LegalService:          authService,
+		InternalAuthAudit:     authService,
+		InternalTokenVerifier: internalVerifier,
+		LegalDocuments:        legalDocs,
 	})
 
 	provisioning.RegisterInternalRoutes(
