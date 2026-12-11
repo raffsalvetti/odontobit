@@ -5,7 +5,7 @@ ENV_FILE := $(if $(wildcard .env.local),.env.local,.env.example)
 API_DIR := services/api
 MIGRATIONS_DIR := $(API_DIR)/migrations
 
-.PHONY: help up down db-migrate db-migrate-down api-run sqlc lint test openapi-gen openapi-check docs-check skills-check verify
+.PHONY: help up down db-migrate db-migrate-down api-run dev-seed sqlc lint test openapi-gen openapi-check docs-check skills-check verify
 
 help: ## Lista os alvos disponíveis do Makefile
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -27,6 +27,23 @@ db-migrate-down: ## Reverte a última migration goose usando odontobit_migrator
 api-run: ## Sobe services/api em modo APP_ENV=local
 	@set -a && source $(ENV_FILE) && set +a && \
 	cd $(API_DIR) && go run ./cmd/api
+
+dev-seed: ## Provisiona tenant e usuário master locais de forma idempotente via admin-cli
+	@set -a && source $(ENV_FILE) && set +a && \
+	cd $(API_DIR) && go run ./cmd/admin-cli tenants provision \
+		--country BR \
+		--locale pt-BR \
+		--currency BRL \
+		--timezone America/Sao_Paulo \
+		--plan CONSULTORIO \
+		--legal-name "Clínica OdontoBit Dev Ltda" \
+		--trade-name "OdontoBit Dev" \
+		--full-name "Admin OdontoBit Dev" \
+		--email admin@clinica.local \
+		--is-dentist \
+		--send-invite \
+		--reason "dev-seed local" \
+		--idempotency-key dev-seed-local-01
 
 sqlc: ## Gera e valida código SQL tipado com sqlc
 	cd $(API_DIR) && sqlc generate && sqlc vet

@@ -5,11 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/raffsalvetti/odontobit/services/api/internal/platform/db/sqlc"
 )
 
 const (
@@ -18,8 +22,10 @@ const (
 )
 
 var (
-	ErrEmptyTenantID = errors.New("db: tenant_id obrigatório para transação multi-tenant")
-	ErrNilPool       = errors.New("db: pool PostgreSQL não inicializado")
+	ErrEmptyTenantID    = errors.New("db: tenant_id obrigatório para transação multi-tenant")
+	ErrEmptySequenceKey = errors.New("db: sequence_key obrigatória para sequência por tenant")
+	ErrNilPool          = errors.New("db: pool PostgreSQL não inicializado")
+	ErrNotImplemented   = errors.New("db: operação não implementada")
 )
 
 // PoolConfig define parâmetros opcionais para abertura do pool odontobit_app.
@@ -29,9 +35,13 @@ type PoolConfig struct {
 
 // NewAppPool cria um pgxpool para a role odontobit_app aplicando timeouts de segurança (ADR-0002).
 func NewAppPool(ctx context.Context, dsn string, opts ...PoolConfig) (*pgxpool.Pool, error) {
+	return newPool(ctx, "odontobit_app", dsn, opts...)
+}
+
+func newPool(ctx context.Context, roleLabel, dsn string, opts ...PoolConfig) (*pgxpool.Pool, error) {
 	poolCfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
-		return nil, fmt.Errorf("db: DSN inválido: %w", err)
+		return nil, fmt.Errorf("db: DSN inválido (%s): %w", roleLabel, err)
 	}
 
 	if poolCfg.ConnConfig.RuntimeParams == nil {
@@ -48,12 +58,12 @@ func NewAppPool(ctx context.Context, dsn string, opts ...PoolConfig) (*pgxpool.P
 
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
-		return nil, fmt.Errorf("db: falha ao criar pool odontobit_app: %w", err)
+		return nil, fmt.Errorf("db: falha ao criar pool %s: %w", roleLabel, err)
 	}
 
 	if err := pool.Ping(ctx); err != nil {
 		pool.Close()
-		return nil, fmt.Errorf("db: falha ao conectar no PostgreSQL: %w", err)
+		return nil, fmt.Errorf("db: falha ao conectar no PostgreSQL (%s): %w", roleLabel, err)
 	}
 
 	return pool, nil
@@ -92,4 +102,33 @@ func WithTenantTx(ctx context.Context, pool *pgxpool.Pool, tenantID uuid.UUID, f
 	}
 
 	return nil
+}
+
+// NewProvisionerPool cria um pgxpool isolado para a role odontobit_provisioner (ADR-0002, ADR-0009).
+// Nunca deve ser exposto aos módulos de domínio /api/v1/*.
+func NewProvisionerPool(ctx context.Context, dsn string, opts ...PoolConfig) (*pgxpool.Pool, error) {
+	return newPool(ctx, "odontobit_provisioner", dsn, opts...)
+}
+
+// NextTenantSequence inicializa sob demanda e incrementa atomicamente a sequência por tenant dentro de WithTenantTx.
+func NextTenantSequence(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, sequenceKey string) (int64, error) {
+	if tx == nil {
+		return 0, ErrNilPool
+	}
+	if tenantID == uuid.Nil {
+		return 0, ErrEmptyTenantID
+	}
+	key := strings.TrimSpace(sequenceKey)
+	if key == "" {
+		return 0, ErrEmptySequenceKey
+	}
+
+	val, err := sqlc.New(tx).NextTenantSequence(ctx, sqlc.NextTenantSequenceParams{
+		TenantID:    pgtype.UUID{Bytes: tenantID, Valid: true},
+		SequenceKey: key,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("db: falha ao incrementar sequência %q do tenant: %w", key, err)
+	}
+	return val, nil
 }

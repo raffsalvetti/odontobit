@@ -6,11 +6,41 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Querier interface {
 	CheckHealth(ctx context.Context) (int32, error)
+	ClaimInternalIdempotencyKey(ctx context.Context, arg ClaimInternalIdempotencyKeyParams) (int64, error)
+	CompleteInternalIdempotencyKey(ctx context.Context, arg CompleteInternalIdempotencyKeyParams) error
+	CountTenants(ctx context.Context) (int64, error)
 	CurrentTenantID(ctx context.Context) (string, error)
+	FailInternalIdempotencyKey(ctx context.Context, arg FailInternalIdempotencyKeyParams) error
+	GetInternalIdempotencyKeyForUpdate(ctx context.Context, arg GetInternalIdempotencyKeyForUpdateParams) (InternalIdempotencyKey, error)
+	GetProvisioningRequestByKey(ctx context.Context, idempotencyKey string) (ProvisioningRequest, error)
+	GetTenantAdmin(ctx context.Context, id pgtype.UUID) (GetTenantAdminRow, error)
+	IncrementRateLimitBucket(ctx context.Context, arg IncrementRateLimitBucketParams) (IncrementRateLimitBucketRow, error)
+	InsertClinicProfile(ctx context.Context, arg InsertClinicProfileParams) error
+	InsertDentistProfile(ctx context.Context, arg InsertDentistProfileParams) error
+	InsertPlatformAdminAuditLog(ctx context.Context, arg InsertPlatformAdminAuditLogParams) error
+	InsertProvisioningRequestPending(ctx context.Context, arg InsertProvisioningRequestPendingParams) (int64, error)
+	InsertRole(ctx context.Context, arg InsertRoleParams) error
+	InsertRolePermission(ctx context.Context, arg InsertRolePermissionParams) error
+	InsertTenant(ctx context.Context, arg InsertTenantParams) error
+	InsertTenantEntitlement(ctx context.Context, arg InsertTenantEntitlementParams) error
+	InsertTenantLegalAcceptance(ctx context.Context, arg InsertTenantLegalAcceptanceParams) error
+	InsertUnit(ctx context.Context, arg InsertUnitParams) error
+	InsertUser(ctx context.Context, arg InsertUserParams) error
+	InsertUserUnit(ctx context.Context, arg InsertUserUnitParams) error
+	ListTenantEnabledModules(ctx context.Context, tenantID pgtype.UUID) ([]string, error)
+	ListTenantLegalAcceptances(ctx context.Context, tenantID pgtype.UUID) ([]ListTenantLegalAcceptancesRow, error)
+	ListTenantsAdmin(ctx context.Context, arg ListTenantsAdminParams) ([]ListTenantsAdminRow, error)
+	MarkProvisioningRequestCompleted(ctx context.Context, arg MarkProvisioningRequestCompletedParams) error
+	MarkProvisioningRequestDBProvisioned(ctx context.Context, arg MarkProvisioningRequestDBProvisionedParams) error
+	NextTenantSequence(ctx context.Context, arg NextTenantSequenceParams) (int64, error)
+	PruneExpiredRateLimitBuckets(ctx context.Context, expiresAt pgtype.Timestamptz) (int64, error)
+	ReclaimInternalIdempotencyKey(ctx context.Context, arg ReclaimInternalIdempotencyKeyParams) error
 }
 
 var _ Querier = (*Queries)(nil)

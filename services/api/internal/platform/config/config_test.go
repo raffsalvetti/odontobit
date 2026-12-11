@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/config"
@@ -9,20 +10,21 @@ import (
 
 func baseProductionEnv() map[string]string {
 	return map[string]string{
-		"APP_ENV":                "production",
-		"PORT":                   "8080",
-		"DATABASE_URL_APP":       "postgres://odontobit_app:secret@10.0.0.1:5432/odontobit?sslmode=require",
-		"STORAGE_DRIVER":         "gcs",
-		"TASKS_DRIVER":           "cloudtasks",
-		"MAILER_DRIVER":          "resend",
-		"INTERNAL_AUTH_MODE":     "oidc",
-		"CORS_ALLOWED_ORIGINS":   "https://app.odontobit.com",
-		"FIREBASE_PROJECT_ID":    "odontobit-prod",
-		"LOG_LEVEL":              "info",
-		"SMTP_HOST":              "",
-		"SMTP_PORT":              "0",
-		"LOCAL_STORAGE_DIR":      "",
-		"LOCAL_STORAGE_BASE_URL": "",
+		"APP_ENV":                  "production",
+		"PORT":                     "8080",
+		"DATABASE_URL_APP":         "postgres://odontobit_app:secret@10.0.0.1:5432/odontobit?sslmode=require",
+		"DATABASE_URL_PROVISIONER": "postgres://odontobit_provisioner:secret@10.0.0.1:5432/odontobit?sslmode=require",
+		"STORAGE_DRIVER":           "gcs",
+		"TASKS_DRIVER":             "cloudtasks",
+		"MAILER_DRIVER":            "resend",
+		"INTERNAL_AUTH_MODE":       "oidc",
+		"CORS_ALLOWED_ORIGINS":     "https://app.odontobit.com",
+		"FIREBASE_PROJECT_ID":      "odontobit-prod",
+		"LOG_LEVEL":                "info",
+		"SMTP_HOST":                "",
+		"SMTP_PORT":                "0",
+		"LOCAL_STORAGE_DIR":        "",
+		"LOCAL_STORAGE_BASE_URL":   "",
 	}
 }
 
@@ -88,6 +90,7 @@ func TestConfigFailFast(t *testing.T) {
 			"APP_ENV":                      "local",
 			"PORT":                         "8080",
 			"DATABASE_URL_APP":             "postgres://odontobit_app:app_dev_only@localhost:5432/odontobit?sslmode=disable",
+			"DATABASE_URL_PROVISIONER":     "postgres://odontobit_provisioner:provisioner_dev_only@localhost:5432/odontobit?sslmode=disable",
 			"STORAGE_DRIVER":               "local",
 			"LOCAL_STORAGE_DIR":            "./.local-data/storage",
 			"LOCAL_STORAGE_BASE_URL":       "http://localhost:8080",
@@ -104,6 +107,42 @@ func TestConfigFailFast(t *testing.T) {
 		}
 		if _, err := config.LoadFromEnv(mapLookup(localEnv)); err != nil {
 			t.Fatalf("esperava configuração local válida sem erro, obteve: %v", err)
+		}
+	})
+}
+
+func TestConfigProvisionerAndInternalOIDC(t *testing.T) {
+	t.Run("DATABASE_URL_PROVISIONER_ausente_retorna_ErrInvalidConfig", func(t *testing.T) {
+		env := baseProductionEnv()
+		delete(env, "DATABASE_URL_PROVISIONER")
+
+		_, err := config.LoadFromEnv(mapLookup(env))
+		if err == nil {
+			t.Fatal("esperava erro quando DATABASE_URL_PROVISIONER está ausente")
+		}
+		if !errors.Is(err, config.ErrInvalidConfig) {
+			t.Fatalf("esperava ErrInvalidConfig, obteve: %v", err)
+		}
+	})
+
+	t.Run("carrega_INTERNAL_OIDC_AUDIENCE_e_INTERNAL_ALLOWED_SERVICE_ACCOUNTS", func(t *testing.T) {
+		env := baseProductionEnv()
+		env["INTERNAL_OIDC_AUDIENCE"] = "https://api.odontobit.com"
+		env["INTERNAL_ALLOWED_SERVICE_ACCOUNTS"] = " ops-cli@odontobit.iam.gserviceaccount.com , tasks@odontobit.iam.gserviceaccount.com , "
+
+		cfg, err := config.LoadFromEnv(mapLookup(env))
+		if err != nil {
+			t.Fatalf("configuração válida falhou: %v", err)
+		}
+		if cfg.InternalOIDCAudience != "https://api.odontobit.com" {
+			t.Fatalf("InternalOIDCAudience=%q, esperava %q", cfg.InternalOIDCAudience, "https://api.odontobit.com")
+		}
+		wantSAs := []string{
+			"ops-cli@odontobit.iam.gserviceaccount.com",
+			"tasks@odontobit.iam.gserviceaccount.com",
+		}
+		if !slices.Equal(cfg.InternalAllowedServiceAccounts, wantSAs) {
+			t.Fatalf("InternalAllowedServiceAccounts=%v, esperava %v", cfg.InternalAllowedServiceAccounts, wantSAs)
 		}
 	})
 }

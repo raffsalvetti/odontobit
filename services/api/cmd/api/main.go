@@ -3,21 +3,30 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
+	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/provisioning"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/loc/br"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/config"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/db"
 	platformhttp "github.com/raffsalvetti/odontobit/services/api/internal/platform/http"
+	"github.com/raffsalvetti/odontobit/services/api/internal/platform/idp"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/localization"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/logging"
+	"github.com/raffsalvetti/odontobit/services/api/internal/platform/mailer"
+	smtpmailer "github.com/raffsalvetti/odontobit/services/api/internal/platform/mailer/smtp"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/ratelimit"
 	localstorage "github.com/raffsalvetti/odontobit/services/api/internal/platform/storage/local"
+	"github.com/raffsalvetti/odontobit/services/api/internal/platform/tasks"
+	"github.com/raffsalvetti/odontobit/services/api/internal/platform/tasks/inline"
 )
 
 func main() {
@@ -43,6 +52,12 @@ func run(logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	provisionerPool, err := db.NewProvisionerPool(ctx, cfg.DatabaseURLProvisioner)
+	if err != nil {
+		return err
+	}
+	defer provisionerPool.Close()
+
 	var devStorageHandler http.Handler
 	if cfg.AppEnv == config.EnvLocal && cfg.StorageDriver == "local" {
 		storageClient, sErr := localstorage.NewClient(cfg.LocalStorageDir, cfg.LocalStorageBaseURL, cfg.LocalStorageSigningKey)
@@ -55,7 +70,50 @@ func run(logger *slog.Logger) error {
 	locRegistry := localization.NewRegistry()
 	locRegistry.Register(br.NewPack())
 
-	rateLimiter := ratelimit.NewMemoryLimiter(nil)
+	rateLimiter := ratelimit.NewLayeredLimiter(
+		ratelimit.NewMemoryLimiter(nil),
+		ratelimit.NewPostgresLimiter(pool, nil),
+	)
+
+	idpClient, err := idp.NewFirebaseAdminClient(ctx, cfg.FirebaseProjectID)
+	if err != nil {
+		return err
+	}
+
+	var mailClient mailer.Mailer
+	if cfg.MailerDriver == "smtp" {
+		if cfg.SMTPHost == "" || cfg.SMTPPort <= 0 || cfg.SMTPFrom == "" {
+			return errors.New("cmd/api: MAILER_DRIVER=smtp exige SMTP_HOST, SMTP_PORT e SMTP_FROM")
+		}
+		addr := net.JoinHostPort(cfg.SMTPHost, strconv.Itoa(cfg.SMTPPort))
+		mailClient = smtpmailer.New(addr, cfg.SMTPFrom)
+	}
+
+	var (
+		taskEnqueuer   tasks.Enqueuer
+		inlineEnqueuer *inline.Enqueuer
+	)
+	if cfg.AppEnv == config.EnvLocal && cfg.TasksDriver == "inline" {
+		inlineEnqueuer = inline.New(3, 250*time.Millisecond)
+		taskEnqueuer = inlineEnqueuer
+	}
+
+	provService := provisioning.NewService(provisioning.ServiceDeps{
+		ProvisionerPool:      provisionerPool,
+		LocalizationRegistry: locRegistry,
+		IDPClient:            idpClient,
+		TaskEnqueuer:         taskEnqueuer,
+		Mailer:               mailClient,
+		Logger:               logger,
+	})
+	if inlineEnqueuer != nil {
+		inlineEnqueuer.Register(provisioning.TaskNameSendEmail, provService.HandleSendEmailTask)
+	}
+
+	internalVerifier, err := buildInternalTokenVerifier(cfg)
+	if err != nil {
+		return err
+	}
 
 	srv := platformhttp.NewServer(platformhttp.ServerOptions{
 		AppEnv:               cfg.AppEnv,
@@ -66,6 +124,12 @@ func run(logger *slog.Logger) error {
 		LocalizationRegistry: locRegistry,
 		RateLimiter:          rateLimiter,
 	})
+
+	provisioning.RegisterInternalRoutes(
+		srv.API,
+		platformhttp.InternalAuthMiddleware(srv.API, internalVerifier, logger),
+		provService,
+	)
 
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,
@@ -87,4 +151,14 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 	return nil
+}
+
+func buildInternalTokenVerifier(cfg config.Config) (platformhttp.InternalTokenVerifier, error) {
+	if cfg.AppEnv == config.EnvLocal && cfg.InternalAuthMode == "local-static-token" {
+		if cfg.LocalInternalToken == "" {
+			return nil, fmt.Errorf("%w: LOCAL_INTERNAL_TOKEN é obrigatório em INTERNAL_AUTH_MODE=local-static-token", config.ErrInvalidConfig)
+		}
+		return platformhttp.NewLocalStaticTokenVerifier(cfg.LocalInternalToken), nil
+	}
+	return platformhttp.NewOIDCTokenVerifier(cfg.InternalOIDCAudience, cfg.InternalAllowedServiceAccounts, nil), nil
 }

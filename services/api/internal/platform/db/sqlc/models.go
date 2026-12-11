@@ -3,3 +3,287 @@
 //   sqlc v1.31.1
 
 package sqlc
+
+import (
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type ApiIdempotencyKey struct {
+	TenantID         pgtype.UUID
+	IdempotencyKey   string
+	RouteKey         string
+	RequestHash      string
+	StatusCode       int32
+	ResponseBodyJson []byte
+	CreatedAt        pgtype.Timestamptz
+	ExpiresAt        pgtype.Timestamptz
+}
+
+type AuditLog struct {
+	TenantID        pgtype.UUID
+	ID              pgtype.UUID
+	UnitID          pgtype.UUID
+	TimestampUtc    pgtype.Timestamptz
+	ActorUserID     pgtype.UUID
+	ActorName       string
+	ActorRole       string
+	ModuleCode      string
+	ActionType      string
+	EntityType      string
+	EntityID        pgtype.UUID
+	BeforeStateJson []byte
+	AfterStateJson  []byte
+	IpAddress       *string
+	UserAgent       *string
+	Justification   *string
+}
+
+type ClinicHoliday struct {
+	TenantID    pgtype.UUID
+	ID          pgtype.UUID
+	UnitID      pgtype.UUID
+	HolidayDate pgtype.Date
+	Name        string
+	IsRecurring bool
+	CreatedAt   pgtype.Timestamptz
+}
+
+type ClinicProfile struct {
+	TenantID                 pgtype.UUID
+	UnitID                   pgtype.UUID
+	LegalName                string
+	TradeName                string
+	TaxID                    *string
+	TaxIDType                *string
+	HealthFacilityReg        *string
+	SanitaryLicenseNum       *string
+	SanitaryLicenseExpiresAt pgtype.Date
+	TechnicalDirectorUserID  pgtype.UUID
+	AddressJson              []byte
+	CountryMetadataJson      []byte
+	ContactsJson             []byte
+	LogoGcsPath              *string
+	LogoSizeBytes            int64
+	LogoMonoGcsPath          *string
+	LogoMonoSizeBytes        int64
+	PrimaryColor             *string
+	FooterText               *string
+	Version                  int32
+	CreatedAt                pgtype.Timestamptz
+	UpdatedAt                pgtype.Timestamptz
+}
+
+type ClinicRoom struct {
+	TenantID  pgtype.UUID
+	ID        pgtype.UUID
+	UnitID    pgtype.UUID
+	Code      string
+	Name      string
+	Specialty *string
+	Status    string
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
+type DentistProfile struct {
+	TenantID            pgtype.UUID
+	UserID              pgtype.UUID
+	LicenseAuthority    string
+	LicenseRegion       string
+	LicenseNumber       string
+	LicenseFormatted    string
+	SpecialtiesJson     []byte
+	CalendarColor       *string
+	SignatureGcsPath    *string
+	DefaultDurationMin  int32
+	CountryMetadataJson []byte
+	CreatedAt           pgtype.Timestamptz
+	UpdatedAt           pgtype.Timestamptz
+}
+
+type DocumentVerification struct {
+	VerificationCode string
+	TenantID         pgtype.UUID
+	DocCategory      string
+	ClinicName       string
+	IssuerName       string
+	IssuerLicense    string
+	IssuedAt         pgtype.Timestamptz
+	Sha256Hash       string
+}
+
+type InternalIdempotencyKey struct {
+	RouteKey         string
+	IdempotencyKey   string
+	RequestHash      string
+	Status           string
+	StatusCode       *int32
+	ResponseBodyJson []byte
+	LockedUntil      pgtype.Timestamptz
+	CreatedAt        pgtype.Timestamptz
+	CompletedAt      pgtype.Timestamptz
+	ExpiresAt        pgtype.Timestamptz
+}
+
+type PlatformAdminAuditLog struct {
+	ID                 pgtype.UUID
+	TimestampUtc       pgtype.Timestamptz
+	OperatorEmail      string
+	TargetTenantID     pgtype.UUID
+	ActionType         string
+	PayloadSummaryJson []byte
+	Reason             string
+	IpAddress          *string
+}
+
+type ProvisioningRequest struct {
+	IdempotencyKey string
+	OnboardingID   string
+	TenantID       pgtype.UUID
+	Status         string
+	PayloadJson    []byte
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+}
+
+type RateLimitBucket struct {
+	BucketKey   string
+	WindowStart pgtype.Timestamptz
+	Hits        int32
+	ExpiresAt   pgtype.Timestamptz
+}
+
+type Role struct {
+	TenantID            pgtype.UUID
+	ID                  pgtype.UUID
+	Code                string
+	Name                string
+	IsSystem            bool
+	DataScope           string
+	CanViewClinicalData bool
+	Version             int32
+	CreatedAt           pgtype.Timestamptz
+	UpdatedAt           pgtype.Timestamptz
+}
+
+type RolePermission struct {
+	TenantID   pgtype.UUID
+	RoleID     pgtype.UUID
+	ModuleCode string
+	Resource   string
+	Action     string
+}
+
+type Tenant struct {
+	ID                     pgtype.UUID
+	Slug                   string
+	PlanCode               string
+	PlanLimitsJson         []byte
+	StorageUsedBytes       int64
+	Status                 string
+	EntityType             string
+	CountryCode            string
+	DefaultLocale          string
+	CurrencyCode           string
+	DataRegion             string
+	PasswordPolicyJson     []byte
+	PasswordExpirationDays *int32
+	Version                int32
+	CreatedAt              pgtype.Timestamptz
+	UpdatedAt              pgtype.Timestamptz
+}
+
+type TenantEntitlement struct {
+	TenantID           pgtype.UUID
+	ModuleCode         string
+	ContractedEnabled  bool
+	OperationalEnabled bool
+	LimitsJson         []byte
+	ValidUntil         pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+}
+
+type TenantLegalAcceptance struct {
+	TenantID         pgtype.UUID
+	ID               pgtype.UUID
+	DocumentType     string
+	DocumentVersion  string
+	DocumentSha256   string
+	AcceptedByUserID pgtype.UUID
+	AcceptedAt       pgtype.Timestamptz
+	IpAddress        *string
+	UserAgent        *string
+}
+
+type TenantSequence struct {
+	TenantID     pgtype.UUID
+	SequenceKey  string
+	CurrentValue int64
+	UpdatedAt    pgtype.Timestamptz
+}
+
+type Unit struct {
+	TenantID             pgtype.UUID
+	ID                   pgtype.UUID
+	Name                 string
+	IsDefault            bool
+	CountryCode          *string
+	Locale               *string
+	CurrencyCode         *string
+	Timezone             string
+	SlotMinutes          int32
+	DefaultApptMinutes   int32
+	InactivityTimeoutMin int32
+	OperatingHoursJson   []byte
+	Status               string
+	Version              int32
+	CreatedAt            pgtype.Timestamptz
+	UpdatedAt            pgtype.Timestamptz
+}
+
+type User struct {
+	TenantID             pgtype.UUID
+	ID                   pgtype.UUID
+	FirebaseUid          string
+	RoleID               pgtype.UUID
+	DefaultUnitID        pgtype.UUID
+	FullName             string
+	DisplayName          string
+	NationalIDType       *string
+	NationalID           *string
+	NationalIDNormalized *string
+	Email                string
+	Phone                *string
+	PreferredLocale      *string
+	JobTitle             *string
+	IsDentist            bool
+	Status               string
+	AvatarGcsPath        *string
+	InviteSentAt         pgtype.Timestamptz
+	ActivatedAt          pgtype.Timestamptz
+	PasswordChangedAt    pgtype.Timestamptz
+	Version              int32
+	CreatedAt            pgtype.Timestamptz
+	DeactivatedAt        pgtype.Timestamptz
+}
+
+type UserSession struct {
+	TenantID        pgtype.UUID
+	ID              pgtype.UUID
+	UserID          pgtype.UUID
+	UnitID          pgtype.UUID
+	IpAddress       *string
+	UserAgent       *string
+	CreatedAt       pgtype.Timestamptz
+	LastSeenAt      pgtype.Timestamptz
+	ExpiresAt       pgtype.Timestamptz
+	RevokedAt       pgtype.Timestamptz
+	RevokedByUserID pgtype.UUID
+}
+
+type UserUnit struct {
+	TenantID  pgtype.UUID
+	UserID    pgtype.UUID
+	UnitID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}

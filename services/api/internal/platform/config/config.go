@@ -20,26 +20,28 @@ var (
 
 // Config centraliza todas as configurações de startup do services/api.
 type Config struct {
-	AppEnv                   string
-	Port                     string
-	LogLevel                 string
-	DatabaseURLApp           string
-	DatabaseURLMigrator      string
-	DatabaseURLProvisioner   string
-	FirebaseProjectID        string
-	FirebaseAuthEmulatorHost string
-	StorageDriver            string
-	LocalStorageDir          string
-	LocalStorageBaseURL      string
-	LocalStorageSigningKey   string
-	TasksDriver              string
-	MailerDriver             string
-	SMTPHost                 string
-	SMTPPort                 int
-	SMTPFrom                 string
-	InternalAuthMode         string
-	LocalInternalToken       string
-	CORSAllowedOrigins       []string
+	AppEnv                         string
+	Port                           string
+	LogLevel                       string
+	DatabaseURLApp                 string
+	DatabaseURLMigrator            string
+	DatabaseURLProvisioner         string
+	FirebaseProjectID              string
+	FirebaseAuthEmulatorHost       string
+	StorageDriver                  string
+	LocalStorageDir                string
+	LocalStorageBaseURL            string
+	LocalStorageSigningKey         string
+	TasksDriver                    string
+	MailerDriver                   string
+	SMTPHost                       string
+	SMTPPort                       int
+	SMTPFrom                       string
+	InternalAuthMode               string
+	LocalInternalToken             string
+	InternalOIDCAudience           string
+	InternalAllowedServiceAccounts []string
+	CORSAllowedOrigins             []string
 }
 
 // LoadFromEnv carrega a configuração a partir de uma função de leitura de variáveis de ambiente
@@ -70,27 +72,38 @@ func LoadFromEnv(lookup func(string) (string, bool)) (Config, error) {
 		}
 	}
 
+	var allowedSAs []string
+	if rawSAs := get("INTERNAL_ALLOWED_SERVICE_ACCOUNTS", ""); rawSAs != "" {
+		for _, part := range strings.Split(rawSAs, ",") {
+			if trimmed := strings.TrimSpace(part); trimmed != "" {
+				allowedSAs = append(allowedSAs, trimmed)
+			}
+		}
+	}
+
 	cfg := Config{
-		AppEnv:                   strings.ToLower(get("APP_ENV", EnvLocal)),
-		Port:                     get("PORT", "8080"),
-		LogLevel:                 strings.ToLower(get("LOG_LEVEL", "info")),
-		DatabaseURLApp:           get("DATABASE_URL_APP", ""),
-		DatabaseURLMigrator:      get("DATABASE_URL_MIGRATOR", ""),
-		DatabaseURLProvisioner:   get("DATABASE_URL_PROVISIONER", ""),
-		FirebaseProjectID:        get("FIREBASE_PROJECT_ID", ""),
-		FirebaseAuthEmulatorHost: get("FIREBASE_AUTH_EMULATOR_HOST", ""),
-		StorageDriver:            strings.ToLower(get("STORAGE_DRIVER", "")),
-		LocalStorageDir:          get("LOCAL_STORAGE_DIR", "./.local-data/storage"),
-		LocalStorageBaseURL:      get("LOCAL_STORAGE_BASE_URL", "http://localhost:8080"),
-		LocalStorageSigningKey:   get("LOCAL_STORAGE_SIGNING_SECRET", ""),
-		TasksDriver:              strings.ToLower(get("TASKS_DRIVER", "")),
-		MailerDriver:             strings.ToLower(get("MAILER_DRIVER", "")),
-		SMTPHost:                 get("SMTP_HOST", ""),
-		SMTPPort:                 smtpPort,
-		SMTPFrom:                 get("SMTP_FROM", ""),
-		InternalAuthMode:         strings.ToLower(get("INTERNAL_AUTH_MODE", "")),
-		LocalInternalToken:       get("LOCAL_INTERNAL_TOKEN", ""),
-		CORSAllowedOrigins:       origins,
+		AppEnv:                         strings.ToLower(get("APP_ENV", EnvLocal)),
+		Port:                           get("PORT", "8080"),
+		LogLevel:                       strings.ToLower(get("LOG_LEVEL", "info")),
+		DatabaseURLApp:                 get("DATABASE_URL_APP", ""),
+		DatabaseURLMigrator:            get("DATABASE_URL_MIGRATOR", ""),
+		DatabaseURLProvisioner:         get("DATABASE_URL_PROVISIONER", ""),
+		FirebaseProjectID:              get("FIREBASE_PROJECT_ID", ""),
+		FirebaseAuthEmulatorHost:       get("FIREBASE_AUTH_EMULATOR_HOST", ""),
+		StorageDriver:                  strings.ToLower(get("STORAGE_DRIVER", "")),
+		LocalStorageDir:                get("LOCAL_STORAGE_DIR", "./.local-data/storage"),
+		LocalStorageBaseURL:            get("LOCAL_STORAGE_BASE_URL", "http://localhost:8080"),
+		LocalStorageSigningKey:         get("LOCAL_STORAGE_SIGNING_SECRET", ""),
+		TasksDriver:                    strings.ToLower(get("TASKS_DRIVER", "")),
+		MailerDriver:                   strings.ToLower(get("MAILER_DRIVER", "")),
+		SMTPHost:                       get("SMTP_HOST", ""),
+		SMTPPort:                       smtpPort,
+		SMTPFrom:                       get("SMTP_FROM", ""),
+		InternalAuthMode:               strings.ToLower(get("INTERNAL_AUTH_MODE", "")),
+		LocalInternalToken:             get("LOCAL_INTERNAL_TOKEN", ""),
+		InternalOIDCAudience:           get("INTERNAL_OIDC_AUDIENCE", ""),
+		InternalAllowedServiceAccounts: allowedSAs,
+		CORSAllowedOrigins:             origins,
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -127,8 +140,16 @@ func (c Config) Validate() error {
 		return fmt.Errorf("%w: DATABASE_URL_APP é obrigatório", ErrInvalidConfig)
 	}
 
+	if c.DatabaseURLProvisioner == "" {
+		return fmt.Errorf("%w: DATABASE_URL_PROVISIONER é obrigatório", ErrInvalidConfig)
+	}
+
 	if c.Port == "" {
 		return fmt.Errorf("%w: PORT é obrigatório", ErrInvalidConfig)
+	}
+
+	if c.AppEnv != EnvLocal && c.InternalOIDCAudience == "" {
+		return fmt.Errorf("%w: INTERNAL_OIDC_AUDIENCE é obrigatório fora de APP_ENV=local", ErrInvalidConfig)
 	}
 
 	return nil
