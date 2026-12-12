@@ -54,6 +54,9 @@ func NewService(deps ServiceDeps) *Service {
 	if deps.SessionTTL <= 0 {
 		deps.SessionTTL = 24 * time.Hour
 	}
+	if deps.LocalizationRegistry == nil {
+		deps.LocalizationRegistry = localization.NewRegistry()
+	}
 	return &Service{deps: deps}
 }
 

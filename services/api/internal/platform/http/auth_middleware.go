@@ -47,6 +47,10 @@ type AccessContextMiddlewareConfig struct {
 
 // AuthMiddleware valida o ID Token Bearer via Identity Platform e extrai exclusivamente firebase_uid, tid e uid (ADR-0003).
 func AuthMiddleware(api huma.API, verifier idp.TokenVerifier, logger *slog.Logger) func(ctx huma.Context, next func(huma.Context)) {
+	return authMiddlewareWithEnv(api, verifier, "", logger)
+}
+
+func authMiddlewareWithEnv(api huma.API, verifier idp.TokenVerifier, appEnv string, logger *slog.Logger) func(ctx huma.Context, next func(huma.Context)) {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -90,7 +94,7 @@ func AuthMiddleware(api huma.API, verifier idp.TokenVerifier, logger *slog.Logge
 			UserID:        userID,
 		}
 		meta := platformauth.RequestMeta{
-			IPAddress: extractClientIP(ctx, ""),
+			IPAddress: extractClientIP(ctx, appEnv),
 			UserAgent: strings.TrimSpace(ctx.Header("User-Agent")),
 		}
 

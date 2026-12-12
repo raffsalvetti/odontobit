@@ -102,7 +102,7 @@ func registerAuthRoutes(api huma.API, opts ServerOptions, logger *slog.Logger) {
 		throttleWindow = platformauth.DefaultSessionThrottleWindow
 	}
 
-	authMW := AuthMiddleware(api, opts.IDPVerifier, logger)
+	authMW := authMiddlewareWithEnv(api, opts.IDPVerifier, opts.AppEnv, logger)
 	accessMW := AccessContextMiddleware(api, AccessContextMiddlewareConfig{
 		Store:          opts.AccessContextStore,
 		ThrottleWindow: throttleWindow,
@@ -139,7 +139,7 @@ func registerAuthRoutes(api huma.API, opts ServerOptions, logger *slog.Logger) {
 		var requestedUnitID *uuid.UUID
 		if input != nil && strings.TrimSpace(input.UnitID) != "" {
 			parsed, parseErr := uuid.Parse(strings.TrimSpace(input.UnitID))
-			if parseErr != nil {
+			if parseErr != nil || parsed == uuid.Nil {
 				return nil, mapAuthError(ctx, platformauth.ErrPermissionDenied)
 			}
 			requestedUnitID = &parsed
@@ -217,8 +217,9 @@ func registerAuthRoutes(api huma.API, opts ServerOptions, logger *slog.Logger) {
 		Tags:          []string{"Auth"},
 		DefaultStatus: http.StatusNoContent,
 		Metadata: map[string]any{
-			MetadataAllowInReadOnly:      true,
-			MetadataAllowPasswordExpired: true,
+			MetadataAllowInReadOnly:             true,
+			MetadataAllowPasswordExpired:        true,
+			MetadataAllowLegalAcceptancePending: true,
 		},
 		Middlewares: huma.Middlewares{passwordRL, authMW, accessMW},
 	}, func(ctx context.Context, input *UpdatePasswordHTTPInput) (*struct{}, error) {
@@ -246,7 +247,7 @@ func registerLegalAcceptanceRoutes(api huma.API, opts ServerOptions, logger *slo
 		throttleWindow = platformauth.DefaultSessionThrottleWindow
 	}
 
-	authMW := AuthMiddleware(api, opts.IDPVerifier, logger)
+	authMW := authMiddlewareWithEnv(api, opts.IDPVerifier, opts.AppEnv, logger)
 	accessMW := AccessContextMiddleware(api, AccessContextMiddlewareConfig{
 		Store:          opts.AccessContextStore,
 		ThrottleWindow: throttleWindow,
