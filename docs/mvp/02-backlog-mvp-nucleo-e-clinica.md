@@ -40,7 +40,7 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
 - **Critérios de Aceite:**
   1. O frontend oculta imediatamente menus, rotas, abas, botões de ação e cards do dashboard de qualquer módulo desativado sem exigir reinstalação do aplicativo.
   2. Qualquer chamada direta a endpoints de um módulo desativado é bloqueada no backend com HTTP `403` e código padronizado `MODULE_DISABLED`.
-  3. Suíte automatizada valida o fluxo completo *Cadastrar Paciente → Agendar → Atender → Finalizar Consulta* com `MOD-FIN` e `MOD-SERV` desativados sem nenhum erro.
+  3. *(Sprint 1 `US-01-03a`: degradação modular em UI/API no shell e guards / Sprint 8 `EP-09`: fechamento E2E após entrega de pacientes, agenda e prontuário nas Sprints 3–6)* Suíte automatizada valida o fluxo completo *Cadastrar Paciente → Agendar → Atender → Finalizar Consulta* com `MOD-FIN` e `MOD-SERV` desativados sem nenhum erro.
 
 ### `US-01-04` — Ocultação Operacional de Módulos Contratados pelo Administrador da Clínica
 - **Prioridade:** `P2` | **Tamanho:** `P`

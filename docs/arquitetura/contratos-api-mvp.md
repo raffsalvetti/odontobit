@@ -110,7 +110,7 @@ Acionado exclusivamente pelo **Cloud Tasks** após confirmação de pagamento no
     "onboarding_id": "onb_0195c8a1...",
     "billing_provider": "asaas",
     "billing_subscription_id": "sub_123456",
-    "plan_code": "CONSULTORIO",
+    "plan_code": "ESSENCIAL",
     "addon_modules": ["MOD-FIN"],
     "country_code": "BR",
     "default_locale": "pt-BR",

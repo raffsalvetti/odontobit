@@ -11,9 +11,9 @@ Esta pasta reúne as fatias da **Sprint 1** do [Backlog MVP](../../mvp/02-backlo
 | Ordem | Arquivo | História-Mãe | Branch Sugerida | Status da Spec |
 | :-: | :--- | :---: | :--- | :---: |
 | 01 | [01-US-01-05a-scaffolding-api-ambiente-local.md](01-US-01-05a-scaffolding-api-ambiente-local.md) | `US-01-05` *(parte `a`)* | `feat/us-01-05a-scaffolding-api-ambiente-local` | Concluída |
-| 02 | [02-US-01-06a-country-pack-nucleo.md](02-US-01-06a-country-pack-nucleo.md) | `US-01-06` | `feat/us-01-06a-country-pack-nucleo` | Pronta |
-| 03 | [03-US-01-01a-schema-rls-provisionamento-admin-cli.md](03-US-01-01a-schema-rls-provisionamento-admin-cli.md) | `US-01-01` | `feat/us-01-01a-schema-rls-provisionamento` | Pronta |
-| 04 | [04-US-02-04a-auth-sessoes-gates-termos.md](04-US-02-04a-auth-sessoes-gates-termos.md) | `US-02-04`, `US-01-01` | `feat/us-02-04a-auth-sessoes-gates` | Pronta |
+| 02 | [02-US-01-06a-country-pack-nucleo.md](02-US-01-06a-country-pack-nucleo.md) | `US-01-06` | `feat/us-01-06a-country-pack-nucleo` | Concluída |
+| 03 | [03-US-01-01a-schema-rls-provisionamento-admin-cli.md](03-US-01-01a-schema-rls-provisionamento-admin-cli.md) | `US-01-01` | `feat/us-01-01a-schema-rls-provisionamento` | Concluída |
+| 04 | [04-US-02-04a-auth-sessoes-gates-termos.md](04-US-02-04a-auth-sessoes-gates-termos.md) | `US-02-04`, `US-01-01` | `feat/us-02-04a-auth-sessoes-gates` | Concluída |
 | 05 | [05-US-01-02a-entitlements-dependencias-limites.md](05-US-01-02a-entitlements-dependencias-limites.md) | `US-01-02` | `feat/us-01-02a-entitlements-limites` | Pronta |
 | 06 | [06-US-01-03a-guards-e-shell-flutter-modular.md](06-US-01-03a-guards-e-shell-flutter-modular.md) | `US-01-03` | `feat/us-01-03a-guards-shell-flutter` | Pronta |
 | 07 | [07-US-01-06b-alternancia-regional-clinica.md](07-US-01-06b-alternancia-regional-clinica.md) | `US-01-06` | `feat/us-01-06b-alternancia-regional` | Pronta |
@@ -63,8 +63,9 @@ Mapeamento obrigatório de **100% dos critérios de aceite (`AC-1..AC-K`)** das 
 
 ---
 
-## Diferimentos Formais da Sprint 1 (`US-01-05b` e `US-02-01b`)
+## Diferimentos Formais da Sprint 1 (`US-01-05b`, `US-02-01b` e `US-01-03` AC-3)
 
+- **`US-01-03` AC-3 (suíte E2E clínica completa diferida para a Sprint 8 — Hardening MVP / `EP-09`):** na Sprint 1 (`06-US-01-03a`), a degradação graciosa de UI e API é validada sobre o shell modular, guards e navegação sem os módulos opcionais. A suíte E2E ponta a ponta cobrindo o fluxo completo *Cadastrar Paciente → Agendar → Atender → Finalizar Consulta* com `MOD-FIN` e `MOD-SERV` desativados depende das entregas das Sprints 3 a 6 (`EP-03`, `EP-04`, `EP-06`) e fecha formalmente na **Sprint 8**, conforme registrado em [01-escopo-e-roadmap-mvp.md](../../mvp/01-escopo-e-roadmap-mvp.md) e [02-backlog-mvp-nucleo-e-clinica.md](../../mvp/02-backlog-mvp-nucleo-e-clinica.md).
 - **`US-02-01b` (diferido para a Sprint 2 — Clínica Completa):** para manter a Sprint 1 enxuta, sem I/O externo no `CountryPack` e sem novas dependências de manipulação/recorte de imagem no Flutter neste ciclo, ficam **formalmente diferidos** para a fatia `US-02-01b` na Sprint 2:
   - **CA 2 (parte de recorte e redimensionamento automático de logomarca — `RF-CLI-003`):** na `08-US-02-01a` entram o upload seguro em 2 fases (`PNG`/`JPEG` até `2 MiB`, sem `SVG`), pré-visualização, validação de *magic bytes*/decodificação/dimensões/cota (com `logo_size_bytes`/`logo_mono_size_bytes` e expansão de `storage.Client`/`storage/local`); o editor de recorte (*crop*) e redimensionamento automático entram na `US-02-01b`.
   - **CA 3 (parte de preenchimento automático de endereço — `RF-CLI-004`):** `PostalLookupProvider` + endpoint `GET /api/v1/localization/postal-lookup` (CEP + código IBGE no `MOD-LOC-BR`, com stub determinístico em `APP_ENV=local`) entram na `US-02-01b` (enquanto `MetadataSchemaValidator` entra na Sprint 2 em `US-02-03` para `dentist_profiles.country_metadata_json`, já que `clinic_profiles` usa `CountryPack.ValidateClinicMetadata` na Sprint 1).
