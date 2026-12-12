@@ -1,6 +1,16 @@
 package idp
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+var (
+	// ErrInvalidIDToken indica ID Token ausente, malformado, expirado, revogado ou sem claims obrigatórios.
+	ErrInvalidIDToken = errors.New("idp: ID token inválido ou expirado")
+	// ErrNotImplemented indica operação de contrato ainda não implementada no adaptador.
+	ErrNotImplemented = errors.New("idp: operação não implementada")
+)
 
 // CustomClaims representa os claims enxutos gravados no Identity Platform (< 200 bytes — ADR-0003).
 type CustomClaims struct {
@@ -16,6 +26,15 @@ func (c CustomClaims) ToMap() map[string]any {
 	}
 }
 
+// VerifiedIDToken representa os claims validados extraídos exclusivamente do ID Token do Identity Platform (ADR-0003).
+type VerifiedIDToken struct {
+	FirebaseUID   string
+	Email         string
+	EmailVerified bool
+	TenantID      string
+	UserID        string
+}
+
 // EnsureUserInput descreve os dados para criação ou reconciliação idempotente de usuário no IdP.
 type EnsureUserInput struct {
 	FirebaseUID string
@@ -28,6 +47,18 @@ type UserRecord struct {
 	UID           string
 	Email         string
 	EmailVerified bool
+}
+
+// TokenVerifier valida ID Tokens JWT emitidos pelo Identity Platform / Firebase Auth Emulator.
+type TokenVerifier interface {
+	VerifyIDToken(ctx context.Context, rawIDToken string) (VerifiedIDToken, error)
+}
+
+// AuthClient abstrai operações de autenticação e ciclo de credenciais no Identity Platform (ADR-0003).
+type AuthClient interface {
+	TokenVerifier
+	UpdatePassword(ctx context.Context, firebaseUID, newPassword string) error
+	RevokeRefreshTokens(ctx context.Context, firebaseUID string) error
 }
 
 // AdminClient abstrai operações administrativas do Identity Platform / Firebase Auth Emulator (ADR-0001, ADR-0009).

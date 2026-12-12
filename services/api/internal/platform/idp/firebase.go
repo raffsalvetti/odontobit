@@ -21,7 +21,10 @@ type FirebaseAdminClient struct {
 	client *auth.Client
 }
 
-var _ AdminClient = (*FirebaseAdminClient)(nil)
+var (
+	_ AdminClient = (*FirebaseAdminClient)(nil)
+	_ AuthClient  = (*FirebaseAdminClient)(nil)
+)
 
 // NewFirebaseAdminClient inicializa o cliente de gestão do Firebase Auth / Identity Platform.
 func NewFirebaseAdminClient(ctx context.Context, projectID string) (*FirebaseAdminClient, error) {
@@ -108,6 +111,99 @@ func (f *FirebaseAdminClient) GeneratePasswordResetLink(ctx context.Context, ema
 		return "", fmt.Errorf("idp: falha ao gerar link seguro de definição de senha: %w", err)
 	}
 	return link, nil
+}
+
+// VerifyIDToken valida criptograficamente o ID Token no Identity Platform / Firebase Auth Emulator (ADR-0003).
+func (f *FirebaseAdminClient) VerifyIDToken(ctx context.Context, rawIDToken string) (VerifiedIDToken, error) {
+	if f == nil || f.client == nil {
+		return VerifiedIDToken{}, ErrInvalidIDToken
+	}
+
+	token := strings.TrimSpace(rawIDToken)
+	if token == "" {
+		return VerifiedIDToken{}, ErrInvalidIDToken
+	}
+
+	verified, err := f.client.VerifyIDToken(ctx, token)
+	if err != nil || verified == nil {
+		return VerifiedIDToken{}, fmt.Errorf("%w: %w", ErrInvalidIDToken, err)
+	}
+
+	firebaseUID := strings.TrimSpace(verified.UID)
+	if firebaseUID == "" {
+		return VerifiedIDToken{}, ErrInvalidIDToken
+	}
+
+	email := stringClaim(verified.Claims, "email")
+	emailVerified := boolClaim(verified.Claims, "email_verified")
+	tenantID := stringClaim(verified.Claims, "tid")
+	userID := stringClaim(verified.Claims, "uid")
+
+	return VerifiedIDToken{
+		FirebaseUID:   firebaseUID,
+		Email:         strings.TrimSpace(email),
+		EmailVerified: emailVerified,
+		TenantID:      strings.TrimSpace(tenantID),
+		UserID:        strings.TrimSpace(userID),
+	}, nil
+}
+
+func stringClaim(claims map[string]any, key string) string {
+	raw, exists := claims[key]
+	if !exists || raw == nil {
+		return ""
+	}
+	str, ok := raw.(string)
+	if !ok {
+		return ""
+	}
+	return str
+}
+
+func boolClaim(claims map[string]any, key string) bool {
+	raw, exists := claims[key]
+	if !exists || raw == nil {
+		return false
+	}
+	b, ok := raw.(bool)
+	if !ok {
+		return false
+	}
+	return b
+}
+
+// UpdatePassword atualiza a senha do usuário no Identity Platform via Admin SDK.
+func (f *FirebaseAdminClient) UpdatePassword(ctx context.Context, firebaseUID, newPassword string) error {
+	if f == nil || f.client == nil {
+		return errors.New("idp: cliente Firebase Auth não inicializado")
+	}
+
+	uid := strings.TrimSpace(firebaseUID)
+	if uid == "" || newPassword == "" {
+		return errors.New("idp: firebase_uid e nova senha são obrigatórios")
+	}
+
+	if _, err := f.client.UpdateUser(ctx, uid, (&auth.UserToUpdate{}).Password(newPassword)); err != nil {
+		return fmt.Errorf("idp: falha ao atualizar senha no Identity Platform: %w", err)
+	}
+	return nil
+}
+
+// RevokeRefreshTokens revoga globalmente os refresh tokens do usuário no Identity Platform.
+func (f *FirebaseAdminClient) RevokeRefreshTokens(ctx context.Context, firebaseUID string) error {
+	if f == nil || f.client == nil {
+		return errors.New("idp: cliente Firebase Auth não inicializado")
+	}
+
+	uid := strings.TrimSpace(firebaseUID)
+	if uid == "" {
+		return errors.New("idp: firebase_uid é obrigatório")
+	}
+
+	if err := f.client.RevokeRefreshTokens(ctx, uid); err != nil {
+		return fmt.Errorf("idp: falha ao revogar refresh tokens no Identity Platform: %w", err)
+	}
+	return nil
 }
 
 func toUserRecord(rec *auth.UserRecord) UserRecord {
