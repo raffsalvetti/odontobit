@@ -12,10 +12,13 @@ const (
 	EnvStaging    = "staging"
 	EnvProduction = "production"
 
-	DefaultLegalTermsVersion = "v1.0"
-	DefaultLegalTermsSHA256  = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-	DefaultLegalDPAVersion   = "v1.0"
-	DefaultLegalDPASHA256    = "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92"
+	DefaultLegalTermsVersion   = "v1.0"
+	DefaultLegalTermsSHA256    = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	DefaultLegalDPAVersion     = "v1.0"
+	DefaultLegalDPASHA256      = "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92"
+	DefaultDBAppMaxConns       = int32(15)
+	DefaultDBProvMaxConns      = int32(4)
+	DefaultLocalManagerBaseURL = "http://localhost:3000"
 )
 
 var (
@@ -31,6 +34,9 @@ type Config struct {
 	DatabaseURLApp                 string
 	DatabaseURLMigrator            string
 	DatabaseURLProvisioner         string
+	DBAppMaxConns                  int32
+	DBProvisionerMaxConns          int32
+	AppManagerBaseURL              string
 	FirebaseProjectID              string
 	FirebaseAuthEmulatorHost       string
 	StorageDriver                  string
@@ -90,13 +96,31 @@ func LoadFromEnv(lookup func(string) (string, bool)) (Config, error) {
 		}
 	}
 
+	dbAppMaxConns, err := parseOptionalPositiveInt32(lookup, "DB_APP_MAX_CONNS", DefaultDBAppMaxConns)
+	if err != nil {
+		return Config{}, err
+	}
+	dbProvMaxConns, err := parseOptionalPositiveInt32(lookup, "DB_PROVISIONER_MAX_CONNS", DefaultDBProvMaxConns)
+	if err != nil {
+		return Config{}, err
+	}
+
+	appEnv := strings.ToLower(get("APP_ENV", EnvLocal))
+	managerBaseURL := strings.TrimRight(get("APP_MANAGER_BASE_URL", ""), "/")
+	if managerBaseURL == "" && appEnv == EnvLocal {
+		managerBaseURL = DefaultLocalManagerBaseURL
+	}
+
 	cfg := Config{
-		AppEnv:                         strings.ToLower(get("APP_ENV", EnvLocal)),
+		AppEnv:                         appEnv,
 		Port:                           get("PORT", "8080"),
 		LogLevel:                       strings.ToLower(get("LOG_LEVEL", "info")),
 		DatabaseURLApp:                 get("DATABASE_URL_APP", ""),
 		DatabaseURLMigrator:            get("DATABASE_URL_MIGRATOR", ""),
 		DatabaseURLProvisioner:         get("DATABASE_URL_PROVISIONER", ""),
+		DBAppMaxConns:                  dbAppMaxConns,
+		DBProvisionerMaxConns:          dbProvMaxConns,
+		AppManagerBaseURL:              managerBaseURL,
 		FirebaseProjectID:              get("FIREBASE_PROJECT_ID", ""),
 		FirebaseAuthEmulatorHost:       get("FIREBASE_AUTH_EMULATOR_HOST", ""),
 		StorageDriver:                  strings.ToLower(get("STORAGE_DRIVER", "")),
@@ -204,4 +228,16 @@ func isValidSHA256Hex(raw string) bool {
 		}
 	}
 	return true
+}
+
+func parseOptionalPositiveInt32(lookup func(string) (string, bool), key string, fallback int32) (int32, error) {
+	raw, ok := lookup(key)
+	if !ok || strings.TrimSpace(raw) == "" {
+		return fallback, nil
+	}
+	parsed, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 32)
+	if err != nil || parsed <= 0 {
+		return 0, fmt.Errorf("%w: %s inválido (%q)", ErrInvalidConfig, key, raw)
+	}
+	return int32(parsed), nil
 }

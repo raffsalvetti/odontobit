@@ -14,10 +14,12 @@ const (
 )
 
 var (
-	ErrNotImplemented         = errors.New("provisioning: not implemented")
-	ErrIdempotencyKeyConflict = errors.New("provisioning: idempotency key conflict")
-	ErrTenantNotFound         = errors.New("provisioning: tenant not found")
-	ErrValidation             = errors.New("provisioning: validation error")
+	ErrNotImplemented               = errors.New("provisioning: not implemented")
+	ErrIdempotencyKeyConflict       = errors.New("provisioning: idempotency key conflict")
+	ErrEmailAlreadyInUseOtherTenant = errors.New("provisioning: email or firebase_uid already linked to another tenant")
+	ErrTenantNotFound               = errors.New("provisioning: tenant not found")
+	ErrProvisioningRequestNotFound  = errors.New("provisioning: provisioning request not found")
+	ErrValidation                   = errors.New("provisioning: validation error")
 )
 
 // ValidationError detalha um erro de validação de campo de entrada.
@@ -117,22 +119,50 @@ type LegalAcceptanceStatus struct {
 
 // TenantAdminSummary representa exclusivamente metadados administrativos de um tenant (sem dados clínicos/financeiros).
 type TenantAdminSummary struct {
-	TenantID         uuid.UUID               `json:"tenant_id"`
-	Slug             string                  `json:"slug"`
-	Status           string                  `json:"status"`
-	EntityType       string                  `json:"entity_type"`
-	PlanCode         string                  `json:"plan_code"`
-	PlanLimits       PlanLimits              `json:"plan_limits"`
-	StorageUsedBytes int64                   `json:"storage_used_bytes"`
-	CountryCode      string                  `json:"country_code"`
-	DefaultLocale    string                  `json:"default_locale"`
-	CurrencyCode     string                  `json:"currency_code"`
-	DataRegion       string                  `json:"data_region"`
-	EnabledModules   []string                `json:"enabled_modules"`
-	UnitsCount       int                     `json:"units_count"`
-	UsersCount       int                     `json:"users_count"`
-	LegalAcceptances []LegalAcceptanceStatus `json:"legal_acceptances"`
-	CreatedAt        time.Time               `json:"created_at"`
+	TenantID              uuid.UUID               `json:"tenant_id"`
+	Slug                  string                  `json:"slug"`
+	Status                string                  `json:"status"`
+	EntityType            string                  `json:"entity_type"`
+	PlanCode              string                  `json:"plan_code"`
+	PlanLimits            PlanLimits              `json:"plan_limits"`
+	BillingProvider       string                  `json:"billing_provider,omitempty"`
+	BillingSubscriptionID string                  `json:"billing_subscription_id,omitempty"`
+	StorageUsedBytes      int64                   `json:"storage_used_bytes"`
+	CountryCode           string                  `json:"country_code"`
+	DefaultLocale         string                  `json:"default_locale"`
+	CurrencyCode          string                  `json:"currency_code"`
+	DataRegion            string                  `json:"data_region"`
+	EnabledModules        []string                `json:"enabled_modules"`
+	UnitsCount            int                     `json:"units_count"`
+	UsersCount            int                     `json:"users_count"`
+	LegalAcceptances      []LegalAcceptanceStatus `json:"legal_acceptances"`
+	CreatedAt             time.Time               `json:"created_at"`
+}
+
+// ProvisioningRequestSummary representa metadados operacionais de uma solicitação em provisioning_requests (fallback humano).
+type ProvisioningRequestSummary struct {
+	IdempotencyKey string     `json:"idempotency_key"`
+	OnboardingID   string     `json:"onboarding_id"`
+	TenantID       *uuid.UUID `json:"tenant_id,omitempty"`
+	Status         string     `json:"status"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+}
+
+// ListProvisioningRequestsResult representa a listagem administrativa de provisioning_requests.
+type ListProvisioningRequestsResult struct {
+	Items []ProvisioningRequestSummary `json:"items"`
+}
+
+// UpdateTenantStatusRequest representa a intervenção humana auditada de status do tenant (fallback operacional).
+type UpdateTenantStatusRequest struct {
+	Status string `json:"status"`
+	Reason string `json:"reason"`
+}
+
+// ReconcileProvisioningRequestBody representa a justificativa obrigatória para reconciliação humana de provisionamento.
+type ReconcileProvisioningRequestBody struct {
+	Reason string `json:"reason"`
 }
 
 // ListTenantsMeta descreve metadados de paginação de GET /internal/v1/tenants.
@@ -176,4 +206,7 @@ type UseCase interface {
 	ListTenants(ctx context.Context, op OperatorContext, limit, page int) (ListTenantsResult, error)
 	GetTenant(ctx context.Context, op OperatorContext, tenantID uuid.UUID) (TenantAdminSummary, error)
 	SendEmail(ctx context.Context, op OperatorContext, idempotencyKey string, req SendEmailRequest) (SendEmailResult, error)
+	ListProvisioningRequests(ctx context.Context, op OperatorContext, status string, limit, page int) (ListProvisioningRequestsResult, error)
+	ReconcileProvisioningRequest(ctx context.Context, op OperatorContext, idempotencyKey, reason string) (ProvisionTenantResult, error)
+	UpdateTenantStatus(ctx context.Context, op OperatorContext, tenantID uuid.UUID, req UpdateTenantStatusRequest) (TenantAdminSummary, error)
 }

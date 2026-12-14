@@ -48,6 +48,7 @@ func defaultSystemRoles() []systemRoleSeed {
 				{ModuleCode: "MOD-PAC", Resource: "records", Action: "create"},
 				{ModuleCode: "MOD-PAC", Resource: "records", Action: "edit"},
 				{ModuleCode: "MOD-PAC", Resource: "records", Action: "export"},
+				{ModuleCode: "MOD-PAC", Resource: "records", Action: "merge"},
 				{ModuleCode: "MOD-PAC", Resource: "alerts", Action: "view"},
 				{ModuleCode: "MOD-PAC", Resource: "alerts", Action: "create"},
 				{ModuleCode: "MOD-PAC", Resource: "alerts", Action: "edit"},
@@ -127,6 +128,7 @@ func defaultSystemRoles() []systemRoleSeed {
 				{ModuleCode: "MOD-PAC", Resource: "records", Action: "view"},
 				{ModuleCode: "MOD-PAC", Resource: "records", Action: "create"},
 				{ModuleCode: "MOD-PAC", Resource: "records", Action: "edit"},
+				{ModuleCode: "MOD-PAC", Resource: "records", Action: "export"},
 				{ModuleCode: "MOD-PAC", Resource: "alerts", Action: "view"},
 				{ModuleCode: "MOD-PAC", Resource: "alerts", Action: "create"},
 				{ModuleCode: "MOD-PAC", Resource: "alerts", Action: "edit"},
@@ -157,6 +159,8 @@ func defaultSystemRoles() []systemRoleSeed {
 				{ModuleCode: "MOD-CLIN", Resource: "documents", Action: "edit"},
 				{ModuleCode: "MOD-CLIN", Resource: "documents", Action: "print"},
 				{ModuleCode: "MOD-CLIN", Resource: "declarations", Action: "create"},
+				{ModuleCode: "MOD-REL", Resource: "dashboard", Action: "view"},
+				{ModuleCode: "MOD-REL", Resource: "reports", Action: "view"},
 			},
 		},
 		{
@@ -205,6 +209,7 @@ func defaultSystemRoles() []systemRoleSeed {
 				{ModuleCode: "MOD-AGE", Resource: "appointments", Action: "edit"},
 				{ModuleCode: "MOD-SERV", Resource: "catalog", Action: "view"},
 				{ModuleCode: "MOD-SERV", Resource: "prices", Action: "view"},
+				{ModuleCode: "MOD-REL", Resource: "dashboard", Action: "view"},
 			},
 		},
 		{

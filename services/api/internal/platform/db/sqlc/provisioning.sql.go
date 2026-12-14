@@ -104,6 +104,50 @@ func (q *Queries) FailInternalIdempotencyKey(ctx context.Context, arg FailIntern
 	return err
 }
 
+const findUserTenantByFirebaseUIDOrEmail = `-- name: FindUserTenantByFirebaseUIDOrEmail :many
+SELECT tenant_id, id, firebase_uid, email
+FROM users
+WHERE firebase_uid = $1 OR lower(email) = lower($2)
+LIMIT 5
+`
+
+type FindUserTenantByFirebaseUIDOrEmailParams struct {
+	FirebaseUid string
+	Lower       string
+}
+
+type FindUserTenantByFirebaseUIDOrEmailRow struct {
+	TenantID    pgtype.UUID
+	ID          pgtype.UUID
+	FirebaseUid string
+	Email       string
+}
+
+func (q *Queries) FindUserTenantByFirebaseUIDOrEmail(ctx context.Context, arg FindUserTenantByFirebaseUIDOrEmailParams) ([]FindUserTenantByFirebaseUIDOrEmailRow, error) {
+	rows, err := q.db.Query(ctx, findUserTenantByFirebaseUIDOrEmail, arg.FirebaseUid, arg.Lower)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FindUserTenantByFirebaseUIDOrEmailRow{}
+	for rows.Next() {
+		var i FindUserTenantByFirebaseUIDOrEmailRow
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.ID,
+			&i.FirebaseUid,
+			&i.Email,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getInternalIdempotencyKeyForUpdate = `-- name: GetInternalIdempotencyKeyForUpdate :one
 SELECT route_key, idempotency_key, request_hash, status, status_code, response_body_json, locked_until, created_at, completed_at, expires_at
 FROM internal_idempotency_keys
@@ -163,6 +207,8 @@ SELECT
     t.entity_type,
     t.plan_code,
     t.plan_limits_json,
+    t.billing_provider,
+    t.billing_subscription_id,
     t.storage_used_bytes,
     t.country_code,
     t.default_locale,
@@ -176,20 +222,22 @@ WHERE t.id = $1
 `
 
 type GetTenantAdminRow struct {
-	ID               pgtype.UUID
-	Slug             string
-	Status           string
-	EntityType       string
-	PlanCode         string
-	PlanLimitsJson   []byte
-	StorageUsedBytes int64
-	CountryCode      string
-	DefaultLocale    string
-	CurrencyCode     string
-	DataRegion       string
-	CreatedAt        pgtype.Timestamptz
-	UnitsCount       int64
-	UsersCount       int64
+	ID                    pgtype.UUID
+	Slug                  string
+	Status                string
+	EntityType            string
+	PlanCode              string
+	PlanLimitsJson        []byte
+	BillingProvider       *string
+	BillingSubscriptionID *string
+	StorageUsedBytes      int64
+	CountryCode           string
+	DefaultLocale         string
+	CurrencyCode          string
+	DataRegion            string
+	CreatedAt             pgtype.Timestamptz
+	UnitsCount            int64
+	UsersCount            int64
 }
 
 func (q *Queries) GetTenantAdmin(ctx context.Context, id pgtype.UUID) (GetTenantAdminRow, error) {
@@ -202,6 +250,8 @@ func (q *Queries) GetTenantAdmin(ctx context.Context, id pgtype.UUID) (GetTenant
 		&i.EntityType,
 		&i.PlanCode,
 		&i.PlanLimitsJson,
+		&i.BillingProvider,
+		&i.BillingSubscriptionID,
 		&i.StorageUsedBytes,
 		&i.CountryCode,
 		&i.DefaultLocale,
@@ -410,29 +460,33 @@ func (q *Queries) InsertRolePermission(ctx context.Context, arg InsertRolePermis
 
 const insertTenant = `-- name: InsertTenant :exec
 INSERT INTO tenants (
-    id, slug, plan_code, plan_limits_json, storage_used_bytes, status, entity_type,
+    id, slug, plan_code, plan_limits_json, billing_provider, billing_subscription_id,
+    storage_used_bytes, status, entity_type,
     country_code, default_locale, currency_code, data_region, password_policy_json,
     password_expiration_days, version, created_at, updated_at
 ) VALUES (
-    $1, $2, $3, $4, 0, $5, $6,
-    $7, $8, $9, $10, $11,
-    NULL, 1, $12, $12
+    $1, $2, $3, $4, $5, $6,
+    0, $7, $8,
+    $9, $10, $11, $12, $13,
+    NULL, 1, $14, $14
 )
 `
 
 type InsertTenantParams struct {
-	ID                 pgtype.UUID
-	Slug               string
-	PlanCode           string
-	PlanLimitsJson     []byte
-	Status             string
-	EntityType         string
-	CountryCode        string
-	DefaultLocale      string
-	CurrencyCode       string
-	DataRegion         string
-	PasswordPolicyJson []byte
-	CreatedAt          pgtype.Timestamptz
+	ID                    pgtype.UUID
+	Slug                  string
+	PlanCode              string
+	PlanLimitsJson        []byte
+	BillingProvider       *string
+	BillingSubscriptionID *string
+	Status                string
+	EntityType            string
+	CountryCode           string
+	DefaultLocale         string
+	CurrencyCode          string
+	DataRegion            string
+	PasswordPolicyJson    []byte
+	CreatedAt             pgtype.Timestamptz
 }
 
 func (q *Queries) InsertTenant(ctx context.Context, arg InsertTenantParams) error {
@@ -441,6 +495,8 @@ func (q *Queries) InsertTenant(ctx context.Context, arg InsertTenantParams) erro
 		arg.Slug,
 		arg.PlanCode,
 		arg.PlanLimitsJson,
+		arg.BillingProvider,
+		arg.BillingSubscriptionID,
 		arg.Status,
 		arg.EntityType,
 		arg.CountryCode,
@@ -546,11 +602,11 @@ const insertUser = `-- name: InsertUser :exec
 INSERT INTO users (
     tenant_id, id, firebase_uid, role_id, default_unit_id,
     full_name, display_name, national_id_type, national_id, national_id_normalized,
-    email, is_dentist, status, invite_sent_at, activated_at, version, created_at
+    email, is_dentist, status, invite_sent_at, activated_at, password_changed_at, version, created_at
 ) VALUES (
     $1, $2, $3, $4, $5,
     $6, $7, $8, $9, $10,
-    $11, $12, $13, $14, $15, 1, $16
+    $11, $12, $13, $14, $15, $16, 1, $17
 )
 `
 
@@ -570,6 +626,7 @@ type InsertUserParams struct {
 	Status               string
 	InviteSentAt         pgtype.Timestamptz
 	ActivatedAt          pgtype.Timestamptz
+	PasswordChangedAt    pgtype.Timestamptz
 	CreatedAt            pgtype.Timestamptz
 }
 
@@ -590,6 +647,7 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
 		arg.Status,
 		arg.InviteSentAt,
 		arg.ActivatedAt,
+		arg.PasswordChangedAt,
 		arg.CreatedAt,
 	)
 	return err
@@ -618,6 +676,48 @@ func (q *Queries) InsertUserUnit(ctx context.Context, arg InsertUserUnitParams) 
 		arg.CreatedAt,
 	)
 	return err
+}
+
+const listProvisioningRequests = `-- name: ListProvisioningRequests :many
+SELECT idempotency_key, onboarding_id, tenant_id, status, payload_json, created_at, updated_at
+FROM provisioning_requests
+WHERE ($1::text IS NULL OR status = $1::text)
+ORDER BY created_at DESC, idempotency_key DESC
+LIMIT $3::bigint OFFSET $2::bigint
+`
+
+type ListProvisioningRequestsParams struct {
+	Status     *string
+	PageOffset int64
+	PageLimit  int64
+}
+
+func (q *Queries) ListProvisioningRequests(ctx context.Context, arg ListProvisioningRequestsParams) ([]ProvisioningRequest, error) {
+	rows, err := q.db.Query(ctx, listProvisioningRequests, arg.Status, arg.PageOffset, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProvisioningRequest{}
+	for rows.Next() {
+		var i ProvisioningRequest
+		if err := rows.Scan(
+			&i.IdempotencyKey,
+			&i.OnboardingID,
+			&i.TenantID,
+			&i.Status,
+			&i.PayloadJson,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listTenantEnabledModules = `-- name: ListTenantEnabledModules :many
@@ -690,6 +790,8 @@ SELECT
     t.entity_type,
     t.plan_code,
     t.plan_limits_json,
+    t.billing_provider,
+    t.billing_subscription_id,
     t.storage_used_bytes,
     t.country_code,
     t.default_locale,
@@ -709,20 +811,22 @@ type ListTenantsAdminParams struct {
 }
 
 type ListTenantsAdminRow struct {
-	ID               pgtype.UUID
-	Slug             string
-	Status           string
-	EntityType       string
-	PlanCode         string
-	PlanLimitsJson   []byte
-	StorageUsedBytes int64
-	CountryCode      string
-	DefaultLocale    string
-	CurrencyCode     string
-	DataRegion       string
-	CreatedAt        pgtype.Timestamptz
-	UnitsCount       int64
-	UsersCount       int64
+	ID                    pgtype.UUID
+	Slug                  string
+	Status                string
+	EntityType            string
+	PlanCode              string
+	PlanLimitsJson        []byte
+	BillingProvider       *string
+	BillingSubscriptionID *string
+	StorageUsedBytes      int64
+	CountryCode           string
+	DefaultLocale         string
+	CurrencyCode          string
+	DataRegion            string
+	CreatedAt             pgtype.Timestamptz
+	UnitsCount            int64
+	UsersCount            int64
 }
 
 func (q *Queries) ListTenantsAdmin(ctx context.Context, arg ListTenantsAdminParams) ([]ListTenantsAdminRow, error) {
@@ -741,6 +845,8 @@ func (q *Queries) ListTenantsAdmin(ctx context.Context, arg ListTenantsAdminPara
 			&i.EntityType,
 			&i.PlanCode,
 			&i.PlanLimitsJson,
+			&i.BillingProvider,
+			&i.BillingSubscriptionID,
 			&i.StorageUsedBytes,
 			&i.CountryCode,
 			&i.DefaultLocale,
@@ -819,4 +925,26 @@ type ReclaimInternalIdempotencyKeyParams struct {
 func (q *Queries) ReclaimInternalIdempotencyKey(ctx context.Context, arg ReclaimInternalIdempotencyKeyParams) error {
 	_, err := q.db.Exec(ctx, reclaimInternalIdempotencyKey, arg.RouteKey, arg.IdempotencyKey, arg.LockedUntil)
 	return err
+}
+
+const updateTenantStatusAdmin = `-- name: UpdateTenantStatusAdmin :execrows
+UPDATE tenants
+SET status = $2,
+    version = version + 1,
+    updated_at = $3
+WHERE id = $1
+`
+
+type UpdateTenantStatusAdminParams struct {
+	ID        pgtype.UUID
+	Status    string
+	UpdatedAt pgtype.Timestamptz
+}
+
+func (q *Queries) UpdateTenantStatusAdmin(ctx context.Context, arg UpdateTenantStatusAdminParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateTenantStatusAdmin, arg.ID, arg.Status, arg.UpdatedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

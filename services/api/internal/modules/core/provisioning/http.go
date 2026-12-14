@@ -48,6 +48,34 @@ type sendEmailHTTPOutput struct {
 	Body SendEmailResult
 }
 
+type listProvisioningRequestsHTTPInput struct {
+	Status string `query:"status" doc:"Filtro opcional de status (PENDING, DB_PROVISIONED, COMPLETED)."`
+	Limit  int    `query:"limit" doc:"Quantidade máxima de itens (padrão 20, máximo 100)."`
+	Page   int    `query:"page" doc:"Página da listagem (inicia em 1)."`
+}
+
+type listProvisioningRequestsHTTPOutput struct {
+	Body ListProvisioningRequestsResult
+}
+
+type reconcileProvisioningHTTPInput struct {
+	IdempotencyKey string `path:"idempotencyKey" doc:"Chave de idempotência da solicitação em provisioning_requests."`
+	Body           ReconcileProvisioningRequestBody
+}
+
+type reconcileProvisioningHTTPOutput struct {
+	Body ProvisionTenantResult
+}
+
+type updateTenantStatusHTTPInput struct {
+	TenantID string `path:"tenantId" doc:"UUID do tenant alvo."`
+	Body     UpdateTenantStatusRequest
+}
+
+type updateTenantStatusHTTPOutput struct {
+	Body TenantAdminSummary
+}
+
 // RegisterInternalRoutes registra as rotas /internal/v1/* no Huma v2 com Hidden: true para nunca expô-las no openapi.yaml público.
 func RegisterInternalRoutes(api huma.API, authMiddleware func(huma.Context, func(huma.Context)), useCase UseCase) {
 	var mws huma.Middlewares
@@ -151,6 +179,61 @@ func RegisterInternalRoutes(api huma.API, authMiddleware func(huma.Context, func
 
 		return &sendEmailHTTPOutput{Body: res}, nil
 	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "internal-list-provisioning-requests",
+		Method:      http.MethodGet,
+		Path:        "/internal/v1/provisioning-requests",
+		Hidden:      true,
+		Middlewares: mws,
+	}, func(ctx context.Context, input *listProvisioningRequestsHTTPInput) (*listProvisioningRequestsHTTPOutput, error) {
+		if useCase == nil {
+			return nil, serviceUnavailableProblem(ctx)
+		}
+		res, err := useCase.ListProvisioningRequests(ctx, operatorFromContext(ctx), input.Status, input.Limit, input.Page)
+		if err != nil {
+			return nil, mapProvisioningError(ctx, err)
+		}
+		return &listProvisioningRequestsHTTPOutput{Body: res}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "internal-reconcile-provisioning-request",
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/provisioning-requests/{idempotencyKey}/reconcile",
+		Hidden:      true,
+		Middlewares: mws,
+	}, func(ctx context.Context, input *reconcileProvisioningHTTPInput) (*reconcileProvisioningHTTPOutput, error) {
+		if useCase == nil {
+			return nil, serviceUnavailableProblem(ctx)
+		}
+		res, err := useCase.ReconcileProvisioningRequest(ctx, operatorFromContext(ctx), input.IdempotencyKey, input.Body.Reason)
+		if err != nil {
+			return nil, mapProvisioningError(ctx, err)
+		}
+		return &reconcileProvisioningHTTPOutput{Body: res}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "internal-update-tenant-status-fallback",
+		Method:      http.MethodPatch,
+		Path:        "/internal/v1/tenants/{tenantId}/status",
+		Hidden:      true,
+		Middlewares: mws,
+	}, func(ctx context.Context, input *updateTenantStatusHTTPInput) (*updateTenantStatusHTTPOutput, error) {
+		tenantID, parseErr := uuid.Parse(strings.TrimSpace(input.TenantID))
+		if parseErr != nil {
+			return nil, validationProblem(ctx, "tenantId", "Identificador tenantId deve ser um UUID válido.")
+		}
+		if useCase == nil {
+			return nil, serviceUnavailableProblem(ctx)
+		}
+		res, err := useCase.UpdateTenantStatus(ctx, operatorFromContext(ctx), tenantID, input.Body)
+		if err != nil {
+			return nil, mapProvisioningError(ctx, err)
+		}
+		return &updateTenantStatusHTTPOutput{Body: res}, nil
+	})
 }
 
 func operatorFromContext(ctx context.Context) OperatorContext {
@@ -203,12 +286,22 @@ func mapProvisioningError(ctx context.Context, err error) *platformhttp.ProblemD
 		)
 	}
 
-	if errors.Is(err, ErrTenantNotFound) {
+	if errors.Is(err, ErrEmailAlreadyInUseOtherTenant) {
+		return platformhttp.NewProblem(
+			http.StatusConflict,
+			"EMAIL_ALREADY_IN_USE_OTHER_TENANT",
+			"email-already-in-use-other-tenant",
+			"O e-mail ou identidade informada já está vinculada a outra clínica ativa.",
+			reqID,
+		)
+	}
+
+	if errors.Is(err, ErrTenantNotFound) || errors.Is(err, ErrProvisioningRequestNotFound) {
 		return platformhttp.NewProblem(
 			http.StatusNotFound,
 			"NOT_FOUND",
 			"not-found",
-			"Tenant não encontrado.",
+			"Recurso administrativo não encontrado.",
 			reqID,
 		)
 	}

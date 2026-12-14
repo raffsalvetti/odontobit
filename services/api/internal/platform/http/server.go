@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
 
 	platformauth "github.com/raffsalvetti/odontobit/services/api/internal/platform/auth"
@@ -26,7 +28,7 @@ const (
 	problemCT      = "application/problem+json"
 	headerReqID    = "X-Request-Id"
 	corsExposeHdrs = "ETag, X-Request-Id, Retry-After"
-	corsAllowHdrs  = "Authorization, Content-Type, X-Session-Id, X-Unit-Id, Idempotency-Key, If-Match, X-Request-Id"
+	corsAllowHdrs  = "Authorization, Content-Type, X-Session-Id, X-Unit-Id, Idempotency-Key, If-Match, X-Request-Id, x-goog-content-length-range"
 	corsAllowMeths = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
 )
 
@@ -222,6 +224,8 @@ func NewServer(opts ServerOptions) *Server {
 
 	router := chi.NewRouter()
 	router.Use(requestIDMiddleware)
+	router.Use(recovererMiddleware(logger))
+	router.Use(accessLogMiddleware(logger))
 	router.Use(corsMiddleware(opts.CORSAllowedOrigins))
 
 	router.NotFound(func(w http.ResponseWriter, r *http.Request) {
@@ -257,6 +261,7 @@ func NewServer(opts ServerOptions) *Server {
 
 	registerHealthRoutes(api, opts.Pinger, logger)
 	registerPublicLocalizationRoutes(api, opts, logger)
+	registerPublicLegalDocumentRoutes(api, opts)
 	registerAuthRoutes(api, opts, logger)
 	registerLegalAcceptanceRoutes(api, opts, logger)
 	registerInternalAuthAuditRoutes(api, opts, logger)
@@ -330,6 +335,123 @@ func requestIDMiddleware(next http.Handler) http.Handler {
 		ctx := context.WithValue(r.Context(), requestIDCtxKey{}, reqID)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+func recovererMiddleware(logger *slog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			reqID := RequestIDFromContext(r.Context())
+			defer func() {
+				if rec := recover(); rec != nil {
+					logger.Error("pânico recuperado no servidor HTTP",
+						slog.String("request_id", reqID),
+						slog.String("method", r.Method),
+						slog.String("path", r.URL.Path),
+						slog.String("panic", fmt.Sprint(rec)),
+					)
+					writeProblemJSON(w, logger, NewProblem(
+						http.StatusInternalServerError,
+						"INTERNAL_ERROR",
+						"internal-error",
+						"Erro interno inesperado ao processar a requisição.",
+						reqID,
+					))
+				}
+			}()
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func accessLogMiddleware(logger *slog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			start := time.Now()
+			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+			next.ServeHTTP(ww, r)
+
+			status := ww.Status()
+			if status == 0 {
+				status = http.StatusOK
+			}
+			logger.Info("http request",
+				slog.String("request_id", RequestIDFromContext(r.Context())),
+				slog.String("method", r.Method),
+				slog.String("path", r.URL.Path),
+				slog.Int("status", status),
+				slog.Int64("duration_ms", time.Since(start).Milliseconds()),
+			)
+		})
+	}
+}
+
+type publicLegalDocumentHTTPInput struct {
+	DocumentType string `path:"documentType" enum:"TERMS_OF_USE,DPA" doc:"Tipo do documento legal (TERMS_OF_USE ou DPA)."`
+	Version      string `path:"version" minLength:"1" doc:"Versão oficial do documento legal."`
+}
+
+type publicLegalDocumentHTTPOutput struct {
+	Body struct {
+		DocumentType    string `json:"document_type" doc:"Tipo do documento legal."`
+		DocumentVersion string `json:"document_version" doc:"Versão oficial do documento legal."`
+		DocumentSHA256  string `json:"document_sha256" doc:"Hash SHA-256 hexadecimal oficial do documento."`
+		Title           string `json:"title" doc:"Título legível do documento legal."`
+		ContentMarkdown string `json:"content_markdown" doc:"Conteúdo oficial em Markdown para exibição no gate de aceite."`
+	}
+}
+
+func registerPublicLegalDocumentRoutes(api huma.API, opts ServerOptions) {
+	huma.Register(api, huma.Operation{
+		OperationID: "get-public-legal-document",
+		Method:      http.MethodGet,
+		Path:        "/public/v1/legal/documents/{documentType}/{version}",
+		Summary:     "Consulta o texto versionado oficial de Termos de Uso ou DPA",
+		Description: "Retorna o conteúdo oficial e o hash SHA-256 correspondente aos documentos legais vigentes referenciados por LegalDocumentSpec.content_url.",
+		Tags:        []string{"Public"},
+	}, func(ctx context.Context, input *publicLegalDocumentHTTPInput) (*publicLegalDocumentHTTPOutput, error) {
+		docType := strings.ToUpper(strings.TrimSpace(input.DocumentType))
+		version := strings.TrimSpace(input.Version)
+
+		for _, spec := range opts.LegalDocuments.CurrentDocuments() {
+			if spec.DocumentType != docType || spec.DocumentVersion != version || spec.DocumentVersion == "" {
+				continue
+			}
+			out := &publicLegalDocumentHTTPOutput{}
+			out.Body.DocumentType = spec.DocumentType
+			out.Body.DocumentVersion = spec.DocumentVersion
+			out.Body.DocumentSHA256 = spec.DocumentSHA256
+			out.Body.Title, out.Body.ContentMarkdown = legalDocumentContent(spec.DocumentType, spec.DocumentVersion)
+			return out, nil
+		}
+
+		return nil, NewProblem(
+			http.StatusNotFound,
+			"NOT_FOUND",
+			"not-found",
+			"Documento legal ou versão solicitada não encontrada.",
+			RequestIDFromContext(ctx),
+		)
+	})
+}
+
+func legalDocumentContent(docType, version string) (title, body string) {
+	switch docType {
+	case platformauth.LegalDocDPA:
+		return "Acordo de Processamento de Dados (DPA) — OdontoBit " + version,
+			"# Acordo de Processamento de Dados (DPA — " + version + ")\n\n" +
+				"A Clínica atua como Controladora dos dados pessoais e sensíveis de saúde de seus pacientes e o OdontoBit atua como Operador.\n\n" +
+				"- Isolamento lógico estrito por tenant (`PostgreSQL RLS`).\n" +
+				"- Guarda médico-legal e imutabilidade de documentos conforme a legislação aplicável.\n" +
+				"- Acesso operacional SaaS estritamente restrito a metadados administrativos (sem acesso a prontuários, pacientes ou financeiro).\n" +
+				"- Garantia de portabilidade e exportação do acervo em caso de inadimplência (`READ_ONLY`) ou encerramento."
+	default:
+		return "Termos de Uso — OdontoBit " + version,
+			"# Termos de Uso — OdontoBit (" + version + ")\n\n" +
+				"Estes Termos regem o uso da plataforma OdontoBit pelo consultório ou clínica contratante.\n\n" +
+				"- O uso das funcionalidades clínicas e emissões de documentos é de responsabilidade exclusiva de profissionais habilitados.\n" +
+				"- A clínica é responsável pela gestão de acessos (RBAC), sigilo odontológico e veracidade dos dados cadastrais.\n" +
+				"- Em caso de inadimplência após período de carência, o acesso transita para modo somente leitura preservando consultas e exportações legais."
+	}
 }
 
 func corsMiddleware(allowedOrigins []string) func(http.Handler) http.Handler {

@@ -6,6 +6,7 @@ import "context"
 type Task struct {
 	Name           string
 	IdempotencyKey string
+	PathParams     map[string]string
 	Payload        []byte
 }
 
