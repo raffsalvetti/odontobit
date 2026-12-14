@@ -23,9 +23,9 @@
   - Tabelas de domínio de `tenants`/`users`/`roles` (entram na `03-US-01-01a`).
   - Pacotes de localização `CountryPack`/`MOD-LOC-BR` (entram na `02-US-01-06a`).
   - `cmd/admin-cli` e `dev-seed` completo (entram na `03-US-01-01a`).
-  - Pipeline de **CD/promoção** com execução automatizada de migrações em staging/produção (`US-01-05` CA 2 — diferido formalmente para **`US-01-05b` na Sprint 8**, mantendo custo zero de nuvem até a validação local do MVP).
-  - **Infraestrutura IaC no GCP** (perfis Piloto/Staging vs. Produção HA, backups AES-256 + PITR com RPO ≤ 15 min / RTO ≤ 2h) e **procedimento de restauração validado em staging** (`US-01-05` CAs 3–4 — diferidos formalmente para **`US-01-05b` na Sprint 8**).
-  - **Adaptador `Mailer` Resend** (API HTTP + Secret Manager + SPF/DKIM/DMARC) e **alertas operacionais ativos** de disponibilidade da API e falhas no subsistema de auditoria (`RN-AUD-003`, `US-01-05` CA 5 — diferidos formalmente para **`US-01-05b` na Sprint 8**).
+  - Pipeline de **CD/promoção** com execução automatizada de migrações em staging via Cloud Run Job (`US-01-05` CA 2 — diferido formalmente para **`US-01-05b` na Sprint 5**).
+  - **Infraestrutura IaC Produção HA no GCP** (backups AES-256 + PITR com RPO ≤ 15 min / RTO ≤ 2h), **procedimento de restauração validado em staging** e `offboarding-export` (`US-01-05` CAs 3–4 — diferidos formalmente para **`US-01-05c` na Sprint 8**).
+  - **Adaptador `Mailer` Resend** (API HTTP + Secret Manager + SPF/DKIM/DMARC — diferido para **`US-01-05b` na Sprint 5**) e **alertas operacionais ativos** de disponibilidade da API e falhas no subsistema de auditoria (`RN-AUD-003`, `US-01-05` CA 5 — diferidos formalmente para **`US-01-05c` na Sprint 8**).
 
 ---
 

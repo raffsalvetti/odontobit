@@ -66,23 +66,23 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
   3. Após *Finalizar/Assinar Evolução* (identificada com nome, licença profissional formatada pelo `CountryPack` — ex.: CRO no `MOD-LOC-BR` — e data/hora), o texto torna-se estritamente imutável; correções posteriores só podem ser feitas via **Adendo/Retificação** datado e identificado.
   4. Perfis sem permissão de acesso clínico (`RN-PER-003` / `RF-PER-005`) não visualizam evoluções nem endpoints da API.
 
-### `US-06-03` — Odontograma Gráfico Interativo (FDI Permanente e Decídua)
+### `US-06-03` — Odontograma Gráfico Interativo Genérico (Permanente, Decídua, Mista e Múltiplos Alvos Anatômicos)
 - **Prioridade:** `P1` | **Tamanho:** `G`
-- **História:** Como **Cirurgião-Dentista**, quero registrar achados clínicos, condições pré-existentes, procedimentos planejados e realizados diretamente em um odontograma gráfico interativo (dente e faces), para visualizar rapidamente o estado bucal do paciente.
+- **História:** Como **Cirurgião-Dentista**, quero registrar achados clínicos, condições pré-existentes, procedimentos planejados e realizados em um odontograma gráfico interativo genérico (suportando dentição permanente, decídua, mista e vinculação a múltiplos alvos anatômicos simultâneos), para visualizar rapidamente o estado bucal e orofacial do paciente.
 - **Rastreabilidade:** `RF-CLN-003`
 - **Critérios de Aceite:**
-  1. Exibe graficamente dentição permanente (FDI 11–48) e decídua (FDI 51–85), com seleção de dente inteiro, faces (M, D, O/I, V, L/P), raiz ou arcada.
-  2. Diferencia visualmente por cor/ícone: *Condição Pré-existente*, *Planejado* e *Realizado*, com histórico temporal das marcações.
-  3. Itens planejados no odontograma podem ser adicionados diretamente a um Plano de Tratamento/Orçamento.
+  1. Utiliza modelo genérico extensível (`odontogram_entries` + `odontogram_entry_targets`, `chart_kind`) sobre armazenamento canônico FDI ISO 3950 (`11–48` permanente, `51–85` decídua e modo **dentição mista** simultâneo, com conversão plugável via `CountryPack` para Universal/ADA e Palmer).
+  2. Permite selecionar e combinar **1..N alvos anatômicos na mesma anotação**: dente inteiro, faces (M, D, O/I, V, L/P com validação anatômica), raiz, **maxila**, **mandíbula**, **face**, **arcada superior**, **arcada inferior** (inclusive ambas juntas), quadrante ou boca toda.
+  3. Diferencia visualmente por cor/ícone (*Condição Pré-existente*, *Planejado* e *Realizado*) com histórico temporal imutável (`supersedes_entry_id`) e integração direta com planos de tratamento e evoluções clínicas.
 
-### `US-06-04` — Planos de Tratamento, Orçamentos e Ciclo de Aprovação
+### `US-06-04` — Planos de Tratamento, Orçamentos e Ciclo de Aprovação (Parcial e Aditivos)
 - **Prioridade:** `P1` | **Tamanho:** `M`
-- **História:** Como **Cirurgião-Dentista**, quero montar planos de tratamento/orçamentos vinculados ao odontograma, imprimir/enviar o PDF ao paciente e aprová-los (integrando automaticamente ao financeiro apenas quando `MOD-FIN` estiver ativo), para formalizar tratamentos com transparência.
+- **História:** Como **Cirurgião-Dentista**, quero montar planos de tratamento/orçamentos vinculados ao odontograma, imprimir/enviar o PDF ao paciente e aprová-los (integral ou parcialmente, com aditivos durante a execução, integrando ao financeiro apenas quando `MOD-FIN` estiver ativo), para formalizar tratamentos com transparência.
 - **Rastreabilidade:** `RF-CLN-006`, `RF-CLN-007`, `RN-MOD-001`, `RN-SRV-001`
 - **Critérios de Aceite:**
-  1. Permite adicionar procedimentos (da tabela `MOD-SERV` ou texto livre com valor manual se `MOD-SERV` desativado), dentes/faces, descontos (respeitando alçada/preço mínimo), validade e condições de pagamento.
-  2. Controla status (`Rascunho`, `Apresentado`, `Aprovado`, `Reprovado`, `Expirado`, `Em Execução`, `Concluído`) e gera PDF padronizado com logomarca da clínica.
-  3. Ao marcar como `Aprovado`: **se `MOD-FIN` estiver ativo**, oferece geração automática das contas a receber; **se `MOD-FIN` estiver desativado**, conclui a aprovação apenas no escopo clínico sem erros nem telas financeiras.
+  1. Permite adicionar procedimentos (da tabela `MOD-SERV` ou texto livre com valor manual se `MOD-SERV` desativado), alvos anatômicos, descontos (respeitando alçada/preço mínimo em *minor units*), validade e condições de pagamento.
+  2. Controla status do plano (`Rascunho`, `Apresentado`, `Aprovado`, `Reprovado`, `Expirado`, `Em Execução`, `Concluído`) e status individual por item (`PROPOSED`/`APPROVED`/`IN_PROGRESS`/`COMPLETED`/`CANCELLED`), suportando aprovação parcial, aditivos e geração de PDF padronizado.
+  3. Ao aprovar: **se `MOD-FIN` estiver ativo**, oferece geração automática das contas a receber com alocação por `treatment_plan_item_id`; **se `MOD-FIN` estiver desativado**, conclui a aprovação apenas no escopo clínico sem erros nem telas financeiras.
 
 ---
 
@@ -108,8 +108,8 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
 - **História:** Como **Cirurgião-Dentista**, quero emitir receitas de controle especial e antimicrobianos formatadas conforme a regulamentação sanitária do meu pacote de país (no Brasil, 2 vias ANVISA via `MOD-LOC-BR`), para evitar recusas em farmácias e garantir conformidade sanitária.
 - **Rastreabilidade:** `RF-DOC-002`, `RN-DOC-001`, `RN-DOC-003`, `RN-LOC-002`
 - **Critérios de Aceite:**
-  1. Habilitado quando o `CountryPack` ativo implementar `ControlledPrescriptionProvider` (no `MOD-LOC-BR`: gera automaticamente **1ª Via — Retenção na Farmácia** e **2ª Via — Orientação ao Paciente** conforme Portaria 344/98 e RDC de antimicrobianos); quando o país ativo não suportar esse layout (ex.: `GENERIC`), a opção é ocultada na UI e a rota específica retorna `403 MODULE_DISABLED` (`RN-LOC-002`).
-  2. Inclui campos obrigatórios de identificação do emitente, endereço completo do paciente, validade da receita e quadros de identificação do comprador e do fornecedor.
+  1. Habilitado quando o `CountryPack` ativo implementar `ControlledPrescriptionProvider` (no `MOD-LOC-BR`: gera automaticamente **1ª Via — Retenção na Farmácia** e **2ª Via — Orientação ao Paciente** conforme Portaria 344/98, RDC 471/2021 e RDC 873/2024); quando o país ativo não suportar esse layout (ex.: `GENERIC`), a opção é ocultada na UI e a rota específica retorna `403 MODULE_DISABLED` (`RN-LOC-002`).
+  2. Inclui campos obrigatórios de identificação do emitente, endereço completo do paciente, validade da receita e quadros de identificação do comprador e do fornecedor; **enquanto sem assinatura qualificada ICP-Brasil (`RF-DOC-008`)/SNCR**, bloqueia envio digital direto e assinatura PNG, estampa aviso obrigatório de impressão em 2 vias com assinatura e carimbo manuscritos e oferece campo opcional `external_prescription_ref` (talonário/SNCR/`prescricao.cfo.org.br`).
   3. Aplica a mesma verificação de alergias (`RN-DOC-003`) e restrição de licença profissional ativa (`RN-DOC-001`).
 
 ### `US-07-03` — Emissão de Atestados Odontológicos com Controle Ético de CID-10
@@ -131,22 +131,23 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
   3. Mantém status do pedido (`Solicitado`, `Resultado Anexado`, `Avaliado`) com atalho para anexar o exame recebido na ficha do paciente.
   4. Emissão restrita a Cirurgião-Dentista com registro/licença profissional ativa (`RN-DOC-001`).
 
-### `US-07-05` — Declarações, Templates com Variáveis, Formatos de Impressão e Histórico Imutável
+### `US-07-05` — Infraestrutura de PDF Imutável, Declarações, TCLE Básico, Templates e Verificação QR Code
 - **Prioridade:** `P1` | **Tamanho:** `M`
-- **História:** Como **Dentista ou Recepcionista**, quero emitir declarações de comparecimento e declarações genéricas a partir de modelos com variáveis dinâmicas, imprimir nos formatos de papel do meu país (ou papel timbrado) e consultar o histórico imutável de todos os documentos emitidos, para padronizar a comunicação clínica e administrativa.
+- **Entrega faseada:** **`US-07-05a` (abertura da Sprint 6)** entrega a infraestrutura base de renderização server-side (`internal/platform/pdf.Renderer`), `clinical_documents`, `document_verifications`/`document_verification_events`, layouts (`A4`/`A5`/`Letter`/`Half-Letter`/`Letterhead`) e QR Code (consumidos por `US-06-04`, `US-07-01` e `US-07-02`); **`US-07-05b` (Sprint 7)** entrega declarações de comparecimento/genéricas, **TCLE básico (`doc_type = TCLE`)** e editor de templates com variáveis.
+- **História:** Como **Dentista ou Recepcionista**, quero contar com geração confiável de PDFs imutáveis com QR Code e emitir declarações e TCLE básico a partir de modelos com variáveis dinâmicas nos formatos de papel do meu país, para padronizar a documentação clínica e administrativa.
 - **Rastreabilidade:** `RF-DOC-005`, `RF-DOC-006`, `RF-DOC-007`, `RF-DOC-009`, `RN-DOC-001`, `RN-CLI-001`, `RN-LOC-006`
 - **Critérios de Aceite:**
-  1. Declaração de comparecimento preenche automaticamente paciente (ou acompanhante) e horários de entrada/saída a partir do check-in/checkout da agenda; recepcionistas com permissão RBAC podem emiti-la.
-  2. Permite criar/editar templates de declarações genéricas, encaminhamentos e orientações pós-operatórias com variáveis canônicas agnósticas (`{{paciente.nome}}`, `{{paciente.documento}}`, `{{clinica.nome}}`, `{{dentista.registro_profissional}}`, etc.).
-  3. Suporta impressão/PDF nos formatos de `SupportedPaperSizes()` do `CountryPack` ativo (**A4**, **A5**, **US Letter**, **Half-Letter** ou **papel timbrado físico** sem cabeçalho), gerando QR Code de verificação de autenticidade e opção de compartilhamento do PDF.
-  4. Todo documento emitido fica arquivado em snapshot/PDF imutável no bucket legal WORM (retenção via `CompliancePolicy.RetentionYears`), com reimpressões marcadas como *2ª via* e preservação dos dados da clínica da data de emissão (`RN-CLI-001`).
+  1. *(Sprint 7 — `US-07-05b`)* Declaração de comparecimento preenche automaticamente paciente (ou acompanhante) e horários de entrada/saída a partir do check-in/checkout da agenda; recepcionistas com permissão RBAC podem emiti-la.
+  2. *(Sprint 7 — `US-07-05b`)* Permite criar/editar templates de declarações genéricas, encaminhamentos, orientações pós-operatórias e **TCLE básico** (`doc_type = TCLE`, com suporte a arquivamento de cópia assinada em papel no prontuário) usando variáveis canônicas agnósticas (`{{paciente.nome}}`, `{{paciente.documento}}`, `{{clinica.nome}}`, `{{dentista.registro_profissional}}`, etc.).
+  3. *(Sprint 6 — `US-07-05a`)* Suporta impressão/PDF nos formatos de `SupportedPaperSizes()` do `CountryPack` ativo (**A4**, **A5**, **US Letter**, **Half-Letter** ou **papel timbrado físico** sem cabeçalho), gerando QR Code de verificação de autenticidade (`GET /public/v1/documents/verify/{code}` via função `SECURITY DEFINER`, respeitando restrições de envio digital de `RF-DOC-002`).
+  4. *(Sprint 6 — `US-07-05a`)* Todo documento emitido segue ordem segura *commit DB (`PENDING_ARCHIVE`) → upload GCS WORM → `ARCHIVED`* (retenção via `CompliancePolicy.RetentionYears`), registra `DOCUMENT_DOWNLOAD` em auditoria, marca reimpressões como *2ª via* e preserva os dados da clínica da data de emissão (`RN-CLI-001`).
 
 ---
 
 ## `EP-08` — Gestão Financeira Básica e Livro Caixa
 
 - **Módulo:** `MOD-FIN` *(Opcional — Ativável/Desativável no MVP)*
-- **Release:** MVP (Release 1 — Sprints 7 e 8)
+- **Release:** MVP (Release 1 — Sprint 7)
 - **Dependências:** `EP-01`, `EP-02` *(integração opcional com `EP-03`, `EP-04` e `EP-06`)*
 - **Objetivo:** Entregar controle financeiro essencial (contas a pagar/receber, controle de pagamentos de pacientes, recibos e livro caixa) — e provar em produção que o módulo pode ser desativado sem nenhum impacto nos demais módulos. *(A extensão **Carnê-Leão Web / DMED** entra na Release 2 — `EP-12`, comercializada como inclusa no plano `Essencial` e add-on no plano `Individual`.)*
 - **Requisitos cobertos:** `RF-FIN-001`, `RF-FIN-002`, `RF-FIN-003`, `RF-FIN-005`, `RF-FIN-006` *(sem gateway/MDR automático)*, `RF-FIN-007`, `RF-FIN-008`, `RF-FIN-009`.
@@ -166,8 +167,8 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
 - **Critérios de Aceite:**
   1. Permite criar lançamentos à vista ou parcelados na moeda efetiva da unidade (manuais ou gerados a partir de orçamento aprovado no `MOD-CLIN`), informando pagador e beneficiário (com validação documental segundo `CountryPack` — ex.: CPF no `MOD-LOC-BR`).
   2. Registra recebimentos nos meios universais e nos meios específicos expostos por `SupportedPaymentMethods()` do `CountryPack` ativo (ex.: PIX e Boleto no `MOD-LOC-BR`) ou pagamento misto, exigindo mesma moeda entre pagamento e conta.
-  3. Gera e imprime **Recibo Odontológico** numerado nos formatos de papel do `CountryPack` contendo `tax_id` e licença formatada da clínica/dentista, documentos do pagador e beneficiário, descrição e valor na moeda do pagamento (com valor por extenso quando `AmountSpeller` disponível).
-  4. Estorno ou exclusão de lançamento liquidado exige permissão específica + justificativa obrigatória, ficando registrado em auditoria.
+  3. Gera e imprime **Recibo / Comprovante Odontológico** numerado nos formatos de papel do `CountryPack` contendo `tax_id` e licença formatada da clínica/dentista, documentos do pagador e beneficiário, descrição e valor em *minor units* na moeda do pagamento (com valor por extenso quando `AmountSpeller` disponível); no `MOD-LOC-BR` para profissional PF, estampa aviso obrigatório de que se trata de **comprovante interno não-fiscal perante o Receita Saúde (IN RFB 2.240/2024)** e controla `fiscal_receipt_status`/`fiscal_receipt_ref` por parcela quitada.
+  4. Estorno contábil de pagamento liquidado exige permissão específica + justificativa obrigatória, gera **contra-lançamento negativo `REVERSAL` na data do estorno** (sem alterar saldos de dias já fechados), grava evento `REVOKED` em `document_verification_events` (atualizando o status do QR Code) e registra auditoria.
 
 ### `US-08-03` — Contas a Pagar e Despesas Recorrentes
 - **Prioridade:** `P1` | **Tamanho:** `P`

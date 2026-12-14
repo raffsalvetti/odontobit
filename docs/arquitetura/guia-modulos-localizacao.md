@@ -111,8 +111,9 @@ Recursos avançados ou com I/O ficam em interfaces opcionais separadas. No MVP, 
 
 - **Sprint 1 (`US-01-06`, `US-02-01a`):** `CountryPack` núcleo (puro/sem I/O, incluindo `ValidateClinicMetadata`) + `GENERIC` + `MOD-LOC-BR` base + `PASSPORT`/`FOREIGN_ID` + lookup `ISO 4217`.
 - **Sprint 2 (`US-02-01b`, `US-02-03`):** `PostalLookupProvider` (`US-02-01b`, exposto em `GET /api/v1/localization/postal-lookup`) + `MetadataSchemaValidator` (`US-02-03` para `dentist_profiles`, estendido depois para `service_items` em `EP-05` e `chart_of_accounts` em `EP-08`).
-- **Sprint 7 (`EP-07`):** `ControlledPrescriptionProvider` (2 vias ANVISA).
-- **Sprints 7–8 (`EP-08`):** `TaxExportProvider` (`br-carne-leao`) + `AmountSpeller` (valor por extenso em recibos).
+- **Sprint 6 (`EP-06`, `EP-07`):** `DentalNotationProvider` (conversão determinística do FDI canônico para Universal/ADA e Palmer no odontograma genérico) + `ControlledPrescriptionProvider` (2 vias ANVISA com bloqueio digital/PNG sem ICP-Brasil).
+- **Sprint 7 (`EP-08`):** `AmountSpeller` (valor por extenso em recibos/comprovantes + aviso Receita Saúde PF no `MOD-LOC-BR`).
+- **Release 2 (`EP-12` — `US-12-04`):** `TaxExportProvider` (`br-carne-leao` despesas dedutíveis + painel de conciliação Receita Saúde e `br-dmed`).
 
 ```go
 // 1. Consulta externa/local de código postal (ex.: CEP/IBGE no Brasil)
@@ -204,9 +205,21 @@ Para manter tipagem forte de ponta a ponta no `swagger_parser` + `Freezed` (`ADR
     "district_visible": true
   },
   "extra_clinic_fields": [
-    { "key": "cnes", "type": "string", "label_key": "loc.br.clinic.cnes", "fallback_label": "CNES", "required": false },
-    { "key": "cro_cl", "type": "string", "label_key": "loc.br.clinic.cro_cl", "fallback_label": "CRO-CL / EPAO", "required": false },
-    { "key": "tax_regime", "type": "enum", "label_key": "loc.br.clinic.tax_regime", "fallback_label": "Regime Tributário", "options": ["SIMPLES_NACIONAL", "LUCRO_PRESUMIDO", "LUCRO_REAL", "AUTONOMO_PF"], "required": false }
+    { "key": "cnes", "type": "string", "label_key": "loc.br.clinic.cnes", "fallback_label": "CNES", "mask": "#######", "pattern": "^\\d{7}$", "max_length": 7, "required": false },
+    { "key": "cro_cl", "type": "string", "label_key": "loc.br.clinic.cro_cl", "fallback_label": "CRO-CL / EPAO", "max_length": 32, "required": false },
+    {
+      "key": "tax_regime",
+      "type": "enum",
+      "label_key": "loc.br.clinic.tax_regime",
+      "fallback_label": "Regime Tributário",
+      "options": [
+        { "value": "SIMPLES_NACIONAL", "label_key": "loc.br.tax_regime.simples_nacional", "fallback_label": "Simples Nacional" },
+        { "value": "LUCRO_PRESUMIDO", "label_key": "loc.br.tax_regime.lucro_presumido", "fallback_label": "Lucro Presumido" },
+        { "value": "LUCRO_REAL", "label_key": "loc.br.tax_regime.lucro_real", "fallback_label": "Lucro Real" },
+        { "value": "AUTONOMO_PF", "label_key": "loc.br.tax_regime.autonomo_pf", "fallback_label": "Autônomo (PF)" }
+      ],
+      "required": false
+    }
   ],
   "payment_methods": [
     { "code": "CASH", "label_key": "fin.payment.cash", "fallback_label": "Dinheiro" },
