@@ -1,3 +1,0 @@
-enum ScreenType {
-  dashboard,
-}

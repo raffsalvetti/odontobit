@@ -1,11 +1,11 @@
 {
-    "name": "odontobit",
-    "short_name": "odontobit",
+    "name": "OdontoBit Manager",
+    "short_name": "OdontoBit",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F8FAFC",
+    "theme_color": "#0B6E99",
+    "description": "OdontoBit — Gestão modular de consultórios e clínicas odontológicas.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

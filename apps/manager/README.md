@@ -1,16 +1,26 @@
-# odontobit
+# OdontoBit Manager (`apps/manager`)
 
-A new Flutter project.
+Aplicação principal de gestão odontológica do **OdontoBit** (Flutter Web no MVP via Firebase Hosting — `ADR-0006`, estruturada de forma modular *feature-first* para futura portabilidade Desktop/Mobile).
 
-## Getting Started
+## Execução local (alinhada ao `services/api`)
 
-This project is a starting point for a Flutter application.
+A partir da raiz do monorepo, após subir o backend (`make up && make db-migrate && make dev-seed && make api-run`):
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+make web-run
+```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+O comando inicia o Flutter Web em `http://localhost:3000` (porta fixa compatível com `CORS_ALLOWED_ORIGINS` e links de convite/redefinição de senha do Firebase Auth Emulator).
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Verificação obrigatória
+
+A partir de `apps/manager/`:
+
+```bash
+flutter pub get
+dart format --output=none --set-exit-if-changed .
+flutter analyze --fatal-infos
+flutter test
+```
+
+Consulte [apps/manager/AGENTS.md](AGENTS.md) e [ADR-0006](../../docs/adr/0006-frontend-flutter-web-modular-riverpod-gorouter.md) para regras arquiteturais completas.

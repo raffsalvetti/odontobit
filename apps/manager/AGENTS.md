@@ -18,7 +18,7 @@ Antes de criar telas, providers ou integrações com a API, consulte:
 
 - **Plataforma oficial no MVP:** **Flutter Web** publicado no Firebase Hosting (`ADR-0006`), com layout responsivo de `360px` até monitores widescreen (`RNF-USA-001`).
 - **Portabilidade futura (Desktop/Mobile):** mantenha `core/` e `features/` livres de acoplamento direto a `dart:html` (use abstrações em `core/` para storage/download) para habilitar Flutter Desktop na Release 4 (`MOD-PER`) e Mobile sem reescrita.
-- **Código legado:** os diretórios flat iniciais (`lib/models`, `lib/pages`, `lib/screens`, `lib/services`, `lib/widgets`) são de um protótipo anterior. **Não** adicione novas funcionalidades do MVP nessas pastas — construa na estrutura modular abaixo e remova o legado progressivamente conforme os épicos avançarem.
+- **Código legado removido (Onda 0):** o protótipo flat anterior (`lib/models`, `lib/pages`, `lib/screens`, `lib/services`, `lib/widgets`) foi removido; construa 100% do MVP na estrutura *feature-first* abaixo com `flutter analyze --fatal-infos` obrigatório em todo o pacote.
 
 ## 3. Estrutura *Feature-First* Espelhando `MOD-*`
 
@@ -47,11 +47,12 @@ apps/manager/lib/
 2. **Consumo de API e Cliente OpenAPI:**
    - Consuma exclusivamente o cliente tipado (`Retrofit` + `Dio` + `Freezed`) em `lib/generated/`, gerado diretamente de `docs/api/openapi.yaml` (OpenAPI 3.1) via `swagger_parser` + `build_runner` (`ADR-0006`).
    - **Nunca** edite arquivos dentro de `lib/generated/` manualmente; se o contrato mudou, atualize primeiro o Huma v2 no `services/api/`, regenere `docs/api/openapi.yaml` e só então regenere o client Dart.
-   - O interceptor Dio deve anexar `Authorization: Bearer <idToken>`, `X-Session-Id`, `X-Unit-Id` e `If-Match` (a partir de `version`/`ETag` nas mutações versionadas), gerar `Idempotency-Key` (UUID) em operações críticas (pagamentos e emissão de documentos) e tratar erros RFC 9457 (`401 AUTH_TOKEN_INVALID`/`SESSION_REVOKED` → login; `403 PASSWORD_EXPIRED` → tela de troca de senha; `403 LEGAL_ACCEPTANCE_REQUIRED` → modal bloqueante de aceite de Termos/DPA; `403 PLAN_LIMIT_EXCEEDED` → aviso de cota/upgrade; `403 MODULE_DISABLED` → recarregar entitlements e redirecionar; `403 TENANT_READ_ONLY` → atualizar `sessionBootstrapProvider` para modo somente leitura; `403 TENANT_SUSPENDED` → tela de assinatura suspensa; `412 CONCURRENT_MODIFICATION` → avisar conflito e recarregar registro; `429 RATE_LIMIT_EXCEEDED` → respeitar `Retry-After`).
+   - O interceptor Dio deve anexar `Authorization: Bearer <idToken>`, `X-Session-Id`, `X-Unit-Id` (enquanto `If-Match` é passado como parâmetro explícito `@Header('If-Match')` formatado via `formatEtag(version)` nas mutações versionadas, sem duplicar no interceptor), gerar `Idempotency-Key` (UUID) em operações críticas (pagamentos e emissão de documentos) e tratar erros RFC 9457 (`401 AUTH_TOKEN_INVALID` → 1 retry automático com `getIdToken(true)` antes de redirecionar ao login; `401 SESSION_REVOKED` → login; `403 PASSWORD_EXPIRED` → tela de troca de senha; `403 LEGAL_ACCEPTANCE_REQUIRED` → modal bloqueante de aceite de Termos/DPA exibindo o conteúdo de `LegalDocumentSpec.content_url`; `403 PLAN_LIMIT_EXCEEDED` → aviso de cota/upgrade; `403 MODULE_DISABLED` → recarregar entitlements e redirecionar; `403 TENANT_READ_ONLY` → atualizar `sessionBootstrapProvider` para modo somente leitura; `403 TENANT_SUSPENDED` → tela de assinatura suspensa; `412 CONCURRENT_MODIFICATION` → avisar conflito e recarregar registro; `429 RATE_LIMIT_EXCEEDED` → respeitar `Retry-After`).
+   - **Sessão em PC compartilhado e fuso IANA (`ADR-0006`):** configure `Persistence.SESSION` no Firebase Auth Web (fechar navegador encerra credenciais), armazene `X-Session-Id` em `sessionStorage`, monitore `visibilitychange` para expiração por inatividade e encapsule datas/horários da clínica via pacote `timezone` (`ClinicClock` alimentado por `SessionBootstrap.timezone`).
    - Nunca valide segurança/RBAC ou cálculos fiscais definitivos apenas no cliente; o backend é a autoridade.
 
 3. **Storage, PDFs, LGPD, Formatação e Resiliência Local:**
-   - Uploads/downloads de anexos e PDFs oficiais ocorrem via **Signed URLs** obtidas do backend (`ADR-0005`, com fluxo em 2 fases para uploads). Não gere receitas, atestados ou recibos oficiais localmente no browser.
+   - Uploads/downloads de anexos e PDFs oficiais ocorrem via **Signed URLs** obtidas do backend (`ADR-0005`, com fluxo em 2 fases para uploads e envio de `required_headers`, incluindo `x-goog-content-length-range`). Não gere receitas, atestados ou recibos oficiais localmente no browser; exiba PDFs em visualizador/modal in-app via `Blob` (fetch autenticado) sem depender de `window.open` pós-`await`. Envolva o shell principal em `SelectionArea` para permitir cópia rápida na recepção (`RNF-USA-002`).
    - **Seleção de arquivos e pickers nativos (`ADR-0006`):** use exclusivamente o plugin oficial **`file_selector`** operando sobre **`XFile`** (`readAsBytes()` / `openRead()`) — **nunca** use `File(path)` de `dart:io` — enviando stream/bytes direto para a Signed URL com validação de tipo/tamanho no cliente (UX) e no servidor (segurança); logomarcas aceitam apenas `PNG` e `JPEG` até `2 MiB` (sem `SVG`). Para seleção de data, hora e calendário em formulários, use os **pickers nativos do Material** (`showDatePicker`, `showTimePicker`, `CalendarDatePicker`) parametrizados pelo `locale` ativo.
    - **Proibido** usar `print()` ou logar dados de pacientes/prontuários/tokens no console do navegador (`avoid_print: error` em `analysis_options.yaml`).
    - Rascunhos locais (`RNF-DIS-002` — evolução clínica/formulários longos) **não** devem ser salvos em texto claro no `IndexedDB`/`localStorage`: use `sessionStorage` (ou cifragem WebCrypto efêmera com TTL curto), segregados por `tenant_id + user_id` e apagados imediatamente no logout, fechamento da aba ou bloqueio por inatividade (`RF-CLI-007`).
@@ -68,8 +69,6 @@ Execute a partir de `apps/manager/` sempre que alterar código Dart:
 
 ```bash
 dart format --output=none --set-exit-if-changed .
-flutter analyze
+flutter analyze --fatal-infos
 flutter test
 ```
-
-> **Código novo sem avisos:** todo código criado nas pastas modulares (`lib/app/`, `lib/core/`, `lib/features/`) deve passar limpo também em `flutter analyze --fatal-infos <diretórios_modulares>`, mantendo `flutter analyze` global compatível apenas enquanto o protótipo legado estiver sendo removido.
