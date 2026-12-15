@@ -9,7 +9,7 @@ Este documento define o setup padrão de desenvolvimento local do monorepo **Odo
 | Serviço em Produção (`ADR-0001`..`0009`) | Equivalente Local (`docker-compose.yml`) | Como o `services/api/` se conecta |
 | :--- | :--- | :--- |
 | **Cloud SQL (PostgreSQL 16 + RLS + 3 roles)** | Container `postgres:16-alpine` com script `initdb` criando `odontobit_migrator`, `odontobit_app` (`NOSUPERUSER NOBYPASSRLS`) e `odontobit_provisioner`, além das extensões `pg_trgm` e `btree_gist` | `DATABASE_URL_APP`, `DATABASE_URL_MIGRATOR` e `DATABASE_URL_PROVISIONER` em `.env.local` |
-| **Identity Platform / Firebase Auth** | **Firebase Auth Emulator** (`firebase-tools` em container ou local na porta `9099`) | Variável `FIREBASE_AUTH_EMULATOR_HOST=localhost:9099` (suportada nativamente pelo Firebase Admin SDK em Go e por `useAuthEmulator` no Flutter Web) |
+| **Identity Platform / Firebase Auth** | **Firebase Auth Emulator** (`firebase-tools` em container na porta `9099` com **volume persistente `--import`/`--export-on-exit`** sincronizado ao ciclo de vida do volume PostgreSQL) | Variável `FIREBASE_AUTH_EMULATOR_HOST=localhost:9099` (suportada nativamente pelo Firebase Admin SDK em Go e por `useAuthEmulator` no Flutter Web) |
 | **Cloud Storage (GCS) + Signed URLs V4** | Adaptador `internal/platform/storage/local` (armazenando em volume local `./.local-data/storage/` com buckets `app/` e `legal/`, expondo rotas dev-only `/dev/storage/*` montadas diretamente no roteador `chi` — fora do Huma v2 para nunca vazar para `docs/api/openapi.yaml` nem afetar `cmd/openapi-gen --check` — assinadas por HMAC-SHA256 + CORS liberado para `localhost`) | `STORAGE_DRIVER=local` + `LOCAL_STORAGE_SIGNING_SECRET` (ativo **somente** quando `APP_ENV=local`) |
 | **Cloud Tasks** | Adaptador `internal/platform/tasks/inline` implementando `TaskEnqueuer` (despacha tarefas assíncronas em goroutine com retentativa controlada para os handlers locais) | `TASKS_DRIVER=inline` |
 | **Resend (`Mailer` transacional)** | **Mailpit** (`axllent/mailpit`: SMTP `localhost:1025`, interface web `http://localhost:8025`) | `MAILER_DRIVER=smtp`, `SMTP_HOST=localhost`, `SMTP_PORT=1025` |
@@ -45,8 +45,9 @@ Este documento define o setup padrão de desenvolvimento local do monorepo **Odo
    # Executa: admin-cli tenants provision --country BR --locale pt-BR --currency BRL --send-invite ...
    # Link de convite aparece imediatamente em http://localhost:8025 (Mailpit)
 
-5. Subir o Flutter Web apontando para API local e Auth Emulator:
+5. Subir o Flutter Web apontando para API local e Auth Emulator na porta fixa 3000:
    make web-run
+   # Executa: flutter run -d chrome --web-port=3000 com --dart-define (CORS liberado para http://localhost:3000)
 ```
 
 ---

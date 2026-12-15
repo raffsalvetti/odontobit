@@ -46,8 +46,8 @@
 - **Não entra nesta fatia:**
   - Novas tabelas ou migrations PostgreSQL (reutiliza integralmente o schema de `00002_core_multi_tenant_foundation.sql` entregue na `03-US-01-01a`).
   - Troca de senha autenticada (`PUT /api/v1/auth/password`) e gate `PASSWORD_EXPIRED` (entregues em `04-US-02-04a` e `06-US-01-03a`).
-  - Ativação de convite de usuário `INVITED`, reenvio administrativo de convite (`POST /api/v1/users/{id}/resend-invite`) e tela de consulta de `audit_logs` (entram na Sprint 2 — `US-02-03` e `US-02-06`; nota de fronteira: convites `INVITED` não reutilizam `/auth/reset-password`, pois este fluxo é estrito a usuários `ACTIVE`).
-  - Adaptador `Mailer` de produção Resend com Secret Manager e SPF/DKIM/DMARC (diferido formalmente para `US-01-05b` na Sprint 8).
+  - Ativação de convite de usuário `INVITED` via endpoint dedicado `POST /public/v1/auth/invite/confirm` (respeitando `tenants.password_policy_json` via `/auth/activate-invite`, sem reutilizar `/auth/reset-password`, que é estrito a usuários `ACTIVE`), reenvio administrativo de convite (`POST /api/v1/users/{id}/resend-invite`) e tela de consulta de `audit_logs` (UI de gestão de equipe e logs entram na Sprint 2 — `US-02-03` e `US-02-06`).
+  - Adaptador `Mailer` de produção Resend com Secret Manager e SPF/DKIM/DMARC (diferido formalmente para `US-01-05b` na Sprint 5).
 
 ---
 

@@ -101,11 +101,12 @@ Para eliminar o viés de autoconfirmação quando um único agente escreve códi
 
 | Sprint | Foco Principal | Épicos | Status |
 | :---: | :--- | :---: | :---: |
-| [Sprint 1](sprint-01/README.md) | Fundação Multi-Tenant, Ambiente Local, `CountryPack`, Auth/Gates, Recuperação de Senha, Entitlements, Shell Modular e Clínica | `EP-01`, `EP-02` | Em execução (9/9 fatias detalhadas) |
-| Sprint 2 | Clínica Completa (Lookup Postal + Recorte/Redimensionamento de Logomarca `US-02-01b`, Jornada/Salas), Ocultação de Módulos, Usuários/Convites (`MetadataSchemaValidator`), RBAC/Sigilo, Log de Acessos e Sessões | `EP-01`, `EP-02` | A detalhar (*Just-in-Time*) |
-| Sprint 3 | Pacientes (Ficha 360°, Alertas, LGPD, Anexos, Exportação) e Catálogo de Serviços/Preços (`procedure_reference_catalog`) | `EP-03`, `EP-05` | A detalhar (*Just-in-Time*) |
-| Sprint 4 | Escalas, Bloqueios, Calendário Individual/Global Lado a Lado, Conflitos e Marcação Rápida | `EP-04` | A detalhar (*Just-in-Time*) |
-| Sprint 5 | Ciclo da Consulta, Sala de Espera, Checkout Adaptativo e Prontuário Parte 1 (Anamnese e Evolução Imutável) | `EP-04`, `EP-06` | A detalhar (*Just-in-Time*) |
-| Sprint 6 | Odontograma FDI, Planos/Orçamentos e Documentos Clínicos Parte 1 (Receituário Simples e Controle Especial) | `EP-06`, `EP-07` | A detalhar (*Just-in-Time*) |
-| Sprint 7 | Documentos Clínicos Parte 2 (Atestados, Exames, Declarações) e Financeiro Básico (Contas, Receber/Pagar e Recibo) | `EP-07`, `EP-08` | A detalhar (*Just-in-Time*) |
-| Sprint 8 | Livro Caixa, Carnê-Leão (`MOD-LOC-BR`), Dashboard/Relatórios Essenciais, Implantação Staging/Piloto (`US-01-05b`) e Hardening Modular | `EP-01` (`US-01-05b`), `EP-08`, `EP-09` | A detalhar (*Just-in-Time*) |
+| [Sprint 1](sprint-01/README.md) | Fundação Multi-Tenant, Ambiente Local, `CountryPack`, Auth/Gates, Recuperação de Senha, Entitlements, Shell Modular e Clínica Base | `EP-01`, `EP-02` | Em execução (9/9 fatias detalhadas) |
+| Sprint 2 | Operação da Clínica (Jornada/Salas), Ocultação de Módulos, Usuários/Convites (`MetadataSchemaValidator`), RBAC/Sigilo, Log de Acessos e Sessões | `EP-01`, `EP-02` | A detalhar (*Just-in-Time*) |
+| Sprint 3 | Clínica (`US-02-01b` Lookup Postal + Crop de Logo), Pacientes (Ficha 360°, Menores Art. 14, Mesclagem `RF-PAC-005`, Alertas, Anexos, Exportação `patient_bundle.json`) e Catálogo de Serviços (`procedure_reference_catalog`) | `EP-02`, `EP-03`, `EP-05` | A detalhar (*Just-in-Time*) |
+| Sprint 4 | Escalas, Bloqueios Materializados (`EXCLUDE USING gist`), Calendário Individual/Global Lado a Lado, Conflitos e Marcação Rápida | `EP-04` | A detalhar (*Just-in-Time*) |
+| Sprint 5 | Staging Mínimo GCP (`US-01-05b`), Ciclo da Consulta (com Reversão de `EmAtendimento`), Sala de Espera, Checkout Adaptativo e Prontuário Parte 1 (Anamnese e Evolução Imutável) | `EP-01` (`US-01-05b`), `EP-04`, `EP-06` | A detalhar (*Just-in-Time*) |
+| Sprint 6 | Infraestrutura Base de PDF (`US-07-05a`), Odontograma Genérico Multi-Notação/Multi-Alvo, Planos/Orçamentos (Aprovação Parcial/Aditivos) e Receituário Simples + 2 Vias ANVISA | `EP-06`, `EP-07` | A detalhar (*Just-in-Time*) |
+| Sprint 7 | Documentos Clínicos Parte 2 (Atestados, Exames, Declarações, TCLE Básico `US-07-05b`) e Financeiro Básico Completo (`BIGINT` minor units, Contas, Receber/Pagar, Comprovante/Receita Saúde PF, Estorno Contábil + Revogação QR e Livro Caixa) | `EP-07`, `EP-08` | A detalhar (*Just-in-Time*) |
+| Sprint 8 | Dashboard/Relatórios Essenciais, Hardening Produção HA/PITR/Alertas + `offboarding-export` (`US-01-05c`) e Hardening Modular E2E | `EP-01` (`US-01-05c`), `EP-09` | A detalhar (*Just-in-Time*) |
+| R1.5 Comercial | Lançamento Comercial Self-Service (`apps/landing-page/`, `BillingProvider` Asaas/Stripe, Webhooks, Portal de Regularização e Trial 7 dias `US-17-06`) | `EP-19`, `EP-17` (`US-17-06`) | Pós-Piloto Concierge |

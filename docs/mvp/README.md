@@ -11,7 +11,7 @@ Este diretório transforma a [Especificação Funcional](../especificacao-funcio
 | 01 | [Escopo do MVP, Critérios de Corte e Roadmap](01-escopo-e-roadmap-mvp.md) | Estratégia do MVP, público-alvo inicial, matriz de corte por módulo (In vs. Out), plano sugerido de Sprints, métricas de sucesso e critérios DoR/DoD |
 | 02 | [Backlog MVP — Parte 1: Núcleo, Pacientes e Agenda](02-backlog-mvp-nucleo-e-clinica.md) | `EP-01` Fundação Modular & Multi-Tenant, `EP-02` Clínica, Usuários, RBAC & Acessos, `EP-03` Pacientes & LGPD, `EP-04` Agenda & Ciclo de Consultas |
 | 03 | [Backlog MVP — Parte 2: Serviços, Clínico, Financeiro e Relatórios](03-backlog-mvp-clinico-financeiro.md) | `EP-05` Catálogo de Serviços & Preços, `EP-06` Prontuário, Odontograma & Orçamentos, `EP-07` Documentos Clínicos (Receitas, Atestados, Exames e Declarações), `EP-08` Financeiro Básico & Livro Caixa (opcional), `EP-09` Dashboard & Relatórios Essenciais |
-| 04 | [Backlog Pós-MVP — Expansão (Releases 2, 3 e 4+)](04-backlog-pos-mvp-expansao.md) | `EP-10` CRM, Indicações & Metas, `EP-11` Clínico/Agenda Avançados, Contratos, HOF/Alinhadores & ICP-Brasil, `EP-12` Financeiro Avançado, Cobrança PSP, Carnê-Leão & DMED, `EP-13` Fiscal (NFS-e/NF-e), `EP-14` Convênios & TISS, `EP-15` Estoque, Patrimônio & Prótese, `EP-16` Periféricos, Drivers & Imagens, `EP-17` Auditoria Avançada, Planos/Cotas Elásticas, Multi-Unidade & BI, `EP-18` Inteligência Artificial (`MOD-IA` — Stub R4+) |
+| 04 | [Backlog Pós-MVP — Expansão (Releases 1.5, 2, 3 e 4+)](04-backlog-pos-mvp-expansao.md) | `EP-19` R1.5 Comercial (`apps/landing-page/` + `BillingProvider` + Regularização), `EP-10` CRM, Indicações & Metas, `EP-11` Clínico/Agenda Avançados, Contratos, HOF/Alinhadores & ICP-Brasil, `EP-12` Financeiro Avançado, Cobrança PSP, Carnê-Leão/Receita Saúde & DMED, `EP-13` Fiscal (NFS-e/NF-e), `EP-14` Convênios & TISS, `EP-15` Estoque, Patrimônio & Prótese, `EP-16` Periféricos, Drivers & Imagens, `EP-17` Auditoria Avançada, MFA, Planos/Cotas Elásticas, Multi-Unidade & BI, `EP-18` Inteligência Artificial (`MOD-IA` — Stub R4+) |
 
 ---
 
@@ -29,7 +29,7 @@ Este diretório transforma a [Especificação Funcional](../especificacao-funcio
 
 ## Convenções do Backlog
 
-- **Épicos (`EP-NN`):** agrupamentos funcionais orientados a valor de negócio e fronteiras de módulo (`EP-01` a `EP-09` no MVP; `EP-10` a `EP-18` no Pós-MVP).
+- **Épicos (`EP-NN`):** agrupamentos funcionais orientados a valor de negócio e fronteiras de módulo (`EP-01` a `EP-09` no MVP; `EP-10` a `EP-19` no Pós-MVP e R1.5 Comercial).
 - **Histórias de Usuário (`US-NN-MM`):** onde `NN` é o número do épico e `MM` é a sequência da história dentro do épico (ex.: `US-04-02`).
 - **Prioridade no MVP:**
   - `P0` — Bloqueante / Fundação arquitetural ou regulatória.

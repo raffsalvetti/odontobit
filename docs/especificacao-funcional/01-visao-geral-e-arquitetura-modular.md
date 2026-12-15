@@ -151,29 +151,31 @@ Os planos são composições **editáveis e parametrizáveis** (`RF-MOD-008`) de
 
 ### 5.1. Matriz de Referência dos 4 Planos Comerciais
 
+> **Nota de Disponibilidade por Release:** Itens marcados com `(R2)`, `(R3)` ou `(R4)` entram progressivamente conforme o [Escopo e Roadmap do MVP](../mvp/01-escopo-e-roadmap-mvp.md) e não devem ser prometidos como ativos durante o Piloto R1.
+
 | Recurso / Módulo | **Individual** *(Autônomo PF — porta de entrada)* | **Essencial** *(Consultório / entrada completo)* | **Clínica** *(Multiprofissional / crescimento)* | **Corporativo** *(Avançado, CRM completo & Redes)* |
 | :--- | :---: | :---: | :---: | :---: |
 | **Código Canônico (`plan_code`)** | `INDIVIDUAL` | `ESSENCIAL` | `CLINICA` | `CORPORATIVO` |
 | **Limites Base (Parametrizáveis)** | 1 dentista + 1 recepção, 1 unidade, 30 GB* | Até 3 dentistas, 1 unidade, cota ampliada* | Dentistas ampliados/ilimitados*, 1 unidade | Múltiplas unidades, usuários e cota corporativa* |
-| **Expansão Elástica de Cotas (`RF-MOD-009`)** | Habilitável (+GB / +dentistas) | Habilitável (+GB / +dentistas) | Habilitável (+GB / +dentistas) | Habilitável (+GB / +dentistas / +unidades) |
+| **Expansão Elástica de Cotas (`RF-MOD-009` — R4)** | Habilitável (+GB / +dentistas) | Habilitável (+GB / +dentistas) | Habilitável (+GB / +dentistas) | Habilitável (+GB / +dentistas / +unidades) |
 | `MOD-CORE` Núcleo, Clínica & RBAC | Incluso (perfis padrão) | Incluso (perfis customizáveis) | Incluso (RBAC completo) | Incluso (RBAC + políticas corporativas) |
 | `MOD-PAC` Pacientes | Incluso | Incluso | Incluso | Incluso |
-| `MOD-AGE` Agenda Individual & Global | Incluso (individual) | Incluso (global + cadeiras) | Incluso (global + cadeiras + recorrência) | Incluso (multi-unidade) |
-| `MOD-CLIN` Prontuário, Odontograma & Documentos | Incluso (essencial) | Incluso (+ assinatura eletrônica) | Incluso (+ orto/alinhadores) | Incluso (+ contratos no orçamento e HOF) |
-| `MOD-SERV` Procedimentos, Exames & Preços | Incluso (1 tabela) | Incluso (múltiplas tabelas) | Incluso (múltiplas tabelas) | Incluso (tabelas centralizadas/locais) |
-| `MOD-FIN` Financeiro & Livro Caixa | Incluso (básico) / opcional | Incluso (+ cobrança digital PSP) | Incluso (+ fluxo de caixa, comissões e DMED) | Incluso (+ DRE consolidado e DMED) |
-| **Extensão Carnê-Leão (PF — `MOD-LOC-BR`)** | **Add-on (pago à parte)** | **Incluso** | Opcional / Add-on *(foco PJ: DMED)* | Opcional / Add-on *(foco PJ: DMED)* |
-| `MOD-FISC` Emissão de NFS-e / Entrada NF-e | Add-on | Add-on | Incluso | Incluso |
-| `MOD-CONV` Planos Odontológicos & TISS | Add-on | Incluso (ou Add-on) | Incluso | Incluso |
-| `MOD-CRM` CRM, Recall, Funil & Indicações | Add-on | Incluso (lembretes/recall) | Incluso (intermediário) | Incluso (funil completo, indicações e campanhas) |
-| `MOD-EST` Inventário & Materiais de Consumo | Add-on | Incluso (ou Add-on) | Incluso | Incluso (transferência entre unidades) |
-| `MOD-PROT` Laboratório de Prótese | Add-on | Add-on | Incluso | Incluso |
-| `MOD-PER` Periféricos & Raio-X (Drivers) | Add-on | Add-on | Incluso | Incluso |
-| `MOD-AUD` Auditoria Avançada & Compliance | Log básico | Log básico | Incluso | Incluso (+ retenção estendida) |
-| `MOD-REL` Relatórios, Metas & BI | Essenciais | Gerenciais | Completos + Excel (XLSX) | Completos + Metas de Vendas + BI Consolidado |
-| `MOD-MULTI` Gestão Multi-Unidade | — | — | Add-on | Incluso |
+| `MOD-AGE` Agenda Individual & Global | Incluso (individual) | Incluso (global + cadeiras) | Incluso (global + cadeiras + recorrência R2) | Incluso (multi-unidade R4) |
+| `MOD-CLIN` Prontuário, Odontograma & Documentos | Incluso (essencial R1) | Incluso (+ assinatura eletrônica R2) | Incluso (+ orto/alinhadores R4) | Incluso (+ contratos R2 e HOF R4) |
+| `MOD-SERV` Procedimentos, Exames & Preços | Incluso (1 tabela R1) | Incluso (múltiplas tabelas R2) | Incluso (múltiplas tabelas R2) | Incluso (tabelas centralizadas/locais R4) |
+| `MOD-FIN` Financeiro & Livro Caixa | Incluso (básico R1) / opcional | Incluso (+ cobrança digital PSP R2) | Incluso (+ fluxo de caixa, comissões e DMED R2) | Incluso (+ DRE consolidado e DMED R2/R4) |
+| **Extensão Carnê-Leão / Receita Saúde (PF — `MOD-LOC-BR`)** | **Add-on (R2)** *(conciliação PF básica no R1)* | **Incluso (R2)** | Opcional / Add-on (R2) *(foco PJ: DMED)* | Opcional / Add-on (R2) *(foco PJ: DMED)* |
+| `MOD-FISC` Emissão de NFS-e / Entrada NF-e *(R3)* | Add-on (R3) | Add-on (R3) | Incluso (R3) | Incluso (R3) |
+| `MOD-CONV` Planos Odontológicos & TISS *(R3)* | Add-on (R3) | Incluso / Add-on (R3) | Incluso (R3) | Incluso (R3) |
+| `MOD-CRM` CRM, Recall, Funil & Indicações *(R2/R4)* | Add-on (R2) | Incluso (lembretes/recall R2) | Incluso (intermediário R2) | Incluso (funil completo, indicações e campanhas R4) |
+| `MOD-EST` Inventário & Materiais de Consumo *(R3)* | Add-on (R3) | Incluso / Add-on (R3) | Incluso (R3) | Incluso (transferência entre unidades R4) |
+| `MOD-PROT` Laboratório de Prótese *(R3)* | Add-on (R3) | Add-on (R3) | Incluso (R3) | Incluso (R3) |
+| `MOD-PER` Periféricos & Raio-X (Drivers — R3) | Add-on (R3) | Add-on (R3) | Incluso (R3) | Incluso (R3) |
+| `MOD-AUD` Auditoria Avançada & Compliance *(R2)* | Log básico (R1) | Log básico (R1) | Incluso (R2) | Incluso (+ retenção estendida R2) |
+| `MOD-REL` Relatórios, Metas & BI | Essenciais (R1) | Gerenciais (R1/R2) | Completos + Excel XLSX (R2/R4) | Completos + Metas + BI Consolidado (R4) |
+| `MOD-MULTI` Gestão Multi-Unidade *(R4)* | — | — | Add-on (R4) | Incluso (R4) |
 | `MOD-IA` Inteligência Artificial *(R4+)* | Add-on *(consumo)* | Add-on *(consumo)* | Add-on *(consumo)* | Add-on *(consumo)* |
-| `MOD-LOC-<ISO>` Localização por País (`MOD-LOC-BR` / `GENERIC`) | Incluso automaticamente | Incluso automaticamente | Incluso automaticamente | Incluso automaticamente (por unidade) |
+| `MOD-LOC-<ISO>` Localização por País (`MOD-LOC-BR` / `GENERIC`) | Incluso automaticamente | Incluso automaticamente | Incluso automaticamente | Incluso automaticamente (por unidade R4) |
 
 *\*Todos os valores base de limites (`max_active_dentists`, `max_active_users`, `max_units`, `max_storage_bytes`, `max_patients`, `max_files`, onde `null` representa ilimitado) e a permissão de contratação de pacotes adicionais (`allow_quota_expansion`) são editáveis dinamicamente no catálogo de planos (`RF-MOD-008`, `RF-MOD-009`). Os pacotes de localização instalados (`MOD-LOC-<ISO>`, iniciando por `MOD-LOC-BR`) são inclusos em todos os planos, pré-selecionados pelo idioma/região na landing page e alternáveis posteriormente pelo Administrador da Clínica nas configurações (`RF-LOC-005`, `RN-LOC-004`).*
 
@@ -183,7 +185,7 @@ Os planos são composições **editáveis e parametrizáveis** (`RF-MOD-008`) de
 
 | ID | Requisito Funcional | Prioridade |
 | :--- | :--- | :--- |
-| `RF-MOD-001` | **Gestão de Entitlements e Ciclo de Vida da Assinatura por Tenant:** O sistema deve manter para cada clínica (tenant) o mapa de módulos ativos, limites quantitativos, data de vigência e o status operacional do ciclo de vida da assinatura (`PENDING_PAYMENT`, `ACTIVE`, `GRACE_PERIOD`, `READ_ONLY`, `SUSPENDED`). | Essencial |
+| `RF-MOD-001` | **Gestão de Entitlements, Ciclo de Vida da Assinatura e Fallback Operacional:** O sistema deve manter para cada clínica (tenant) o mapa de módulos ativos, limites quantitativos, data de vigência, vínculo de cobrança externa (`billing_provider`, `billing_subscription_id`) e o status operacional do ciclo de vida da assinatura (`PENDING_PAYMENT`, `ACTIVE`, `GRACE_PERIOD`, `READ_ONLY`, `SUSPENDED`), provendo também mecanismo operacional auditado de **fallback humano** (via `admin-cli`) para inspecionar, reconciliar ou destravar clientes com erro em provisionamento (pagamento ou etapa subsequente via landing page) ou em estado `PENDING_PAYMENT`/`SUSPENDED`. | Essencial |
 | `RF-MOD-002` | **Validação de Dependências na Ativação/Desativação:** Ao ativar um módulo opcional, o sistema deve verificar se suas dependências obrigatórias estão ativas (oferecendo ativá-las em conjunto). Ao desativar um módulo, deve impedir a desativação caso outro módulo ativo dependa obrigatoriamente dele, ou orientar a desativação em cascata. | Essencial |
 | `RF-MOD-003` | **Ativação/Desativação em Tempo Real (Sem Queda):** A habilitação ou desabilitação de um módulo deve refletir imediatamente na interface (menus, rotas, abas, botões, widgets do dashboard e relatórios) e nas APIs de backend sem exigir reinstalação ou perda de sessão de outros módulos. | Essencial |
 | `RF-MOD-004` | **Proteção em Camadas (Frontend + Backend):** Um módulo desativado deve ocultar seus elementos na UI **e** bloquear qualquer chamada direta às suas rotas/endpoints na API (retornando código padronizado `403 MODULE_DISABLED`). | Essencial |
