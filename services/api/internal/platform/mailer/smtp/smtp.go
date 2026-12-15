@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"mime"
 	"net"
 	netsmtp "net/smtp"
 	"strings"
@@ -28,6 +29,19 @@ func New(addr, from string) *Client {
 
 // Send envia uma mensagem de texto via SMTP respeitando o contexto da requisição.
 func (c *Client) Send(ctx context.Context, msg mailer.Message) (retErr error) {
+	fromAddr, err := sanitizeSMTPHeaderValue(c.from)
+	if err != nil {
+		return fmt.Errorf("mailer/smtp: remetente inválido: %w", err)
+	}
+	toAddr, err := sanitizeSMTPHeaderValue(msg.To)
+	if err != nil {
+		return fmt.Errorf("mailer/smtp: destinatário inválido: %w", err)
+	}
+	subjectClean, err := sanitizeSMTPHeaderValue(msg.Subject)
+	if err != nil {
+		return fmt.Errorf("mailer/smtp: assunto inválido: %w", err)
+	}
+
 	host, _, err := net.SplitHostPort(c.addr)
 	if err != nil {
 		return fmt.Errorf("mailer/smtp: endereço SMTP inválido %q: %w", c.addr, err)
@@ -53,10 +67,10 @@ func (c *Client) Send(ctx context.Context, msg mailer.Message) (retErr error) {
 		}
 	}()
 
-	if err = client.Mail(c.from); err != nil {
+	if err = client.Mail(fromAddr); err != nil {
 		return fmt.Errorf("mailer/smtp: MAIL FROM falhou: %w", err)
 	}
-	if err = client.Rcpt(msg.To); err != nil {
+	if err = client.Rcpt(toAddr); err != nil {
 		return fmt.Errorf("mailer/smtp: RCPT TO falhou: %w", err)
 	}
 
@@ -66,9 +80,9 @@ func (c *Client) Send(ctx context.Context, msg mailer.Message) (retErr error) {
 	}
 
 	payload := strings.Join([]string{
-		"From: " + c.from,
-		"To: " + msg.To,
-		"Subject: " + msg.Subject,
+		"From: " + fromAddr,
+		"To: " + toAddr,
+		"Subject: " + mime.QEncoding.Encode("utf-8", subjectClean),
 		"MIME-Version: 1.0",
 		"Content-Type: text/plain; charset=UTF-8",
 		"",
@@ -88,4 +102,15 @@ func (c *Client) Send(ctx context.Context, msg mailer.Message) (retErr error) {
 	}
 
 	return nil
+}
+
+func sanitizeSMTPHeaderValue(raw string) (string, error) {
+	if strings.ContainsAny(raw, "\r\n") {
+		return "", errors.New("cabeçalho contém quebra de linha proibida (CRLF)")
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", errors.New("valor de cabeçalho obrigatório vazio")
+	}
+	return trimmed, nil
 }

@@ -188,7 +188,7 @@ func TestInternalAuthAndValidationContracts(t *testing.T) {
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
 				payload := provisioning.ProvisionTenantRequest{
-					PlanCode:      "CONSULTORIO",
+					PlanCode:      "ESSENCIAL",
 					CountryCode:   "BR",
 					DefaultLocale: "pt-BR",
 					CurrencyCode:  "BRL",

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	firebase "firebase.google.com/go/v4"
 	"firebase.google.com/go/v4/auth"
@@ -22,8 +23,9 @@ type FirebaseAdminClient struct {
 }
 
 var (
-	_ AdminClient = (*FirebaseAdminClient)(nil)
-	_ AuthClient  = (*FirebaseAdminClient)(nil)
+	_ AdminClient           = (*FirebaseAdminClient)(nil)
+	_ ActionLinkAdminClient = (*FirebaseAdminClient)(nil)
+	_ AuthClient            = (*FirebaseAdminClient)(nil)
 )
 
 // NewFirebaseAdminClient inicializa o cliente de gestão do Firebase Auth / Identity Platform.
@@ -113,7 +115,23 @@ func (f *FirebaseAdminClient) GeneratePasswordResetLink(ctx context.Context, ema
 	return link, nil
 }
 
-// VerifyIDToken valida criptograficamente o ID Token no Identity Platform / Firebase Auth Emulator (ADR-0003).
+// GeneratePasswordResetLinkWithURL gera link de definição/redefinição de senha com ActionCodeSettings apontando para o Manager.
+func (f *FirebaseAdminClient) GeneratePasswordResetLinkWithURL(ctx context.Context, email, continueURL string) (string, error) {
+	trimmedURL := strings.TrimSpace(continueURL)
+	if trimmedURL == "" {
+		return f.GeneratePasswordResetLink(ctx, email)
+	}
+	link, err := f.client.PasswordResetLinkWithSettings(ctx, strings.TrimSpace(email), &auth.ActionCodeSettings{
+		URL:             trimmedURL,
+		HandleCodeInApp: true,
+	})
+	if err != nil {
+		return "", fmt.Errorf("idp: falha ao gerar link seguro com ActionCodeSettings: %w", err)
+	}
+	return link, nil
+}
+
+// VerifyIDToken valida criptograficamente assinatura, expiração e revogação do ID Token no Identity Platform (ADR-0003).
 func (f *FirebaseAdminClient) VerifyIDToken(ctx context.Context, rawIDToken string) (VerifiedIDToken, error) {
 	if f == nil || f.client == nil {
 		return VerifiedIDToken{}, ErrInvalidIDToken
@@ -124,7 +142,7 @@ func (f *FirebaseAdminClient) VerifyIDToken(ctx context.Context, rawIDToken stri
 		return VerifiedIDToken{}, ErrInvalidIDToken
 	}
 
-	verified, err := f.client.VerifyIDToken(ctx, token)
+	verified, err := f.client.VerifyIDTokenAndCheckRevoked(ctx, token)
 	if err != nil || verified == nil {
 		return VerifiedIDToken{}, fmt.Errorf("%w: %w", ErrInvalidIDToken, err)
 	}
@@ -138,6 +156,7 @@ func (f *FirebaseAdminClient) VerifyIDToken(ctx context.Context, rawIDToken stri
 	emailVerified := boolClaim(verified.Claims, "email_verified")
 	tenantID := stringClaim(verified.Claims, "tid")
 	userID := stringClaim(verified.Claims, "uid")
+	authTime := unixTimeClaim(verified.Claims, "auth_time")
 
 	return VerifiedIDToken{
 		FirebaseUID:   firebaseUID,
@@ -145,7 +164,26 @@ func (f *FirebaseAdminClient) VerifyIDToken(ctx context.Context, rawIDToken stri
 		EmailVerified: emailVerified,
 		TenantID:      strings.TrimSpace(tenantID),
 		UserID:        strings.TrimSpace(userID),
+		AuthTime:      authTime,
 	}, nil
+}
+
+func unixTimeClaim(claims map[string]any, key string) time.Time {
+	raw, exists := claims[key]
+	if !exists || raw == nil {
+		return time.Time{}
+	}
+	switch v := raw.(type) {
+	case float64:
+		if v > 0 {
+			return time.Unix(int64(v), 0).UTC()
+		}
+	case int64:
+		if v > 0 {
+			return time.Unix(v, 0).UTC()
+		}
+	}
+	return time.Time{}
 }
 
 func stringClaim(claims map[string]any, key string) string {

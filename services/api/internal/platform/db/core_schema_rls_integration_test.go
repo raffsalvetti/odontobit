@@ -91,7 +91,7 @@ func seedTenantViaProvisioner(t *testing.T, ctx context.Context, provisionerPool
 			id, slug, plan_code, plan_limits_json, status, entity_type,
 			country_code, default_locale, currency_code, data_region, password_policy_json
 		) VALUES (
-			$1, $2, 'CONSULTORIO', '{"max_active_dentists":5,"max_active_users":10,"max_units":1,"max_storage_bytes":5368709120}'::jsonb,
+			$1, $2, 'ESSENCIAL', '{"max_active_dentists":3,"max_active_users":10,"max_units":1,"max_storage_bytes":53687091200}'::jsonb,
 			'ACTIVE', 'ORGANIZATION', 'BR', 'pt-BR', 'BRL', 'southamerica-east1', '{}'::jsonb
 		)
 	`, s.TenantID, s.Slug)
@@ -343,7 +343,7 @@ func TestCoreSchemaRLSImmutabilityAndSequences(t *testing.T) {
 			t.Fatalf("rate_limit_buckets deve ser UNLOGGED (relpersistence='u'), obteve %q", persistence)
 		}
 
-		// 6. document_verifications permite SELECT público por odontobit_app e INSERT restrito a app_current_tenant_id().
+		// 6. document_verifications aplica RLS estrita para odontobit_app (sem USING(true)) e exposição pública via public_verify_document().
 		appPool, err := db.NewAppPool(ctx, appDSN)
 		if err != nil {
 			t.Fatalf("falha ao criar appPool: %v", err)
@@ -372,13 +372,57 @@ func TestCoreSchemaRLSImmutabilityAndSequences(t *testing.T) {
 			t.Fatalf("INSERT próprio em document_verifications via WithTenantTx falhou: %v", err)
 		}
 
-		// SELECT público por odontobit_app SEM app.tenant_id deve enxergar o registro.
-		var gotHash string
-		if err := appPool.QueryRow(ctx, `SELECT sha256_hash FROM document_verifications WHERE verification_code = $1`, verCode).Scan(&gotHash); err != nil {
-			t.Fatalf("SELECT público em document_verifications por odontobit_app falhou: %v", err)
+		// SELECT direto em document_verifications SEM app.tenant_id deve ser fail-closed (0 linhas).
+		var directHash string
+		if directErr := appPool.QueryRow(ctx, `SELECT sha256_hash FROM document_verifications WHERE verification_code = $1`, verCode).Scan(&directHash); !errors.Is(directErr, pgx.ErrNoRows) {
+			t.Fatalf("SELECT direto sem app.tenant_id em document_verifications deveria retornar ErrNoRows, obteve hash=%q err=%v", directHash, directErr)
 		}
-		if gotHash != sha {
-			t.Fatalf("sha256_hash=%q, esperava %q", gotHash, sha)
+
+		// Verificação pública via função SECURITY DEFINER public_verify_document() deve retornar ISSUED inicialmente e REVOKED após evento.
+		var gotHash, gotStatus string
+		if err := appPool.QueryRow(ctx, `SELECT sha256_hash, current_status FROM public_verify_document($1)`, verCode).Scan(&gotHash, &gotStatus); err != nil {
+			t.Fatalf("public_verify_document falhou: %v", err)
+		}
+		if gotHash != sha || gotStatus != "ISSUED" {
+			t.Fatalf("public_verify_document=(%q,%q), esperava (%q,ISSUED)", gotHash, gotStatus, sha)
+		}
+
+		if err := db.WithTenantTx(ctx, appPool, tenantDocA.TenantID, func(txCtx context.Context, tx pgx.Tx) error {
+			_, execErr := tx.Exec(txCtx, `
+				INSERT INTO document_verification_events (
+					tenant_id, id, verification_code, event_type, reason
+				) VALUES ($1, $2, $3, 'REVOKED', 'Recibo estornado')
+			`, tenantDocA.TenantID, uuid.Must(uuid.NewV7()), verCode)
+			return execErr
+		}); err != nil {
+			t.Fatalf("INSERT em document_verification_events falhou: %v", err)
+		}
+		if err := appPool.QueryRow(ctx, `SELECT current_status FROM public_verify_document($1)`, verCode).Scan(&gotStatus); err != nil {
+			t.Fatalf("public_verify_document pós-revogação falhou: %v", err)
+		}
+		if gotStatus != "REVOKED" {
+			t.Fatalf("public_verify_document pós-revogação status=%q, esperava REVOKED", gotStatus)
+		}
+
+		// 7. GRANT UPDATE restrito por coluna em tenants: odontobit_app NÃO pode alterar status ou plan_code (42501).
+		privEscalationErr := db.WithTenantTx(ctx, appPool, tenantDocA.TenantID, func(txCtx context.Context, tx pgx.Tx) error {
+			_, execErr := tx.Exec(txCtx, `UPDATE tenants SET status = 'SUSPENDED' WHERE id = $1`, tenantDocA.TenantID)
+			return execErr
+		})
+		assertPgErrorCode(t, privEscalationErr, "42501", "UPDATE tenants.status por odontobit_app")
+
+		// 8. audit_logs deve ser tabela particionada (relkind='p').
+		var auditRelKind string
+		if err := superPool.QueryRow(ctx, `
+			SELECT c.relkind::text
+			FROM pg_class c
+			JOIN pg_namespace n ON n.oid = c.relnamespace
+			WHERE n.nspname = 'public' AND c.relname = 'audit_logs'
+		`).Scan(&auditRelKind); err != nil {
+			t.Fatalf("falha ao consultar relkind de audit_logs: %v", err)
+		}
+		if auditRelKind != "p" {
+			t.Fatalf("audit_logs deve ser tabela particionada (relkind='p'), obteve %q", auditRelKind)
 		}
 
 		// INSERT cruzado em document_verifications com tenant_id de outro tenant deve ser rejeitado (42501).

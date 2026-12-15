@@ -51,8 +51,16 @@ func Run(ctx context.Context, args []string, opts RunOptions) int {
 		httpClient = &http.Client{Timeout: 30 * time.Second}
 	}
 
-	if len(args) < 2 || args[0] != "tenants" {
-		writeErrf(stderr, "uso: admin-cli tenants <provision|list|get> [flags]\n")
+	if len(args) < 2 {
+		writeErrf(stderr, "uso: admin-cli tenants <provision|list|get|status|reconcile> [flags]\n")
+		return 2
+	}
+
+	if args[0] == "provisioning" && args[1] == "list" {
+		return runProvisioningList(ctx, args[2:], lookupEnv, httpClient, stdout, stderr)
+	}
+	if args[0] != "tenants" {
+		writeErrf(stderr, "uso: admin-cli tenants <provision|list|get|status|reconcile> [flags]\n")
 		return 2
 	}
 
@@ -63,8 +71,12 @@ func Run(ctx context.Context, args []string, opts RunOptions) int {
 		return runTenantsList(ctx, args[2:], lookupEnv, httpClient, stdout, stderr)
 	case "get":
 		return runTenantsGet(ctx, args[2:], lookupEnv, httpClient, stdout, stderr)
+	case "status":
+		return runTenantsStatus(ctx, args[2:], lookupEnv, httpClient, stdout, stderr)
+	case "reconcile":
+		return runTenantsReconcile(ctx, args[2:], lookupEnv, httpClient, stdout, stderr)
 	default:
-		writeErrf(stderr, "subcomando desconhecido %q; use: provision, list ou get\n", args[1])
+		writeErrf(stderr, "subcomando desconhecido %q; use: provision, list, get, status ou reconcile\n", args[1])
 		return 2
 	}
 }
@@ -83,7 +95,9 @@ func runTenantsProvision(
 	locale := fs.String("locale", "", "Locale BCP 47 padrão (ex.: pt-BR)")
 	currency := fs.String("currency", "", "Moeda ISO 4217 padrão (ex.: BRL)")
 	timezone := fs.String("timezone", "UTC", "Timezone IANA da unidade padrão")
-	plan := fs.String("plan", "CONSULTORIO", "Plano comercial (INDIVIDUAL, CONSULTORIO, CLINICA, ENTERPRISE)")
+	plan := fs.String("plan", "ESSENCIAL", "Plano comercial (INDIVIDUAL, ESSENCIAL, CLINICA, CORPORATIVO)")
+	billingProvider := fs.String("billing-provider", "", "Provedor externo de cobrança (opcional, ex.: asaas, stripe)")
+	billingSubID := fs.String("billing-subscription-id", "", "ID externo da assinatura no BillingProvider (opcional)")
 	addons := fs.String("addons", "", "Módulos adicionais separados por vírgula (ex.: MOD-FIN)")
 	entityType := fs.String("entity-type", "ORGANIZATION", "Tipo de entidade (INDIVIDUAL | ORGANIZATION)")
 	dataRegion := fs.String("data-region", "southamerica-east1", "Região de residência dos dados")
@@ -142,18 +156,20 @@ func runTenantsProvision(
 	}
 
 	payload := provisioning.ProvisionTenantRequest{
-		OnboardingID:  strings.TrimSpace(*onboardingID),
-		PlanCode:      strings.TrimSpace(*plan),
-		AddonModules:  addonList,
-		CountryCode:   strings.TrimSpace(*country),
-		DefaultLocale: strings.TrimSpace(*locale),
-		CurrencyCode:  strings.TrimSpace(*currency),
-		Timezone:      strings.TrimSpace(*timezone),
-		DataRegion:    strings.TrimSpace(*dataRegion),
-		EntityType:    strings.TrimSpace(*entityType),
-		SendInvite:    *sendInvite,
-		Reason:        trimmedReason,
-		Clinic:        clinicInput,
+		OnboardingID:          strings.TrimSpace(*onboardingID),
+		BillingProvider:       strings.TrimSpace(*billingProvider),
+		BillingSubscriptionID: strings.TrimSpace(*billingSubID),
+		PlanCode:              strings.TrimSpace(*plan),
+		AddonModules:          addonList,
+		CountryCode:           strings.TrimSpace(*country),
+		DefaultLocale:         strings.TrimSpace(*locale),
+		CurrencyCode:          strings.TrimSpace(*currency),
+		Timezone:              strings.TrimSpace(*timezone),
+		DataRegion:            strings.TrimSpace(*dataRegion),
+		EntityType:            strings.TrimSpace(*entityType),
+		SendInvite:            *sendInvite,
+		Reason:                trimmedReason,
+		Clinic:                clinicInput,
 		MasterUser: provisioning.MasterUserInput{
 			FirebaseUID: strings.TrimSpace(*firebaseUID),
 			FullName:    strings.TrimSpace(*fullName),
@@ -256,6 +272,146 @@ func runTenantsGet(
 		return 1
 	}
 
+	return writeJSONResponse(stdout, stderr, respBody)
+}
+
+func runTenantsStatus(
+	ctx context.Context,
+	args []string,
+	lookupEnv func(string) (string, bool),
+	httpClient *http.Client,
+	stdout, stderr io.Writer,
+) int {
+	fs := flag.NewFlagSet("tenants status", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+
+	statusVal := fs.String("status", "", "Novo status do tenant (PENDING_PAYMENT, ACTIVE, GRACE_PERIOD, READ_ONLY, SUSPENDED)")
+	reason := fs.String("reason", "", "Justificativa obrigatória para auditoria administrativa")
+	apiURL := fs.String("api-url", "", "Base URL da API interna (padrão ADMIN_API_BASE_URL)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+
+	remaining := fs.Args()
+	if len(remaining) != 1 || strings.TrimSpace(remaining[0]) == "" {
+		writeErrf(stderr, "uso: admin-cli tenants status --status <STATUS> --reason <MOTIVO> <tenant-id>\n")
+		return 2
+	}
+	if strings.TrimSpace(*reason) == "" || strings.TrimSpace(*statusVal) == "" {
+		writeErrf(stderr, "erro: as flags --status e --reason são obrigatórias\n")
+		return 2
+	}
+	tenantID := strings.TrimSpace(remaining[0])
+	if _, err := uuid.Parse(tenantID); err != nil {
+		writeErrf(stderr, "erro: tenant-id %q não é um UUID válido\n", tenantID)
+		return 2
+	}
+
+	bodyBytes, err := json.Marshal(provisioning.UpdateTenantStatusRequest{
+		Status: strings.TrimSpace(*statusVal),
+		Reason: strings.TrimSpace(*reason),
+	})
+	if err != nil {
+		writeErrf(stderr, "erro ao serializar payload de status: %v\n", err)
+		return 1
+	}
+
+	baseURL := resolveBaseURL(*apiURL, lookupEnv)
+	endpoint := fmt.Sprintf("%s/internal/v1/tenants/%s/status", baseURL, url.PathEscape(tenantID))
+	status, respBody, err := doInternalRequest(ctx, httpClient, lookupEnv, http.MethodPatch, endpoint, "", bodyBytes)
+	if err != nil {
+		writeErrf(stderr, "erro ao atualizar status do tenant: %v\n", err)
+		return 1
+	}
+	if status != http.StatusOK {
+		writeErrf(stderr, "API retornou HTTP %d: %s\n", status, strings.TrimSpace(string(respBody)))
+		return 1
+	}
+	return writeJSONResponse(stdout, stderr, respBody)
+}
+
+func runTenantsReconcile(
+	ctx context.Context,
+	args []string,
+	lookupEnv func(string) (string, bool),
+	httpClient *http.Client,
+	stdout, stderr io.Writer,
+) int {
+	fs := flag.NewFlagSet("tenants reconcile", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+
+	reason := fs.String("reason", "", "Justificativa obrigatória para auditoria administrativa")
+	apiURL := fs.String("api-url", "", "Base URL da API interna (padrão ADMIN_API_BASE_URL)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+
+	remaining := fs.Args()
+	if len(remaining) != 1 || strings.TrimSpace(remaining[0]) == "" {
+		writeErrf(stderr, "uso: admin-cli tenants reconcile --reason <MOTIVO> <idempotency-key>\n")
+		return 2
+	}
+	if strings.TrimSpace(*reason) == "" {
+		writeErrf(stderr, "erro: a flag --reason é obrigatória para reconciliação\n")
+		return 2
+	}
+
+	bodyBytes, err := json.Marshal(provisioning.ReconcileProvisioningRequestBody{
+		Reason: strings.TrimSpace(*reason),
+	})
+	if err != nil {
+		writeErrf(stderr, "erro ao serializar payload de reconciliação: %v\n", err)
+		return 1
+	}
+
+	baseURL := resolveBaseURL(*apiURL, lookupEnv)
+	endpoint := fmt.Sprintf("%s/internal/v1/provisioning-requests/%s/reconcile", baseURL, url.PathEscape(strings.TrimSpace(remaining[0])))
+	status, respBody, err := doInternalRequest(ctx, httpClient, lookupEnv, http.MethodPost, endpoint, "", bodyBytes)
+	if err != nil {
+		writeErrf(stderr, "erro ao reconciliar provisionamento: %v\n", err)
+		return 1
+	}
+	if status != http.StatusOK {
+		writeErrf(stderr, "API retornou HTTP %d: %s\n", status, strings.TrimSpace(string(respBody)))
+		return 1
+	}
+	return writeJSONResponse(stdout, stderr, respBody)
+}
+
+func runProvisioningList(
+	ctx context.Context,
+	args []string,
+	lookupEnv func(string) (string, bool),
+	httpClient *http.Client,
+	stdout, stderr io.Writer,
+) int {
+	fs := flag.NewFlagSet("provisioning list", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+
+	statusFilter := fs.String("status", "", "Filtro opcional de status (PENDING, DB_PROVISIONED, COMPLETED)")
+	limit := fs.Int("limit", 20, "Itens por página")
+	page := fs.Int("page", 1, "Número da página")
+	apiURL := fs.String("api-url", "", "Base URL da API interna (padrão ADMIN_API_BASE_URL)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+
+	baseURL := resolveBaseURL(*apiURL, lookupEnv)
+	endpoint := fmt.Sprintf("%s/internal/v1/provisioning-requests?status=%s&limit=%s&page=%s",
+		baseURL,
+		url.QueryEscape(strings.TrimSpace(*statusFilter)),
+		url.QueryEscape(strconv.Itoa(*limit)),
+		url.QueryEscape(strconv.Itoa(*page)),
+	)
+	status, respBody, err := doInternalRequest(ctx, httpClient, lookupEnv, http.MethodGet, endpoint, "", nil)
+	if err != nil {
+		writeErrf(stderr, "erro ao listar provisioning_requests: %v\n", err)
+		return 1
+	}
+	if status != http.StatusOK {
+		writeErrf(stderr, "API retornou HTTP %d: %s\n", status, strings.TrimSpace(string(respBody)))
+		return 1
+	}
 	return writeJSONResponse(stdout, stderr, respBody)
 }
 

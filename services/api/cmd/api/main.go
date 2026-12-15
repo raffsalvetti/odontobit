@@ -48,13 +48,13 @@ func run(logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := db.NewAppPool(ctx, cfg.DatabaseURLApp)
+	pool, err := db.NewAppPool(ctx, cfg.DatabaseURLApp, db.PoolConfig{MaxConns: cfg.DBAppMaxConns})
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
 
-	provisionerPool, err := db.NewProvisionerPool(ctx, cfg.DatabaseURLProvisioner)
+	provisionerPool, err := db.NewProvisionerPool(ctx, cfg.DatabaseURLProvisioner, db.PoolConfig{MaxConns: cfg.DBProvisionerMaxConns})
 	if err != nil {
 		return err
 	}
@@ -72,10 +72,12 @@ func run(logger *slog.Logger) error {
 	locRegistry := localization.NewRegistry()
 	locRegistry.Register(br.NewPack())
 
+	pgLimiter := ratelimit.NewPostgresLimiter(pool, nil)
 	rateLimiter := ratelimit.NewLayeredLimiter(
 		ratelimit.NewMemoryLimiter(nil),
-		ratelimit.NewPostgresLimiter(pool, nil),
+		pgLimiter,
 	)
+	go startEphemeralPruner(ctx, pgLimiter, logger)
 
 	idpClient, err := idp.NewFirebaseAdminClient(ctx, cfg.FirebaseProjectID)
 	if err != nil {
@@ -106,6 +108,7 @@ func run(logger *slog.Logger) error {
 		IDPClient:            idpClient,
 		TaskEnqueuer:         taskEnqueuer,
 		Mailer:               mailClient,
+		ManagerBaseURL:       cfg.AppManagerBaseURL,
 		Logger:               logger,
 	})
 	if inlineEnqueuer != nil {
@@ -187,4 +190,25 @@ func buildInternalTokenVerifier(cfg config.Config) (platformhttp.InternalTokenVe
 		return platformhttp.NewLocalStaticTokenVerifier(cfg.LocalInternalToken), nil
 	}
 	return platformhttp.NewOIDCTokenVerifier(cfg.InternalOIDCAudience, cfg.InternalAllowedServiceAccounts, nil), nil
+}
+
+func startEphemeralPruner(ctx context.Context, pgLimiter *ratelimit.PostgresLimiter, logger *slog.Logger) {
+	if pgLimiter == nil {
+		return
+	}
+	ticker := time.NewTicker(15 * time.Minute)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			pruneCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			if _, err := pgLimiter.PruneExpired(pruneCtx); err != nil {
+				logger.Warn("falha ao podar rate_limit_buckets expirados", slog.String("error", err.Error()))
+			}
+			cancel()
+		}
+	}
 }

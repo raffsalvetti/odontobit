@@ -68,6 +68,14 @@ linters:
         - rangeValCopy
         - unnamedResult
 
+    misspell:
+      ignore-rules:
+        - essencial
+        - corporativo
+        - operacional
+        - administrativo
+        - correspondente
+
     revive:
       rules:
         - name: blank-imports

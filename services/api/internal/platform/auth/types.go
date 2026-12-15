@@ -29,6 +29,22 @@ const (
 	DefaultSessionThrottleWindow = 180 * time.Second
 )
 
+// EffectiveSessionThrottleWindow limita a janela de write-throttling a no máximo 1/4 do timeout de inatividade,
+// evitando 401 SESSION_REVOKED falso em clínicas com timeout curto (ex.: 5 min — ADR-0003).
+func EffectiveSessionThrottleWindow(inactivityTimeoutMin int, baseWindow time.Duration) time.Duration {
+	if baseWindow <= 0 {
+		baseWindow = DefaultSessionThrottleWindow
+	}
+	if inactivityTimeoutMin <= 0 {
+		return baseWindow
+	}
+	quarter := (time.Duration(inactivityTimeoutMin) * time.Minute) / 4
+	if quarter > 0 && quarter < baseWindow {
+		return quarter
+	}
+	return baseWindow
+}
+
 var (
 	// ErrNotImplemented indica contrato ainda não implementado (stub da fase Red).
 	ErrNotImplemented = errors.New("auth: operação não implementada")
@@ -92,6 +108,7 @@ type Claims struct {
 	EmailVerified bool
 	TenantID      uuid.UUID
 	UserID        uuid.UUID
+	AuthTime      time.Time
 }
 
 // RequestMeta agrupa metadados de origem da requisição HTTP para sessão e auditoria.
@@ -115,9 +132,9 @@ type BootstrapPlanLimits struct {
 	MaxActiveUsers      *int   `json:"max_active_users" doc:"Limite máximo de usuários ativos/convidados (null = ilimitado)."`
 	MaxUnits            *int   `json:"max_units" doc:"Limite máximo de unidades/filiais (null = ilimitado)."`
 	MaxStorageBytes     *int64 `json:"max_storage_bytes" doc:"Limite máximo de armazenamento em bytes (null = ilimitado)."`
-	MaxPatients         *int   `json:"max_patients,omitempty" doc:"Limite opcional de pacientes ativos (null = ilimitado)."`
-	MaxFiles            *int   `json:"max_files,omitempty" doc:"Limite opcional de arquivos armazenados (null = ilimitado)."`
-	AllowQuotaExpansion *bool  `json:"allow_quota_expansion,omitempty" doc:"Indica se o plano aceita expansão de cota."`
+	MaxPatients         *int   `json:"max_patients,omitempty" nullable:"true" doc:"Limite opcional de pacientes ativos (null = ilimitado)."`
+	MaxFiles            *int   `json:"max_files,omitempty" nullable:"true" doc:"Limite opcional de arquivos armazenados (null = ilimitado)."`
+	AllowQuotaExpansion *bool  `json:"allow_quota_expansion,omitempty" nullable:"true" doc:"Indica se o plano aceita expansão de cota."`
 }
 
 // LegalDocumentSpec descreve um documento legal vigente exigido pela plataforma.
@@ -125,6 +142,7 @@ type LegalDocumentSpec struct {
 	DocumentType    string `json:"document_type" doc:"Tipo do documento legal (TERMS_OF_USE ou DPA)."`
 	DocumentVersion string `json:"document_version" doc:"Versão oficial vigente configurada na plataforma."`
 	DocumentSHA256  string `json:"document_sha256" doc:"Hash SHA-256 hexadecimal oficial do documento vigente."`
+	ContentURL      string `json:"content_url,omitempty" doc:"Endpoint público para consulta do texto oficial versionado do documento legal."`
 }
 
 // LegalDocumentsConfig mantém as versões e hashes vigentes de Termos de Uso e DPA.
@@ -142,11 +160,13 @@ func (c LegalDocumentsConfig) CurrentDocuments() []LegalDocumentSpec {
 			DocumentType:    LegalDocTermsOfUse,
 			DocumentVersion: c.TermsVersion,
 			DocumentSHA256:  strings.ToLower(strings.TrimSpace(c.TermsSHA256)),
+			ContentURL:      "/public/v1/legal/documents/" + LegalDocTermsOfUse + "/" + strings.TrimSpace(c.TermsVersion),
 		},
 		{
 			DocumentType:    LegalDocDPA,
 			DocumentVersion: c.DPAVersion,
 			DocumentSHA256:  strings.ToLower(strings.TrimSpace(c.DPASHA256)),
+			ContentURL:      "/public/v1/legal/documents/" + LegalDocDPA + "/" + strings.TrimSpace(c.DPAVersion),
 		},
 	}
 }
@@ -269,6 +289,7 @@ type AccessContext struct {
 	PendingLegalAcceptances []LegalDocumentSpec
 	EnabledModules          map[string]bool
 	Permissions             map[string]bool
+	AuthTime                time.Time
 	RequestMeta             RequestMeta
 }
 

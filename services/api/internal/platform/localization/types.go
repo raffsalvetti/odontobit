@@ -148,15 +148,26 @@ type AddressSchemaMetadata struct {
 	DistrictVisible         bool   `json:"district_visible" doc:"Indica se o campo bairro/distrito é exibido na UI."`
 }
 
+// SelectOptionSpec descreve uma opção tipada e localizável de um campo enum.
+type SelectOptionSpec struct {
+	Value         string `json:"value" doc:"Valor canônico persistido no backend."`
+	LabelKey      string `json:"label_key" doc:"Chave i18n (.arb) do rótulo localizado."`
+	FallbackLabel string `json:"fallback_label" doc:"Rótulo padrão de fallback."`
+}
+
 // ExtraClinicFieldSpec descreve um campo adicional tipado em clinic_profiles.country_metadata_json.
 type ExtraClinicFieldSpec struct {
-	Key           string   `json:"key" doc:"Chave oficial aceita em country_metadata_json."`
-	Type          string   `json:"type" doc:"Tipo de dado do campo (ex.: string, enum)."`
-	LabelKey      string   `json:"label_key" doc:"Chave i18n (.arb) do rótulo."`
-	FallbackLabel string   `json:"fallback_label" doc:"Rótulo padrão de fallback."`
-	EntityTypes   []string `json:"entity_types" nullable:"false" doc:"Tipos de entidade aplicáveis (INDIVIDUAL, ORGANIZATION)."`
-	Options       []string `json:"options,omitempty" doc:"Opções válidas quando type=enum."`
-	Required      bool     `json:"required" doc:"Indica se o campo é obrigatório."`
+	Key           string             `json:"key" doc:"Chave oficial aceita em country_metadata_json."`
+	Type          string             `json:"type" doc:"Tipo de dado do campo (ex.: string, enum)."`
+	LabelKey      string             `json:"label_key" doc:"Chave i18n (.arb) do rótulo."`
+	FallbackLabel string             `json:"fallback_label" doc:"Rótulo padrão de fallback."`
+	Mask          string             `json:"mask,omitempty" doc:"Máscara declarativa opcional para preenchimento na UI."`
+	Pattern       string             `json:"pattern,omitempty" doc:"Expressão regular opcional de pré-validação."`
+	MaxLength     int                `json:"max_length,omitempty" doc:"Tamanho máximo aceito para o campo."`
+	EntityTypes   []string           `json:"entity_types" nullable:"false" doc:"Tipos de entidade aplicáveis (INDIVIDUAL, ORGANIZATION)."`
+	Options       []string           `json:"options,omitempty" doc:"Valores válidos quando type=enum (compatibilidade)."`
+	OptionSpecs   []SelectOptionSpec `json:"option_specs,omitempty" doc:"Opções tipadas com label_key e fallback_label quando type=enum."`
+	Required      bool               `json:"required" doc:"Indica se o campo é obrigatório."`
 }
 
 // CapabilitiesMetadata representa as capacidades efetivas do pacote, derivadas dinamicamente por type assertion.

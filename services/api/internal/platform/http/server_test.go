@@ -12,6 +12,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	platformauth "github.com/raffsalvetti/odontobit/services/api/internal/platform/auth"
 	platformhttp "github.com/raffsalvetti/odontobit/services/api/internal/platform/http"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/logging"
 )
@@ -155,6 +156,71 @@ func TestHTTPProbesAndContracts(t *testing.T) {
 		if !strings.Contains(expose, "ETag") || !strings.Contains(expose, "X-Request-Id") {
 			t.Fatalf("esperava Access-Control-Expose-Headers contendo ETag e X-Request-Id, obteve %q", expose)
 		}
+		allowHeaders := strings.ToLower(rec.Header().Get("Access-Control-Allow-Headers"))
+		if !strings.Contains(allowHeaders, "x-goog-content-length-range") {
+			t.Fatalf("esperava Access-Control-Allow-Headers contendo x-goog-content-length-range, obteve %q", allowHeaders)
+		}
+	})
+
+	t.Run("Onda0_recoverer_converte_panic_em_500_RFC9457_sem_vazar_detalhes", func(t *testing.T) {
+		var logBuf bytes.Buffer
+		srv := platformhttp.NewServer(platformhttp.ServerOptions{
+			Logger: logging.NewLogger(&logBuf, nil),
+			Pinger: stubPinger{},
+		})
+
+		srv.Router.Get("/test-panic", func(_ http.ResponseWriter, _ *http.Request) {
+			panic("super-secret-panic-payload-do-not-leak")
+		})
+
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/test-panic", http.NoBody)
+		rec := httptest.NewRecorder()
+		srv.Router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("esperava status 500 após panic, obteve %d (body: %s)", rec.Code, rec.Body.String())
+		}
+		assertProblemJSON(t, rec, http.StatusInternalServerError)
+		if strings.Contains(rec.Body.String(), "super-secret-panic-payload") {
+			t.Fatalf("resposta 500 vazou detalhes do panic: %s", rec.Body.String())
+		}
+	})
+
+	t.Run("Onda0_public_legal_documents_retorna_200_e_404_para_versao_inexistente", func(t *testing.T) {
+		var logBuf bytes.Buffer
+		srv := platformhttp.NewServer(platformhttp.ServerOptions{
+			Logger: logging.NewLogger(&logBuf, nil),
+			Pinger: stubPinger{},
+			LegalDocuments: platformauth.LegalDocumentsConfig{
+				TermsVersion: "v1.0",
+				TermsSHA256:  strings.Repeat("a", 64),
+				DPAVersion:   "v1.0",
+				DPASHA256:    strings.Repeat("b", 64),
+			},
+		})
+
+		reqOK := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/public/v1/legal/documents/TERMS_OF_USE/v1.0", http.NoBody)
+		recOK := httptest.NewRecorder()
+		srv.Router.ServeHTTP(recOK, reqOK)
+
+		if recOK.Code != http.StatusOK {
+			t.Fatalf("esperava 200 em GET /public/v1/legal/documents/TERMS_OF_USE/v1.0, obteve %d (body: %s)", recOK.Code, recOK.Body.String())
+		}
+		var doc map[string]any
+		if err := json.Unmarshal(recOK.Body.Bytes(), &doc); err != nil {
+			t.Fatalf("JSON inválido em documento legal público: %v", err)
+		}
+		if doc["document_type"] != "TERMS_OF_USE" || doc["document_version"] != "v1.0" || strings.TrimSpace(doc["content_markdown"].(string)) == "" {
+			t.Fatalf("payload de documento legal incompleto: %+v", doc)
+		}
+
+		req404 := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/public/v1/legal/documents/TERMS_OF_USE/v99.0", http.NoBody)
+		rec404 := httptest.NewRecorder()
+		srv.Router.ServeHTTP(rec404, req404)
+		if rec404.Code != http.StatusNotFound {
+			t.Fatalf("esperava 404 para versão inexistente, obteve %d (body: %s)", rec404.Code, rec404.Body.String())
+		}
+		assertProblemJSON(t, rec404, http.StatusNotFound)
 	})
 }
 

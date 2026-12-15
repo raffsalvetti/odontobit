@@ -3,6 +3,7 @@ package idp
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 var (
@@ -33,6 +34,7 @@ type VerifiedIDToken struct {
 	EmailVerified bool
 	TenantID      string
 	UserID        string
+	AuthTime      time.Time
 }
 
 // EnsureUserInput descreve os dados para criação ou reconciliação idempotente de usuário no IdP.
@@ -66,4 +68,9 @@ type AdminClient interface {
 	EnsureUser(ctx context.Context, input EnsureUserInput) (UserRecord, error)
 	SetCustomClaims(ctx context.Context, firebaseUID string, claims CustomClaims) error
 	GeneratePasswordResetLink(ctx context.Context, email string) (string, error)
+}
+
+// ActionLinkAdminClient é uma extensão opcional de AdminClient para links com ActionCodeSettings direcionados ao Manager.
+type ActionLinkAdminClient interface {
+	GeneratePasswordResetLinkWithURL(ctx context.Context, email, continueURL string) (string, error)
 }
