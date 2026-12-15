@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -34,7 +35,7 @@ const (
 
 	defaultDataRegion = "southamerica-east1"
 	defaultEntityType = "ORGANIZATION"
-	defaultPlanCode   = "CONSULTORIO"
+	defaultPlanCode   = "ESSENCIAL"
 	defaultTimezone   = "UTC"
 	defaultUnitName   = "Unidade Principal"
 	defaultPageLimit  = 20
@@ -55,6 +56,7 @@ type ServiceDeps struct {
 	IDPClient            idp.AdminClient
 	TaskEnqueuer         tasks.Enqueuer
 	Mailer               mailer.Mailer
+	ManagerBaseURL       string
 	Logger               *slog.Logger
 	Now                  func() time.Time
 }
@@ -120,6 +122,11 @@ func (s *Service) ProvisionTenant(ctx context.Context, op OperatorContext, idemp
 	}
 
 	// 2. Reconcilia/cria usuário no IdP quando necessário para obter firebase_uid antes da transação SQL.
+	// Primeiro protege contra colisão cross-tenant por e-mail/firebase_uid (ADR-0003 — impede sobrescrita de Custom Claims).
+	if collisionErr := s.ensureNoCrossTenantIdentityCollision(ctx, normalized.MasterUser.FirebaseUID, normalized.MasterUser.Email, uuid.Nil); collisionErr != nil {
+		return ProvisionTenantResult{}, collisionErr
+	}
+
 	firebaseUID := normalized.MasterUser.FirebaseUID
 	if normalized.SendInvite || firebaseUID == "" {
 		rec, idpErr := s.deps.IDPClient.EnsureUser(ctx, idp.EnsureUserInput{
@@ -133,6 +140,9 @@ func (s *Service) ProvisionTenant(ctx context.Context, op OperatorContext, idemp
 		firebaseUID = strings.TrimSpace(rec.UID)
 		if firebaseUID == "" {
 			return ProvisionTenantResult{}, errors.New("provisioning: IdP retornou firebase_uid vazio")
+		}
+		if collisionErr := s.ensureNoCrossTenantIdentityCollision(ctx, firebaseUID, normalized.MasterUser.Email, uuid.Nil); collisionErr != nil {
+			return ProvisionTenantResult{}, collisionErr
 		}
 	}
 
@@ -295,18 +305,20 @@ func (s *Service) provisionInTx(
 
 	slug := buildTenantSlug(req, state.TenantID)
 	if err = q.InsertTenant(ctx, sqlc.InsertTenantParams{
-		ID:                 tenantUUID,
-		Slug:               slug,
-		PlanCode:           req.PlanCode,
-		PlanLimitsJson:     planLimitsBytes,
-		Status:             "ACTIVE",
-		EntityType:         req.EntityType,
-		CountryCode:        req.CountryCode,
-		DefaultLocale:      req.DefaultLocale,
-		CurrencyCode:       req.CurrencyCode,
-		DataRegion:         req.DataRegion,
-		PasswordPolicyJson: []byte(`{}`),
-		CreatedAt:          nowTS,
+		ID:                    tenantUUID,
+		Slug:                  slug,
+		PlanCode:              req.PlanCode,
+		PlanLimitsJson:        planLimitsBytes,
+		BillingProvider:       nullableString(req.BillingProvider),
+		BillingSubscriptionID: nullableString(req.BillingSubscriptionID),
+		Status:                "ACTIVE",
+		EntityType:            req.EntityType,
+		CountryCode:           req.CountryCode,
+		DefaultLocale:         req.DefaultLocale,
+		CurrencyCode:          req.CurrencyCode,
+		DataRegion:            req.DataRegion,
+		PasswordPolicyJson:    []byte(`{}`),
+		CreatedAt:             nowTS,
 	}); err != nil {
 		return false, fmt.Errorf("provisioning: falha ao inserir tenant: %w", err)
 	}
@@ -389,12 +401,13 @@ func (s *Service) provisionInTx(
 	}
 
 	userStatus := "ACTIVE"
-	var inviteSentAt, activatedAt pgtype.Timestamptz
+	var inviteSentAt, activatedAt, passwordChangedAt pgtype.Timestamptz
 	if req.SendInvite {
 		userStatus = "INVITED"
 		inviteSentAt = nowTS
 	} else {
 		activatedAt = nowTS
+		passwordChangedAt = nowTS
 	}
 
 	nationalID := strings.TrimSpace(req.MasterUser.NationalID)
@@ -416,6 +429,7 @@ func (s *Service) provisionInTx(
 		Status:               userStatus,
 		InviteSentAt:         inviteSentAt,
 		ActivatedAt:          activatedAt,
+		PasswordChangedAt:    passwordChangedAt,
 		CreatedAt:            nowTS,
 	}); err != nil {
 		return false, fmt.Errorf("provisioning: falha ao inserir usuário master: %w", err)
@@ -530,28 +544,35 @@ func (s *Service) finalizeProvisioning(ctx context.Context, key string, state pr
 		if s.deps.TaskEnqueuer == nil {
 			return errMissingTaskEnqueuer
 		}
-		resetLink, err := s.deps.IDPClient.GeneratePasswordResetLink(ctx, state.MasterEmail)
-		if err != nil {
-			return fmt.Errorf("provisioning: falha ao gerar link de convite no IdP: %w", err)
+		inviteIdemKey := "provision-invite:" + key
+		alreadySent, checkErr := s.isInternalIdempotencyCompleted(ctx, routeKeySendEmail, inviteIdemKey)
+		if checkErr != nil {
+			return fmt.Errorf("provisioning: falha ao verificar status de envio de convite: %w", checkErr)
 		}
+		if !alreadySent {
+			resetLink, err := s.generateInviteActivationLink(ctx, state.MasterEmail)
+			if err != nil {
+				return fmt.Errorf("provisioning: falha ao gerar link de convite no IdP: %w", err)
+			}
 
-		emailReq := SendEmailRequest{
-			To:       state.MasterEmail,
-			Subject:  "Ative seu acesso ao OdontoBit",
-			Body:     fmt.Sprintf("Olá,\n\nSua clínica no OdontoBit foi provisionada. Use o link seguro abaixo para definir sua credencial de acesso:\n\n%s\n", resetLink),
-			Locale:   state.DefaultLocale,
-			Template: "master_user_invite",
-		}
-		payloadBytes, err := json.Marshal(emailReq)
-		if err != nil {
-			return fmt.Errorf("provisioning: falha ao serializar tarefa de convite: %w", err)
-		}
-		if err := s.deps.TaskEnqueuer.Enqueue(ctx, tasks.Task{
-			Name:           TaskNameSendEmail,
-			IdempotencyKey: "provision-invite:" + key,
-			Payload:        payloadBytes,
-		}); err != nil {
-			return fmt.Errorf("provisioning: falha ao enfileirar e-mail de convite: %w", err)
+			emailReq := SendEmailRequest{
+				To:       state.MasterEmail,
+				Subject:  "Ative seu acesso ao OdontoBit",
+				Body:     fmt.Sprintf("Olá,\n\nSua clínica no OdontoBit foi provisionada. Use o link seguro abaixo para definir sua credencial de acesso:\n\n%s\n", resetLink),
+				Locale:   state.DefaultLocale,
+				Template: "master_user_invite",
+			}
+			payloadBytes, err := json.Marshal(emailReq)
+			if err != nil {
+				return fmt.Errorf("provisioning: falha ao serializar tarefa de convite: %w", err)
+			}
+			if err := s.deps.TaskEnqueuer.Enqueue(ctx, tasks.Task{
+				Name:           TaskNameSendEmail,
+				IdempotencyKey: inviteIdemKey,
+				Payload:        payloadBytes,
+			}); err != nil {
+				return fmt.Errorf("provisioning: falha ao enfileirar e-mail de convite: %w", err)
+			}
 		}
 	}
 
@@ -598,20 +619,22 @@ func (s *Service) ListTenants(ctx context.Context, op OperatorContext, limit, pa
 	items := make([]TenantAdminSummary, 0, len(rows))
 	for _, row := range rows {
 		summary, buildErr := s.hydrateTenantSummary(ctx, q, tenantAdminRow{
-			ID:               row.ID,
-			Slug:             row.Slug,
-			Status:           row.Status,
-			EntityType:       row.EntityType,
-			PlanCode:         row.PlanCode,
-			PlanLimitsJSON:   row.PlanLimitsJson,
-			StorageUsedBytes: row.StorageUsedBytes,
-			CountryCode:      row.CountryCode,
-			DefaultLocale:    row.DefaultLocale,
-			CurrencyCode:     row.CurrencyCode,
-			DataRegion:       row.DataRegion,
-			CreatedAt:        row.CreatedAt,
-			UnitsCount:       row.UnitsCount,
-			UsersCount:       row.UsersCount,
+			ID:                    row.ID,
+			Slug:                  row.Slug,
+			Status:                row.Status,
+			EntityType:            row.EntityType,
+			PlanCode:              row.PlanCode,
+			PlanLimitsJSON:        row.PlanLimitsJson,
+			BillingProvider:       row.BillingProvider,
+			BillingSubscriptionID: row.BillingSubscriptionID,
+			StorageUsedBytes:      row.StorageUsedBytes,
+			CountryCode:           row.CountryCode,
+			DefaultLocale:         row.DefaultLocale,
+			CurrencyCode:          row.CurrencyCode,
+			DataRegion:            row.DataRegion,
+			CreatedAt:             row.CreatedAt,
+			UnitsCount:            row.UnitsCount,
+			UsersCount:            row.UsersCount,
 		})
 		if buildErr != nil {
 			return ListTenantsResult{}, buildErr
@@ -657,20 +680,22 @@ func (s *Service) GetTenant(ctx context.Context, op OperatorContext, tenantID uu
 	}
 
 	summary, err := s.hydrateTenantSummary(ctx, q, tenantAdminRow{
-		ID:               row.ID,
-		Slug:             row.Slug,
-		Status:           row.Status,
-		EntityType:       row.EntityType,
-		PlanCode:         row.PlanCode,
-		PlanLimitsJSON:   row.PlanLimitsJson,
-		StorageUsedBytes: row.StorageUsedBytes,
-		CountryCode:      row.CountryCode,
-		DefaultLocale:    row.DefaultLocale,
-		CurrencyCode:     row.CurrencyCode,
-		DataRegion:       row.DataRegion,
-		CreatedAt:        row.CreatedAt,
-		UnitsCount:       row.UnitsCount,
-		UsersCount:       row.UsersCount,
+		ID:                    row.ID,
+		Slug:                  row.Slug,
+		Status:                row.Status,
+		EntityType:            row.EntityType,
+		PlanCode:              row.PlanCode,
+		PlanLimitsJSON:        row.PlanLimitsJson,
+		BillingProvider:       row.BillingProvider,
+		BillingSubscriptionID: row.BillingSubscriptionID,
+		StorageUsedBytes:      row.StorageUsedBytes,
+		CountryCode:           row.CountryCode,
+		DefaultLocale:         row.DefaultLocale,
+		CurrencyCode:          row.CurrencyCode,
+		DataRegion:            row.DataRegion,
+		CreatedAt:             row.CreatedAt,
+		UnitsCount:            row.UnitsCount,
+		UsersCount:            row.UsersCount,
 	})
 	if err != nil {
 		return TenantAdminSummary{}, err
@@ -686,20 +711,22 @@ func (s *Service) GetTenant(ctx context.Context, op OperatorContext, tenantID uu
 }
 
 type tenantAdminRow struct {
-	ID               pgtype.UUID
-	Slug             string
-	Status           string
-	EntityType       string
-	PlanCode         string
-	PlanLimitsJSON   []byte
-	StorageUsedBytes int64
-	CountryCode      string
-	DefaultLocale    string
-	CurrencyCode     string
-	DataRegion       string
-	CreatedAt        pgtype.Timestamptz
-	UnitsCount       int64
-	UsersCount       int64
+	ID                    pgtype.UUID
+	Slug                  string
+	Status                string
+	EntityType            string
+	PlanCode              string
+	PlanLimitsJSON        []byte
+	BillingProvider       *string
+	BillingSubscriptionID *string
+	StorageUsedBytes      int64
+	CountryCode           string
+	DefaultLocale         string
+	CurrencyCode          string
+	DataRegion            string
+	CreatedAt             pgtype.Timestamptz
+	UnitsCount            int64
+	UsersCount            int64
 }
 
 func (s *Service) hydrateTenantSummary(ctx context.Context, q *sqlc.Queries, row tenantAdminRow) (TenantAdminSummary, error) {
@@ -728,23 +755,33 @@ func (s *Service) hydrateTenantSummary(ctx context.Context, q *sqlc.Queries, row
 		})
 	}
 
+	var billingProvider, billingSubID string
+	if row.BillingProvider != nil {
+		billingProvider = *row.BillingProvider
+	}
+	if row.BillingSubscriptionID != nil {
+		billingSubID = *row.BillingSubscriptionID
+	}
+
 	return TenantAdminSummary{
-		TenantID:         uuid.UUID(row.ID.Bytes),
-		Slug:             row.Slug,
-		Status:           row.Status,
-		EntityType:       row.EntityType,
-		PlanCode:         row.PlanCode,
-		PlanLimits:       planLimits,
-		StorageUsedBytes: row.StorageUsedBytes,
-		CountryCode:      row.CountryCode,
-		DefaultLocale:    row.DefaultLocale,
-		CurrencyCode:     row.CurrencyCode,
-		DataRegion:       row.DataRegion,
-		EnabledModules:   nonNilStrings(modules),
-		UnitsCount:       int(row.UnitsCount),
-		UsersCount:       int(row.UsersCount),
-		LegalAcceptances: acceptances,
-		CreatedAt:        row.CreatedAt.Time.UTC(),
+		TenantID:              uuid.UUID(row.ID.Bytes),
+		Slug:                  row.Slug,
+		Status:                row.Status,
+		EntityType:            row.EntityType,
+		PlanCode:              row.PlanCode,
+		PlanLimits:            planLimits,
+		BillingProvider:       billingProvider,
+		BillingSubscriptionID: billingSubID,
+		StorageUsedBytes:      row.StorageUsedBytes,
+		CountryCode:           row.CountryCode,
+		DefaultLocale:         row.DefaultLocale,
+		CurrencyCode:          row.CurrencyCode,
+		DataRegion:            row.DataRegion,
+		EnabledModules:        nonNilStrings(modules),
+		UnitsCount:            int(row.UnitsCount),
+		UsersCount:            int(row.UsersCount),
+		LegalAcceptances:      acceptances,
+		CreatedAt:             row.CreatedAt.Time.UTC(),
 	}, nil
 }
 
@@ -1045,6 +1082,14 @@ func normalizeAndValidateProvisionRequest(idempotencyKey string, req ProvisionTe
 	if req.PlanCode == "" {
 		req.PlanCode = defaultPlanCode
 	}
+	switch req.PlanCode {
+	case "INDIVIDUAL", "ESSENCIAL", "CLINICA", "CORPORATIVO":
+	default:
+		return "", ProvisionTenantRequest{}, &ValidationError{
+			Field:   "plan_code",
+			Message: "plan_code inválido; utilize INDIVIDUAL, ESSENCIAL, CLINICA ou CORPORATIVO",
+		}
+	}
 
 	req.DataRegion = strings.TrimSpace(req.DataRegion)
 	if req.DataRegion == "" {
@@ -1105,30 +1150,30 @@ func defaultPlanLimits(planCode string) PlanLimits {
 	case "INDIVIDUAL":
 		return PlanLimits{
 			MaxActiveDentists: intPtr(1),
-			MaxActiveUsers:    intPtr(3),
+			MaxActiveUsers:    intPtr(2),
 			MaxUnits:          intPtr(1),
-			MaxStorageBytes:   int64Ptr(2 * giB),
+			MaxStorageBytes:   int64Ptr(30 * giB),
 		}
 	case "CLINICA":
 		return PlanLimits{
 			MaxActiveDentists: intPtr(15),
 			MaxActiveUsers:    intPtr(40),
-			MaxUnits:          intPtr(3),
-			MaxStorageBytes:   int64Ptr(20 * giB),
+			MaxUnits:          intPtr(1),
+			MaxStorageBytes:   int64Ptr(100 * giB),
 		}
-	case "ENTERPRISE":
+	case "CORPORATIVO":
 		return PlanLimits{
 			MaxActiveDentists: nil,
 			MaxActiveUsers:    nil,
 			MaxUnits:          nil,
-			MaxStorageBytes:   int64Ptr(100 * giB),
+			MaxStorageBytes:   int64Ptr(250 * giB),
 		}
-	default: // CONSULTORIO e demais planos padrão
+	default: // ESSENCIAL
 		return PlanLimits{
-			MaxActiveDentists: intPtr(5),
+			MaxActiveDentists: intPtr(3),
 			MaxActiveUsers:    intPtr(10),
 			MaxUnits:          intPtr(1),
-			MaxStorageBytes:   int64Ptr(5 * giB),
+			MaxStorageBytes:   int64Ptr(50 * giB),
 		}
 	}
 }
@@ -1182,7 +1227,303 @@ func buildTenantSlug(req ProvisionTenantRequest, tenantID uuid.UUID) string {
 	if prefix == "" {
 		prefix = "clinic"
 	}
-	return fmt.Sprintf("%s-%s", prefix, tenantID.String()[:8])
+	idStr := tenantID.String()
+	suffix := idStr[len(idStr)-8:]
+	return fmt.Sprintf("%s-%s", prefix, suffix)
+}
+
+// ListProvisioningRequests lista solicitações em provisioning_requests para inspeção/fallback operacional humano.
+func (s *Service) ListProvisioningRequests(ctx context.Context, op OperatorContext, status string, limit, page int) (ListProvisioningRequestsResult, error) {
+	if s.deps.ProvisionerPool == nil {
+		return ListProvisioningRequestsResult{}, errMissingProvisionerPool
+	}
+	if limit <= 0 {
+		limit = defaultPageLimit
+	}
+	if limit > maxPageLimit {
+		limit = maxPageLimit
+	}
+	if page <= 0 {
+		page = 1
+	}
+
+	var statusFilter *string
+	if trimmed := strings.ToUpper(strings.TrimSpace(status)); trimmed != "" {
+		switch trimmed {
+		case "PENDING", "DB_PROVISIONED", "COMPLETED":
+			statusFilter = &trimmed
+		default:
+			return ListProvisioningRequestsResult{}, &ValidationError{
+				Field:   "status",
+				Message: "status deve ser PENDING, DB_PROVISIONED ou COMPLETED",
+			}
+		}
+	}
+
+	q := sqlc.New(s.deps.ProvisionerPool)
+	rows, err := q.ListProvisioningRequests(ctx, sqlc.ListProvisioningRequestsParams{
+		Status:     statusFilter,
+		PageLimit:  int64(limit),
+		PageOffset: int64((page - 1) * limit),
+	})
+	if err != nil {
+		return ListProvisioningRequestsResult{}, fmt.Errorf("provisioning: falha ao listar provisioning_requests: %w", err)
+	}
+
+	items := make([]ProvisioningRequestSummary, 0, len(rows))
+	for _, row := range rows {
+		var tidPtr *uuid.UUID
+		if row.TenantID.Valid {
+			u := uuid.UUID(row.TenantID.Bytes)
+			tidPtr = &u
+		}
+		items = append(items, ProvisioningRequestSummary{
+			IdempotencyKey: row.IdempotencyKey,
+			OnboardingID:   row.OnboardingID,
+			TenantID:       tidPtr,
+			Status:         row.Status,
+			CreatedAt:      row.CreatedAt.Time.UTC(),
+			UpdatedAt:      row.UpdatedAt.Time.UTC(),
+		})
+	}
+
+	if err := s.recordAdminAudit(ctx, q, op, pgtype.UUID{}, "PROVISIONING_REQUESTS_LIST", "consulta administrativa de provisioning_requests", map[string]any{
+		"status": status,
+		"limit":  limit,
+		"page":   page,
+	}); err != nil {
+		return ListProvisioningRequestsResult{}, err
+	}
+
+	return ListProvisioningRequestsResult{Items: items}, nil
+}
+
+// ReconcileProvisioningRequest executa fallback humano auditado para destravar uma solicitação em DB_PROVISIONED.
+func (s *Service) ReconcileProvisioningRequest(ctx context.Context, op OperatorContext, idempotencyKey, reason string) (ProvisionTenantResult, error) {
+	if s.deps.ProvisionerPool == nil {
+		return ProvisionTenantResult{}, errMissingProvisionerPool
+	}
+	if s.deps.IDPClient == nil {
+		return ProvisionTenantResult{}, errMissingIDPClient
+	}
+	key := strings.TrimSpace(idempotencyKey)
+	if key == "" {
+		return ProvisionTenantResult{}, &ValidationError{Field: "idempotencyKey", Message: "chave de idempotência obrigatória"}
+	}
+	trimmedReason := strings.TrimSpace(reason)
+	if trimmedReason == "" {
+		return ProvisionTenantResult{}, &ValidationError{Field: "reason", Message: "justificativa reason é obrigatória"}
+	}
+
+	q := sqlc.New(s.deps.ProvisionerPool)
+	existing, err := q.GetProvisioningRequestByKey(ctx, key)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ProvisionTenantResult{}, ErrProvisioningRequestNotFound
+		}
+		return ProvisionTenantResult{}, fmt.Errorf("provisioning: falha ao consultar provisioning_requests: %w", err)
+	}
+
+	var state provisioningStatePayload
+	if len(existing.PayloadJson) > 0 {
+		if unmarshalErr := json.Unmarshal(existing.PayloadJson, &state); unmarshalErr != nil {
+			return ProvisionTenantResult{}, fmt.Errorf("provisioning: payload corrompido em provisioning_requests: %w", unmarshalErr)
+		}
+	}
+
+	switch existing.Status {
+	case "COMPLETED":
+		// Já concluído; retorna estado consolidado de forma idempotente.
+	case "DB_PROVISIONED":
+		if err := s.finalizeProvisioning(ctx, key, state); err != nil {
+			return ProvisionTenantResult{}, err
+		}
+	default:
+		return ProvisionTenantResult{}, &ValidationError{
+			Field:   "status",
+			Message: "solicitação ainda em PENDING sem commit SQL; reenvie POST /internal/v1/tenants/provision com a mesma chave",
+		}
+	}
+
+	if err := s.recordAdminAudit(ctx, q, op, toPGUUID(state.TenantID), "PROVISIONING_RECONCILE", trimmedReason, map[string]any{
+		"idempotency_key": key,
+		"previous_status": existing.Status,
+	}); err != nil {
+		return ProvisionTenantResult{}, err
+	}
+
+	return ProvisionTenantResult{
+		TenantID:       state.TenantID,
+		UnitID:         state.UnitID,
+		MasterUserID:   state.MasterUserID,
+		EnabledModules: nonNilStrings(state.EnabledModules),
+		Created:        false,
+	}, nil
+}
+
+// UpdateTenantStatus executa fallback humano auditado para transicionar o status operacional de um tenant.
+func (s *Service) UpdateTenantStatus(ctx context.Context, op OperatorContext, tenantID uuid.UUID, req UpdateTenantStatusRequest) (TenantAdminSummary, error) {
+	if s.deps.ProvisionerPool == nil {
+		return TenantAdminSummary{}, errMissingProvisionerPool
+	}
+	if tenantID == uuid.Nil {
+		return TenantAdminSummary{}, ErrTenantNotFound
+	}
+	status := strings.ToUpper(strings.TrimSpace(req.Status))
+	switch status {
+	case "PENDING_PAYMENT", "ACTIVE", "GRACE_PERIOD", "READ_ONLY", "SUSPENDED":
+	default:
+		return TenantAdminSummary{}, &ValidationError{
+			Field:   "status",
+			Message: "status deve ser PENDING_PAYMENT, ACTIVE, GRACE_PERIOD, READ_ONLY ou SUSPENDED",
+		}
+	}
+	reason := strings.TrimSpace(req.Reason)
+	if reason == "" {
+		return TenantAdminSummary{}, &ValidationError{
+			Field:   "reason",
+			Message: "justificativa reason é obrigatória",
+		}
+	}
+
+	tx, err := s.deps.ProvisionerPool.Begin(ctx)
+	if err != nil {
+		return TenantAdminSummary{}, fmt.Errorf("provisioning: falha ao iniciar transação de status: %w", err)
+	}
+	defer func() {
+		if rbErr := tx.Rollback(ctx); rbErr != nil && !errors.Is(rbErr, pgx.ErrTxClosed) {
+			s.deps.Logger.Error("falha no rollback de UpdateTenantStatus", slog.String("error", rbErr.Error()))
+		}
+	}()
+
+	q := sqlc.New(tx)
+	tenantUUID := toPGUUID(tenantID)
+	before, err := q.GetTenantAdmin(ctx, tenantUUID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return TenantAdminSummary{}, ErrTenantNotFound
+		}
+		return TenantAdminSummary{}, fmt.Errorf("provisioning: falha ao carregar tenant: %w", err)
+	}
+
+	nowTS := pgtype.Timestamptz{Time: s.deps.Now().UTC(), Valid: true}
+	affected, err := q.UpdateTenantStatusAdmin(ctx, sqlc.UpdateTenantStatusAdminParams{
+		ID:        tenantUUID,
+		Status:    status,
+		UpdatedAt: nowTS,
+	})
+	if err != nil {
+		return TenantAdminSummary{}, fmt.Errorf("provisioning: falha ao atualizar status do tenant: %w", err)
+	}
+	if affected == 0 {
+		return TenantAdminSummary{}, ErrTenantNotFound
+	}
+
+	if auditErr := s.recordAdminAudit(ctx, q, op, tenantUUID, "TENANT_STATUS_FALLBACK", reason, map[string]any{
+		"tenant_id":       tenantID.String(),
+		"previous_status": before.Status,
+		"new_status":      status,
+	}); auditErr != nil {
+		return TenantAdminSummary{}, auditErr
+	}
+
+	updatedRow, err := q.GetTenantAdmin(ctx, tenantUUID)
+	if err != nil {
+		return TenantAdminSummary{}, fmt.Errorf("provisioning: falha ao recarregar tenant atualizado: %w", err)
+	}
+	summary, err := s.hydrateTenantSummary(ctx, q, tenantAdminRow{
+		ID:                    updatedRow.ID,
+		Slug:                  updatedRow.Slug,
+		Status:                updatedRow.Status,
+		EntityType:            updatedRow.EntityType,
+		PlanCode:              updatedRow.PlanCode,
+		PlanLimitsJSON:        updatedRow.PlanLimitsJson,
+		BillingProvider:       updatedRow.BillingProvider,
+		BillingSubscriptionID: updatedRow.BillingSubscriptionID,
+		StorageUsedBytes:      updatedRow.StorageUsedBytes,
+		CountryCode:           updatedRow.CountryCode,
+		DefaultLocale:         updatedRow.DefaultLocale,
+		CurrencyCode:          updatedRow.CurrencyCode,
+		DataRegion:            updatedRow.DataRegion,
+		CreatedAt:             updatedRow.CreatedAt,
+		UnitsCount:            updatedRow.UnitsCount,
+		UsersCount:            updatedRow.UsersCount,
+	})
+	if err != nil {
+		return TenantAdminSummary{}, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return TenantAdminSummary{}, fmt.Errorf("provisioning: falha ao confirmar atualização de status: %w", err)
+	}
+	return summary, nil
+}
+
+func (s *Service) ensureNoCrossTenantIdentityCollision(ctx context.Context, firebaseUID, email string, allowedTenantID uuid.UUID) error {
+	rows, err := sqlc.New(s.deps.ProvisionerPool).FindUserTenantByFirebaseUIDOrEmail(ctx, sqlc.FindUserTenantByFirebaseUIDOrEmailParams{
+		FirebaseUid: strings.TrimSpace(firebaseUID),
+		Lower:       strings.ToLower(strings.TrimSpace(email)),
+	})
+	if err != nil {
+		return fmt.Errorf("provisioning: falha ao verificar colisão cross-tenant de identidade: %w", err)
+	}
+	for _, row := range rows {
+		existingTID := uuid.UUID(row.TenantID.Bytes)
+		if existingTID != allowedTenantID {
+			return ErrEmailAlreadyInUseOtherTenant
+		}
+	}
+	return nil
+}
+
+func (s *Service) isInternalIdempotencyCompleted(ctx context.Context, routeKey, idempotencyKey string) (bool, error) {
+	var status string
+	err := s.deps.ProvisionerPool.QueryRow(ctx, `
+		SELECT status
+		FROM internal_idempotency_keys
+		WHERE route_key = $1 AND idempotency_key = $2
+	`, routeKey, idempotencyKey).Scan(&status)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, err
+	}
+	return status == "COMPLETED", nil
+}
+
+func (s *Service) generateInviteActivationLink(ctx context.Context, email string) (string, error) {
+	baseURL := strings.TrimRight(strings.TrimSpace(s.deps.ManagerBaseURL), "/")
+	if baseURL != "" {
+		continueURL := baseURL + "/auth/activate-invite"
+		if ext, ok := s.deps.IDPClient.(idp.ActionLinkAdminClient); ok {
+			rawLink, err := ext.GeneratePasswordResetLinkWithURL(ctx, email, continueURL)
+			if err != nil {
+				return "", err
+			}
+			return rewriteLinkToManagerAction(rawLink, continueURL), nil
+		}
+	}
+	rawLink, err := s.deps.IDPClient.GeneratePasswordResetLink(ctx, email)
+	if err != nil {
+		return "", err
+	}
+	if baseURL != "" {
+		return rewriteLinkToManagerAction(rawLink, baseURL+"/auth/activate-invite"), nil
+	}
+	return rawLink, nil
+}
+
+func rewriteLinkToManagerAction(rawLink, managerActionURL string) string {
+	parsed, err := url.Parse(strings.TrimSpace(rawLink))
+	if err != nil {
+		return rawLink
+	}
+	oobCode := strings.TrimSpace(parsed.Query().Get("oobCode"))
+	if oobCode == "" {
+		return rawLink
+	}
+	return managerActionURL + "?oobCode=" + url.QueryEscape(oobCode)
 }
 
 func formatProfessionalLicense(authority, region, number string) string {

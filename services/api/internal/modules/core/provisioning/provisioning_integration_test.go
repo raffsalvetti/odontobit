@@ -296,7 +296,7 @@ func TestProvisioningInternalEndpointsIntegration(t *testing.T) {
 			OnboardingID:          "onb-br-001",
 			BillingProvider:       "asaas",
 			BillingSubscriptionID: "sub_br_001",
-			PlanCode:              "CONSULTORIO",
+			PlanCode:              "ESSENCIAL",
 			AddonModules:          []string{"MOD-FIN"},
 			CountryCode:           "BR",
 			DefaultLocale:         "pt-BR",
@@ -356,7 +356,7 @@ func TestProvisioningInternalEndpointsIntegration(t *testing.T) {
 		`, res.TenantID).Scan(&storageUsed, &planLimitsRaw, &country, &loc, &currency, &plan); err != nil {
 			t.Fatalf("falha ao consultar tenant criado: %v", err)
 		}
-		if storageUsed != 0 || country != "BR" || loc != "pt-BR" || currency != "BRL" || plan != "CONSULTORIO" {
+		if storageUsed != 0 || country != "BR" || loc != "pt-BR" || currency != "BRL" || plan != "ESSENCIAL" {
 			t.Fatalf("tenant persistido inválido: storage=%d country=%q locale=%q currency=%q plan=%q", storageUsed, country, loc, currency, plan)
 		}
 		var planLimits map[string]any
@@ -497,7 +497,7 @@ func TestProvisioningInternalEndpointsIntegration(t *testing.T) {
 	t.Run("CA-10_provision_pais_generic_sem_mod_loc_br_e_campos_incompletos", func(t *testing.T) {
 		reqPayload := provisioning.ProvisionTenantRequest{
 			OnboardingID:  "onb-bo-001",
-			PlanCode:      "CONSULTORIO",
+			PlanCode:      "ESSENCIAL",
 			CountryCode:   "BO",
 			DefaultLocale: "es-BO",
 			CurrencyCode:  "BOB",
@@ -547,7 +547,7 @@ func TestProvisioningInternalEndpointsIntegration(t *testing.T) {
 
 		reqPayload := provisioning.ProvisionTenantRequest{
 			OnboardingID:  "onb-invite-001",
-			PlanCode:      "CONSULTORIO",
+			PlanCode:      "ESSENCIAL",
 			CountryCode:   "BR",
 			DefaultLocale: "pt-BR",
 			CurrencyCode:  "BRL",
@@ -633,7 +633,7 @@ func TestProvisioningInternalEndpointsIntegration(t *testing.T) {
 	t.Run("CA-12_provision_idempotency_key_replay_200_e_conflito_409", func(t *testing.T) {
 		baseReq := provisioning.ProvisionTenantRequest{
 			OnboardingID:  "onb-idem-001",
-			PlanCode:      "CONSULTORIO",
+			PlanCode:      "ESSENCIAL",
 			CountryCode:   "BR",
 			DefaultLocale: "pt-BR",
 			CurrencyCode:  "BRL",
@@ -701,7 +701,7 @@ func TestProvisioningInternalEndpointsIntegration(t *testing.T) {
 	t.Run("CA-13_provision_retry_recupera_falha_parcial_db_provisioned", func(t *testing.T) {
 		partialReq := provisioning.ProvisionTenantRequest{
 			OnboardingID:  "onb-partial-001",
-			PlanCode:      "CONSULTORIO",
+			PlanCode:      "ESSENCIAL",
 			CountryCode:   "BR",
 			DefaultLocale: "pt-BR",
 			CurrencyCode:  "BRL",
@@ -840,7 +840,7 @@ func TestProvisioningInternalEndpointsIntegration(t *testing.T) {
 		shaTerms := "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 		provRec := doJSON(t, http.MethodPost, "/internal/v1/tenants/provision", "onb-admin-get-001", provisioning.ProvisionTenantRequest{
 			OnboardingID:  "onb-admin-get-001",
-			PlanCode:      "CONSULTORIO",
+			PlanCode:      "ESSENCIAL",
 			CountryCode:   "BR",
 			DefaultLocale: "pt-BR",
 			CurrencyCode:  "BRL",
@@ -902,7 +902,7 @@ func TestProvisioningInternalEndpointsIntegration(t *testing.T) {
 
 		verifySummary := func(label string, s provisioning.TenantAdminSummary, rawBody string) {
 			t.Helper()
-			if s.PlanCode != "CONSULTORIO" || s.StorageUsedBytes != 0 || s.Status != "ACTIVE" {
+			if s.PlanCode != "ESSENCIAL" || s.StorageUsedBytes != 0 || s.Status != "ACTIVE" {
 				t.Fatalf("%s metadados inválidos: plan=%q storage=%d status=%q", label, s.PlanCode, s.StorageUsedBytes, s.Status)
 			}
 			if s.CountryCode != "BR" || s.DefaultLocale != "pt-BR" || s.CurrencyCode != "BRL" {
@@ -952,5 +952,117 @@ func TestProvisioningInternalEndpointsIntegration(t *testing.T) {
 		missingID := uuid.Must(uuid.NewV7())
 		notFoundRec := doJSON(t, http.MethodGet, "/internal/v1/tenants/"+missingID.String(), "", nil)
 		assertProblemDetail(t, notFoundRec, http.StatusNotFound, "NOT_FOUND")
+	})
+
+	t.Run("Onda0_hardening_planos_billing_colisao_email_e_fallback_operacional", func(t *testing.T) {
+		// 1. plan_code fora do catálogo canônico -> 422 VALIDATION_ERROR
+		invalidPlanRec := doJSON(t, http.MethodPost, "/internal/v1/tenants/provision", "onb-invalid-plan-001", provisioning.ProvisionTenantRequest{
+			PlanCode:      "PLANO_INEXISTENTE",
+			CountryCode:   "BR",
+			DefaultLocale: "pt-BR",
+			CurrencyCode:  "BRL",
+			Timezone:      "America/Sao_Paulo",
+			Reason:        "teste plano invalido",
+			MasterUser: provisioning.MasterUserInput{
+				FullName: "Dr. Plano Inválido",
+				Email:    "plano.invalido@clinica.local",
+			},
+		})
+		assertProblemDetail(t, invalidPlanRec, http.StatusUnprocessableEntity, "VALIDATION_ERROR")
+
+		// 2. Provisionamento com billing_provider/billing_subscription_id e send_invite=false -> persiste billing_* e password_changed_at != nil
+		provRec := doJSON(t, http.MethodPost, "/internal/v1/tenants/provision", "onb-onda0-billing-001", provisioning.ProvisionTenantRequest{
+			PlanCode:              "CLINICA",
+			CountryCode:           "BR",
+			DefaultLocale:         "pt-BR",
+			CurrencyCode:          "BRL",
+			Timezone:              "America/Sao_Paulo",
+			BillingProvider:       "ASAAS",
+			BillingSubscriptionID: "sub_asaas_998877",
+			SendInvite:            false,
+			Reason:                "onboarding clinica onda 0",
+			Clinic: &provisioning.ClinicInput{
+				LegalName: "Clínica Onda Zero Ltda",
+				TradeName: "Onda Zero",
+			},
+			MasterUser: provisioning.MasterUserInput{
+				FirebaseUID: "fb_uid_onda0_001",
+				FullName:    "Dra. Onda Zero",
+				Email:       "ondazero@clinica.local",
+			},
+		})
+		if provRec.Code != http.StatusCreated {
+			t.Fatalf("esperava 201 para CLINICA com billing, obteve %d (body: %s)", provRec.Code, provRec.Body.String())
+		}
+		var provRes provisioning.ProvisionTenantResult
+		if err := json.Unmarshal(provRec.Body.Bytes(), &provRes); err != nil {
+			t.Fatalf("falha ao decodificar provRes: %v", err)
+		}
+
+		// Verifica password_changed_at preenchido quando send_invite == false.
+		var pwdChangedAt *time.Time
+		if err := provisionerPool.QueryRow(ctx, `SELECT password_changed_at FROM users WHERE id = $1`, provRes.MasterUserID).Scan(&pwdChangedAt); err != nil {
+			t.Fatalf("falha ao consultar password_changed_at: %v", err)
+		}
+		if pwdChangedAt == nil {
+			t.Fatalf("password_changed_at deveria estar preenchido quando send_invite=false")
+		}
+
+		// Verifica billing_provider e billing_subscription_id retornados no GET /internal/v1/tenants/{id}.
+		getRec := doJSON(t, http.MethodGet, "/internal/v1/tenants/"+provRes.TenantID.String(), "", nil)
+		if getRec.Code != http.StatusOK {
+			t.Fatalf("GET tenant esperava 200, obteve %d", getRec.Code)
+		}
+		var detail provisioning.TenantAdminSummary
+		if err := json.Unmarshal(getRec.Body.Bytes(), &detail); err != nil {
+			t.Fatalf("falha ao decodificar detail: %v", err)
+		}
+		if detail.BillingProvider != "ASAAS" || detail.BillingSubscriptionID != "sub_asaas_998877" {
+			t.Fatalf("billing não persistido corretamente: provider=%q sub=%q", detail.BillingProvider, detail.BillingSubscriptionID)
+		}
+
+		// 3. Tentativa de provisionar outro tenant com o mesmo e-mail -> 409 EMAIL_ALREADY_IN_USE_OTHER_TENANT
+		collisionRec := doJSON(t, http.MethodPost, "/internal/v1/tenants/provision", "onb-onda0-collision-001", provisioning.ProvisionTenantRequest{
+			PlanCode:      "INDIVIDUAL",
+			CountryCode:   "BR",
+			DefaultLocale: "pt-BR",
+			CurrencyCode:  "BRL",
+			Timezone:      "America/Sao_Paulo",
+			SendInvite:    true,
+			Reason:        "teste colisao cross-tenant",
+			MasterUser: provisioning.MasterUserInput{
+				FullName: "Outro Tenant Mesmo Email",
+				Email:    "ONDAZERO@clinica.local",
+			},
+		})
+		assertProblemDetail(t, collisionRec, http.StatusConflict, "EMAIL_ALREADY_IN_USE_OTHER_TENANT")
+
+		// 4. Fallback operacional: PATCH /internal/v1/tenants/{id}/status (ACTIVE -> READ_ONLY) + auditoria
+		statusRec := doJSON(t, http.MethodPatch, "/internal/v1/tenants/"+provRes.TenantID.String()+"/status", "", provisioning.UpdateTenantStatusRequest{
+			Status: "READ_ONLY",
+			Reason: "fallback inadimplencia manual",
+		})
+		if statusRec.Code != http.StatusOK {
+			t.Fatalf("PATCH status esperava 200, obteve %d (body: %s)", statusRec.Code, statusRec.Body.String())
+		}
+		var updatedSummary provisioning.TenantAdminSummary
+		if err := json.Unmarshal(statusRec.Body.Bytes(), &updatedSummary); err != nil {
+			t.Fatalf("falha ao decodificar updatedSummary: %v", err)
+		}
+		if updatedSummary.Status != "READ_ONLY" {
+			t.Fatalf("status após PATCH=%q, esperava READ_ONLY", updatedSummary.Status)
+		}
+
+		// 5. GET /internal/v1/provisioning-requests e POST /internal/v1/provisioning-requests/{key}/reconcile
+		listReqRec := doJSON(t, http.MethodGet, "/internal/v1/provisioning-requests?status=COMPLETED&limit=20&page=1", "", nil)
+		if listReqRec.Code != http.StatusOK {
+			t.Fatalf("GET provisioning-requests esperava 200, obteve %d (body: %s)", listReqRec.Code, listReqRec.Body.String())
+		}
+		reconcileRec := doJSON(t, http.MethodPost, "/internal/v1/provisioning-requests/onb-onda0-billing-001/reconcile", "", provisioning.ReconcileProvisioningRequestBody{
+			Reason: "verificacao manual de idempotencia",
+		})
+		if reconcileRec.Code != http.StatusOK {
+			t.Fatalf("POST reconcile esperava 200, obteve %d (body: %s)", reconcileRec.Code, reconcileRec.Body.String())
+		}
 	})
 }

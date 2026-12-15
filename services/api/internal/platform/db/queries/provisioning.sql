@@ -25,16 +25,38 @@ SET status = 'COMPLETED',
     updated_at = $2
 WHERE idempotency_key = $1;
 
+-- name: ListProvisioningRequests :many
+SELECT idempotency_key, onboarding_id, tenant_id, status, payload_json, created_at, updated_at
+FROM provisioning_requests
+WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
+ORDER BY created_at DESC, idempotency_key DESC
+LIMIT sqlc.arg(page_limit)::bigint OFFSET sqlc.arg(page_offset)::bigint;
+
 -- name: InsertTenant :exec
 INSERT INTO tenants (
-    id, slug, plan_code, plan_limits_json, storage_used_bytes, status, entity_type,
+    id, slug, plan_code, plan_limits_json, billing_provider, billing_subscription_id,
+    storage_used_bytes, status, entity_type,
     country_code, default_locale, currency_code, data_region, password_policy_json,
     password_expiration_days, version, created_at, updated_at
 ) VALUES (
-    $1, $2, $3, $4, 0, $5, $6,
-    $7, $8, $9, $10, $11,
-    NULL, 1, $12, $12
+    $1, $2, $3, $4, $5, $6,
+    0, $7, $8,
+    $9, $10, $11, $12, $13,
+    NULL, 1, $14, $14
 );
+
+-- name: UpdateTenantStatusAdmin :execrows
+UPDATE tenants
+SET status = $2,
+    version = version + 1,
+    updated_at = $3
+WHERE id = $1;
+
+-- name: FindUserTenantByFirebaseUIDOrEmail :many
+SELECT tenant_id, id, firebase_uid, email
+FROM users
+WHERE firebase_uid = $1 OR lower(email) = lower($2)
+LIMIT 5;
 
 -- name: InsertUnit :exec
 INSERT INTO units (
@@ -85,11 +107,11 @@ INSERT INTO role_permissions (
 INSERT INTO users (
     tenant_id, id, firebase_uid, role_id, default_unit_id,
     full_name, display_name, national_id_type, national_id, national_id_normalized,
-    email, is_dentist, status, invite_sent_at, activated_at, version, created_at
+    email, is_dentist, status, invite_sent_at, activated_at, password_changed_at, version, created_at
 ) VALUES (
     $1, $2, $3, $4, $5,
     $6, $7, $8, $9, $10,
-    $11, $12, $13, $14, $15, 1, $16
+    $11, $12, $13, $14, $15, $16, 1, $17
 );
 
 -- name: InsertUserUnit :exec
@@ -138,6 +160,8 @@ SELECT
     t.entity_type,
     t.plan_code,
     t.plan_limits_json,
+    t.billing_provider,
+    t.billing_subscription_id,
     t.storage_used_bytes,
     t.country_code,
     t.default_locale,
@@ -158,6 +182,8 @@ SELECT
     t.entity_type,
     t.plan_code,
     t.plan_limits_json,
+    t.billing_provider,
+    t.billing_subscription_id,
     t.storage_used_bytes,
     t.country_code,
     t.default_locale,

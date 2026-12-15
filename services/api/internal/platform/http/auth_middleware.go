@@ -92,6 +92,7 @@ func authMiddlewareWithEnv(api huma.API, verifier idp.TokenVerifier, appEnv stri
 			EmailVerified: verified.EmailVerified,
 			TenantID:      tenantID,
 			UserID:        userID,
+			AuthTime:      verified.AuthTime,
 		}
 		meta := platformauth.RequestMeta{
 			IPAddress: extractClientIP(ctx, appEnv),

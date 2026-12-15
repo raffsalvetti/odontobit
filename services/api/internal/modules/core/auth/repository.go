@@ -137,49 +137,26 @@ func resolveUnitContext(
 	ctx context.Context,
 	tx pgx.Tx,
 	tenantID, userID, unitID uuid.UUID,
-	requireUserUnitLink bool,
 	fallbackCountry, fallbackLocale, fallbackCurrency string,
 ) (unitContextRow, error) {
-	var query string
-	var args []any
-
-	if requireUserUnitLink {
-		query = `
-			SELECT
-				u.id,
-				u.name,
-				coalesce(nullif(cp.trade_name, ''), nullif(cp.legal_name, ''), u.name),
-				u.inactivity_timeout_min,
-				coalesce(nullif(u.country_code, ''), $4),
-				coalesce(nullif(u.locale, ''), $5),
-				coalesce(nullif(u.currency_code, ''), $6),
-				u.timezone
-			FROM user_units uu
-			JOIN units u ON u.tenant_id = uu.tenant_id AND u.id = uu.unit_id
-			LEFT JOIN clinic_profiles cp ON cp.tenant_id = u.tenant_id AND cp.unit_id = u.id
-			WHERE uu.tenant_id = $1 AND uu.user_id = $2 AND uu.unit_id = $3 AND u.status = 'ACTIVE'
-		`
-		args = []any{tenantID, userID, unitID, fallbackCountry, fallbackLocale, fallbackCurrency}
-	} else {
-		query = `
-			SELECT
-				u.id,
-				u.name,
-				coalesce(nullif(cp.trade_name, ''), nullif(cp.legal_name, ''), u.name),
-				u.inactivity_timeout_min,
-				coalesce(nullif(u.country_code, ''), $3),
-				coalesce(nullif(u.locale, ''), $4),
-				coalesce(nullif(u.currency_code, ''), $5),
-				u.timezone
-			FROM units u
-			LEFT JOIN clinic_profiles cp ON cp.tenant_id = u.tenant_id AND cp.unit_id = u.id
-			WHERE u.tenant_id = $1 AND u.id = $2 AND u.status = 'ACTIVE'
-		`
-		args = []any{tenantID, unitID, fallbackCountry, fallbackLocale, fallbackCurrency}
-	}
+	const query = `
+		SELECT
+			u.id,
+			u.name,
+			coalesce(nullif(cp.trade_name, ''), nullif(cp.legal_name, ''), u.name),
+			u.inactivity_timeout_min,
+			coalesce(nullif(u.country_code, ''), $4),
+			coalesce(nullif(u.locale, ''), $5),
+			coalesce(nullif(u.currency_code, ''), $6),
+			u.timezone
+		FROM user_units uu
+		JOIN units u ON u.tenant_id = uu.tenant_id AND u.id = uu.unit_id
+		LEFT JOIN clinic_profiles cp ON cp.tenant_id = u.tenant_id AND cp.unit_id = u.id
+		WHERE uu.tenant_id = $1 AND uu.user_id = $2 AND uu.unit_id = $3 AND u.status = 'ACTIVE'
+	`
 
 	var row unitContextRow
-	if err := tx.QueryRow(ctx, query, args...).Scan(
+	if err := tx.QueryRow(ctx, query, tenantID, userID, unitID, fallbackCountry, fallbackLocale, fallbackCurrency).Scan(
 		&row.UnitID,
 		&row.UnitName,
 		&row.ClinicName,

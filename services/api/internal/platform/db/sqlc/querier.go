@@ -17,6 +17,7 @@ type Querier interface {
 	CountTenants(ctx context.Context) (int64, error)
 	CurrentTenantID(ctx context.Context) (string, error)
 	FailInternalIdempotencyKey(ctx context.Context, arg FailInternalIdempotencyKeyParams) error
+	FindUserTenantByFirebaseUIDOrEmail(ctx context.Context, arg FindUserTenantByFirebaseUIDOrEmailParams) ([]FindUserTenantByFirebaseUIDOrEmailRow, error)
 	GetInternalIdempotencyKeyForUpdate(ctx context.Context, arg GetInternalIdempotencyKeyForUpdateParams) (InternalIdempotencyKey, error)
 	GetProvisioningRequestByKey(ctx context.Context, idempotencyKey string) (ProvisioningRequest, error)
 	GetTenantAdmin(ctx context.Context, id pgtype.UUID) (GetTenantAdminRow, error)
@@ -33,6 +34,7 @@ type Querier interface {
 	InsertUnit(ctx context.Context, arg InsertUnitParams) error
 	InsertUser(ctx context.Context, arg InsertUserParams) error
 	InsertUserUnit(ctx context.Context, arg InsertUserUnitParams) error
+	ListProvisioningRequests(ctx context.Context, arg ListProvisioningRequestsParams) ([]ProvisioningRequest, error)
 	ListTenantEnabledModules(ctx context.Context, tenantID pgtype.UUID) ([]string, error)
 	ListTenantLegalAcceptances(ctx context.Context, tenantID pgtype.UUID) ([]ListTenantLegalAcceptancesRow, error)
 	ListTenantsAdmin(ctx context.Context, arg ListTenantsAdminParams) ([]ListTenantsAdminRow, error)
@@ -41,6 +43,7 @@ type Querier interface {
 	NextTenantSequence(ctx context.Context, arg NextTenantSequenceParams) (int64, error)
 	PruneExpiredRateLimitBuckets(ctx context.Context, expiresAt pgtype.Timestamptz) (int64, error)
 	ReclaimInternalIdempotencyKey(ctx context.Context, arg ReclaimInternalIdempotencyKeyParams) error
+	UpdateTenantStatusAdmin(ctx context.Context, arg UpdateTenantStatusAdminParams) (int64, error)
 }
 
 var _ Querier = (*Queries)(nil)

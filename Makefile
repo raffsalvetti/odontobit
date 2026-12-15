@@ -5,7 +5,7 @@ ENV_FILE := $(if $(wildcard .env.local),.env.local,.env.example)
 API_DIR := services/api
 MIGRATIONS_DIR := $(API_DIR)/migrations
 
-.PHONY: help up down db-migrate db-migrate-down api-run dev-seed sqlc lint test openapi-gen openapi-check docs-check skills-check verify
+.PHONY: help up down db-migrate db-migrate-down api-run web-run dev-seed sqlc lint test openapi-gen openapi-check docs-check skills-check verify
 
 help: ## Lista os alvos disponíveis do Makefile
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -28,6 +28,12 @@ api-run: ## Sobe services/api em modo APP_ENV=local
 	@set -a && source $(ENV_FILE) && set +a && \
 	cd $(API_DIR) && go run ./cmd/api
 
+web-run: ## Sobe apps/manager em Flutter Web com porta fixa 3000 alinhada ao CORS e links de convite
+	cd apps/manager && flutter run -d chrome --web-port=3000 \
+		--dart-define=API_BASE_URL=http://localhost:8080 \
+		--dart-define=USE_FIREBASE_EMULATOR=true \
+		--dart-define=FIREBASE_PROJECT_ID=demo-odontobit
+
 dev-seed: ## Provisiona tenant e usuário master locais de forma idempotente via admin-cli
 	@set -a && source $(ENV_FILE) && set +a && \
 	cd $(API_DIR) && go run ./cmd/admin-cli tenants provision \
@@ -35,7 +41,7 @@ dev-seed: ## Provisiona tenant e usuário master locais de forma idempotente via
 		--locale pt-BR \
 		--currency BRL \
 		--timezone America/Sao_Paulo \
-		--plan CONSULTORIO \
+		--plan ESSENCIAL \
 		--legal-name "Clínica OdontoBit Dev Ltda" \
 		--trade-name "OdontoBit Dev" \
 		--full-name "Admin OdontoBit Dev" \

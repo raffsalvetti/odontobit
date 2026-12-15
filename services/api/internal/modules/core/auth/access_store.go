@@ -78,6 +78,7 @@ func (s *PostgresAccessContextStore) LoadAccessContext(ctx context.Context, inpu
 			PlanLimits:          row.PlanLimits,
 			PasswordPolicy:      row.PasswordPolicy,
 			PasswordExpired:     isPasswordExpired(now, row.PasswordChangedAt, row.PasswordExpirationDays),
+			AuthTime:            input.Claims.AuthTime,
 			RequestMeta:         input.RequestMeta,
 		}
 
@@ -88,7 +89,7 @@ func (s *PostgresAccessContextStore) LoadAccessContext(ctx context.Context, inpu
 			return nil
 		}
 
-		sessionUnitID, sessionValid, lastSeenAt, err := validateUserSession(txCtx, tx, input.Claims.TenantID, row.UserID, input.SessionID, now)
+		sessionUnitID, sessionValid, lastSeenAt, inactivityTimeoutMin, err := validateUserSession(txCtx, tx, input.Claims.TenantID, row.UserID, input.SessionID, now)
 		if err != nil {
 			return err
 		}
@@ -98,8 +99,9 @@ func (s *PostgresAccessContextStore) LoadAccessContext(ctx context.Context, inpu
 		}
 		access.SessionID = *input.SessionID
 
-		// Write-throttling de user_sessions.last_seen_at para evitar pressão de WAL no Cloud SQL.
-		if now.Sub(lastSeenAt) >= throttleWindow {
+		// Write-throttling dinâmico de user_sessions.last_seen_at (min(base, inactivityTimeout/4) — ADR-0003).
+		effectiveThrottle := platformauth.EffectiveSessionThrottleWindow(inactivityTimeoutMin, throttleWindow)
+		if now.Sub(lastSeenAt) >= effectiveThrottle {
 			if _, updErr := tx.Exec(txCtx, `
 				UPDATE user_sessions
 				SET last_seen_at = $1
@@ -110,16 +112,13 @@ func (s *PostgresAccessContextStore) LoadAccessContext(ctx context.Context, inpu
 		}
 
 		targetUnitID := sessionUnitID
-		requireUnitLink := false
 		if input.RequestedUnitID != nil && *input.RequestedUnitID != uuid.Nil {
 			targetUnitID = *input.RequestedUnitID
-			requireUnitLink = true
 		}
 
 		unitRow, err := resolveUnitContext(
 			txCtx, tx,
 			input.Claims.TenantID, row.UserID, targetUnitID,
-			requireUnitLink,
 			row.CountryCode, row.DefaultLocale, row.CurrencyCode,
 		)
 		if err != nil {
@@ -168,15 +167,14 @@ func validateUserSession(
 	tenantID, userID uuid.UUID,
 	sessionID *uuid.UUID,
 	now time.Time,
-) (unitID uuid.UUID, valid bool, lastSeenAt time.Time, err error) {
+) (unitID uuid.UUID, valid bool, lastSeenAt time.Time, inactivityTimeoutMin int, err error) {
 	if sessionID == nil || *sessionID == uuid.Nil {
-		return uuid.Nil, false, time.Time{}, nil
+		return uuid.Nil, false, time.Time{}, 0, nil
 	}
 
 	var (
-		expiresAt            time.Time
-		revokedAt            *time.Time
-		inactivityTimeoutMin int
+		expiresAt time.Time
+		revokedAt *time.Time
 	)
 	qErr := tx.QueryRow(ctx, `
 		SELECT s.unit_id, s.last_seen_at, s.expires_at, s.revoked_at, u.inactivity_timeout_min
@@ -192,19 +190,19 @@ func validateUserSession(
 	)
 	if qErr != nil {
 		if errors.Is(qErr, pgx.ErrNoRows) {
-			return uuid.Nil, false, time.Time{}, nil
+			return uuid.Nil, false, time.Time{}, 0, nil
 		}
-		return uuid.Nil, false, time.Time{}, fmt.Errorf("auth: falha ao consultar user_sessions: %w", qErr)
+		return uuid.Nil, false, time.Time{}, 0, fmt.Errorf("auth: falha ao consultar user_sessions: %w", qErr)
 	}
 
 	if revokedAt != nil || !expiresAt.After(now) {
-		return uuid.Nil, false, time.Time{}, nil
+		return uuid.Nil, false, time.Time{}, 0, nil
 	}
 
 	inactivityLimit := time.Duration(inactivityTimeoutMin) * time.Minute
 	if inactivityLimit > 0 && now.Sub(lastSeenAt) > inactivityLimit {
-		return uuid.Nil, false, time.Time{}, nil
+		return uuid.Nil, false, time.Time{}, 0, nil
 	}
 
-	return unitID, true, lastSeenAt, nil
+	return unitID, true, lastSeenAt, inactivityTimeoutMin, nil
 }

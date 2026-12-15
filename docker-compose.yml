@@ -24,6 +24,8 @@ services:
     container_name: odontobit-firebase-auth
     ports:
       - "9099:9099"
+    volumes:
+      - odontobit_firebase_auth_data:/emulator/data
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9099/ >/dev/null 2>&1 || exit 1"]
       interval: 5s
@@ -44,3 +46,4 @@ services:
 
 volumes:
   odontobit_pg_data:
+  odontobit_firebase_auth_data:

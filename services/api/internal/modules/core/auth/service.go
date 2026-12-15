@@ -89,16 +89,13 @@ func (s *Service) CreateSession(ctx context.Context, claims platformauth.Claims,
 		}
 
 		targetUnitID := row.DefaultUnitID
-		requireUnitLink := false
 		if requestedUnitID != nil && *requestedUnitID != uuid.Nil {
 			targetUnitID = *requestedUnitID
-			requireUnitLink = true
 		}
 
 		unitRow, err := resolveUnitContext(
 			txCtx, tx,
 			claims.TenantID, row.UserID, targetUnitID,
-			requireUnitLink,
 			row.CountryCode, row.DefaultLocale, row.CurrencyCode,
 		)
 		if err != nil {
@@ -277,7 +274,10 @@ func (s *Service) LogoutCurrentSession(ctx context.Context, access platformauth.
 	})
 }
 
-// UpdatePassword valida força da senha, atualiza no IdP, renova password_changed_at, revoga demais sessões e audita.
+const recentReauthMaxAge = 15 * time.Minute
+
+// UpdatePassword valida força da senha (e reautenticação recente quando aplicável), atualiza PostgreSQL + IdP de forma consistente,
+// renova password_changed_at, revoga demais sessões e audita.
 func (s *Service) UpdatePassword(ctx context.Context, access platformauth.AccessContext, newPassword string) error {
 	if s == nil || s.deps.AppPool == nil {
 		return db.ErrNilPool
@@ -289,14 +289,14 @@ func (s *Service) UpdatePassword(ctx context.Context, access platformauth.Access
 		return errors.New("auth: cliente IdP não inicializado")
 	}
 
-	if err := s.deps.IDPClient.UpdatePassword(ctx, access.FirebaseUID, newPassword); err != nil {
-		return fmt.Errorf("auth: falha ao atualizar senha no Identity Platform: %w", err)
-	}
-	if err := s.deps.IDPClient.RevokeRefreshTokens(ctx, access.FirebaseUID); err != nil {
-		return fmt.Errorf("auth: falha ao revogar refresh tokens no Identity Platform: %w", err)
+	now := s.deps.NowFn().UTC()
+	if !access.PasswordExpired && !access.AuthTime.IsZero() && now.Sub(access.AuthTime) > recentReauthMaxAge {
+		return &platformauth.ValidationError{
+			Field:   "auth_time",
+			Message: "reautenticação recente obrigatória para alteração voluntária de senha",
+		}
 	}
 
-	now := s.deps.NowFn().UTC()
 	return db.WithTenantTx(ctx, s.deps.AppPool, access.TenantID, func(txCtx context.Context, tx pgx.Tx) error {
 		if _, err := tx.Exec(txCtx, `
 			UPDATE users
@@ -326,7 +326,7 @@ func (s *Service) UpdatePassword(ctx context.Context, access platformauth.Access
 
 		unitID := access.UnitID
 		userID := access.UserID
-		return insertAuditLog(txCtx, tx, auditLogParams{
+		if auditErr := insertAuditLog(txCtx, tx, auditLogParams{
 			TenantID:       access.TenantID,
 			UnitID:         &unitID,
 			TimestampUTC:   now,
@@ -339,7 +339,17 @@ func (s *Service) UpdatePassword(ctx context.Context, access platformauth.Access
 			AfterStateJSON: afterState,
 			IPAddress:      access.RequestMeta.IPAddress,
 			UserAgent:      access.RequestMeta.UserAgent,
-		})
+		}); auditErr != nil {
+			return auditErr
+		}
+
+		if idpErr := s.deps.IDPClient.UpdatePassword(txCtx, access.FirebaseUID, newPassword); idpErr != nil {
+			return fmt.Errorf("auth: falha ao atualizar senha no Identity Platform: %w", idpErr)
+		}
+		if revErr := s.deps.IDPClient.RevokeRefreshTokens(txCtx, access.FirebaseUID); revErr != nil {
+			return fmt.Errorf("auth: falha ao revogar refresh tokens no Identity Platform: %w", revErr)
+		}
+		return nil
 	})
 }
 

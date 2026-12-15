@@ -43,6 +43,18 @@ func (s *spyProvisioningUseCase) SendEmail(_ context.Context, _ provisioning.Ope
 	return provisioning.SendEmailResult{}, nil
 }
 
+func (s *spyProvisioningUseCase) ListProvisioningRequests(_ context.Context, _ provisioning.OperatorContext, _ string, _, _ int) (provisioning.ListProvisioningRequestsResult, error) {
+	return provisioning.ListProvisioningRequestsResult{}, nil
+}
+
+func (s *spyProvisioningUseCase) ReconcileProvisioningRequest(_ context.Context, _ provisioning.OperatorContext, _, _ string) (provisioning.ProvisionTenantResult, error) {
+	return s.result, nil
+}
+
+func (s *spyProvisioningUseCase) UpdateTenantStatus(_ context.Context, _ provisioning.OperatorContext, tenantID uuid.UUID, req provisioning.UpdateTenantStatusRequest) (provisioning.TenantAdminSummary, error) {
+	return provisioning.TenantAdminSummary{TenantID: tenantID, Status: req.Status}, nil
+}
+
 func TestAdminCLICommands(t *testing.T) {
 	t.Run("CA-18_admin_cli_provision_local_dev_seed_sem_vazar_token", func(t *testing.T) {
 		const secretToken = "segredo-local-123"
@@ -93,7 +105,7 @@ func TestAdminCLICommands(t *testing.T) {
 			"--locale", "pt-BR",
 			"--currency", "BRL",
 			"--timezone", "America/Sao_Paulo",
-			"--plan", "CONSULTORIO",
+			"--plan", "ESSENCIAL",
 			"--send-invite",
 			"--email", "admin@clinica.local",
 			"--reason", "dev-seed",
@@ -130,7 +142,7 @@ func TestAdminCLICommands(t *testing.T) {
 			t.Fatalf("Idempotency-Key enviada=%q, esperava dev-seed-local-01", spy.lastIdemKey)
 		}
 		if spy.lastReq.CountryCode != "BR" || spy.lastReq.DefaultLocale != "pt-BR" || spy.lastReq.CurrencyCode != "BRL" ||
-			spy.lastReq.Timezone != "America/Sao_Paulo" || spy.lastReq.PlanCode != "CONSULTORIO" ||
+			spy.lastReq.Timezone != "America/Sao_Paulo" || spy.lastReq.PlanCode != "ESSENCIAL" ||
 			!spy.lastReq.SendInvite || spy.lastReq.MasterUser.Email != "admin@clinica.local" || spy.lastReq.Reason != "dev-seed" {
 			t.Fatalf("payload enviado pela admin-cli divergente: %+v", spy.lastReq)
 		}
@@ -181,6 +193,75 @@ func TestAdminCLICommands(t *testing.T) {
 		}
 		if got := requestsReceived.Load(); got != 0 {
 			t.Fatalf("nenhuma requisição HTTP deveria ser enviada sem --reason, mas recebeu %d", got)
+		}
+	})
+
+	t.Run("Onda0_admin_cli_tenants_status_e_reconcile_exigem_reason_e_executam_fallback", func(t *testing.T) {
+		const secretToken = "segredo-local-123"
+		targetTenantID := uuid.Must(uuid.NewV7())
+		spy := &spyProvisioningUseCase{
+			result: provisioning.ProvisionTenantResult{
+				TenantID:       targetTenantID,
+				UnitID:         uuid.Must(uuid.NewV7()),
+				MasterUserID:   uuid.Must(uuid.NewV7()),
+				EnabledModules: []string{"MOD-CORE", "MOD-LOC-BR"},
+				Created:        false,
+			},
+		}
+
+		var logBuf bytes.Buffer
+		logger := logging.NewLogger(&logBuf, nil)
+		srv := platformhttp.NewServer(platformhttp.ServerOptions{Logger: logger})
+		verifier := platformhttp.NewLocalStaticTokenVerifier(secretToken)
+		provisioning.RegisterInternalRoutes(srv.API, platformhttp.InternalAuthMiddleware(srv.API, verifier, logger), spy)
+		ts := httptest.NewServer(srv.Router)
+		defer ts.Close()
+
+		env := map[string]string{
+			"APP_ENV":              "local",
+			"INTERNAL_AUTH_MODE":   "local-static-token",
+			"LOCAL_INTERNAL_TOKEN": secretToken,
+			"ADMIN_API_BASE_URL":   ts.URL,
+		}
+		lookupEnv := func(key string) (string, bool) {
+			val, ok := env[key]
+			return val, ok
+		}
+
+		// 1. tenants status sem --reason falha localmente
+		var stdout, stderr bytes.Buffer
+		code := Run(context.Background(), []string{
+			"tenants", "status",
+			"--status", "READ_ONLY",
+			targetTenantID.String(),
+		}, RunOptions{LookupEnv: lookupEnv, HTTPClient: ts.Client(), Stdout: &stdout, Stderr: &stderr})
+		if code == 0 || !strings.Contains(stderr.String(), "--reason") {
+			t.Fatalf("tenants status sem --reason deveria falhar localmente: code=%d stderr=%q", code, stderr.String())
+		}
+
+		// 2. tenants status válido -> 200
+		stdout.Reset()
+		stderr.Reset()
+		code = Run(context.Background(), []string{
+			"tenants", "status",
+			"--status", "READ_ONLY",
+			"--reason", "inadimplencia-manual",
+			targetTenantID.String(),
+		}, RunOptions{LookupEnv: lookupEnv, HTTPClient: ts.Client(), Stdout: &stdout, Stderr: &stderr})
+		if code != 0 || !strings.Contains(stdout.String(), "READ_ONLY") {
+			t.Fatalf("tenants status válido falhou: code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+		}
+
+		// 3. tenants reconcile válido -> 200
+		stdout.Reset()
+		stderr.Reset()
+		code = Run(context.Background(), []string{
+			"tenants", "reconcile",
+			"--reason", "reconciliacao-manual",
+			"onb-reconcile-01",
+		}, RunOptions{LookupEnv: lookupEnv, HTTPClient: ts.Client(), Stdout: &stdout, Stderr: &stderr})
+		if code != 0 || !strings.Contains(stdout.String(), targetTenantID.String()) {
+			t.Fatalf("tenants reconcile válido falhou: code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 		}
 	})
 }

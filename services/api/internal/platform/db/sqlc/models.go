@@ -38,6 +38,101 @@ type AuditLog struct {
 	Justification   *string
 }
 
+type AuditLogs2025 struct {
+	TenantID        pgtype.UUID
+	ID              pgtype.UUID
+	UnitID          pgtype.UUID
+	TimestampUtc    pgtype.Timestamptz
+	ActorUserID     pgtype.UUID
+	ActorName       string
+	ActorRole       string
+	ModuleCode      string
+	ActionType      string
+	EntityType      string
+	EntityID        pgtype.UUID
+	BeforeStateJson []byte
+	AfterStateJson  []byte
+	IpAddress       *string
+	UserAgent       *string
+	Justification   *string
+}
+
+type AuditLogs2026 struct {
+	TenantID        pgtype.UUID
+	ID              pgtype.UUID
+	UnitID          pgtype.UUID
+	TimestampUtc    pgtype.Timestamptz
+	ActorUserID     pgtype.UUID
+	ActorName       string
+	ActorRole       string
+	ModuleCode      string
+	ActionType      string
+	EntityType      string
+	EntityID        pgtype.UUID
+	BeforeStateJson []byte
+	AfterStateJson  []byte
+	IpAddress       *string
+	UserAgent       *string
+	Justification   *string
+}
+
+type AuditLogs2027 struct {
+	TenantID        pgtype.UUID
+	ID              pgtype.UUID
+	UnitID          pgtype.UUID
+	TimestampUtc    pgtype.Timestamptz
+	ActorUserID     pgtype.UUID
+	ActorName       string
+	ActorRole       string
+	ModuleCode      string
+	ActionType      string
+	EntityType      string
+	EntityID        pgtype.UUID
+	BeforeStateJson []byte
+	AfterStateJson  []byte
+	IpAddress       *string
+	UserAgent       *string
+	Justification   *string
+}
+
+type AuditLogs2028 struct {
+	TenantID        pgtype.UUID
+	ID              pgtype.UUID
+	UnitID          pgtype.UUID
+	TimestampUtc    pgtype.Timestamptz
+	ActorUserID     pgtype.UUID
+	ActorName       string
+	ActorRole       string
+	ModuleCode      string
+	ActionType      string
+	EntityType      string
+	EntityID        pgtype.UUID
+	BeforeStateJson []byte
+	AfterStateJson  []byte
+	IpAddress       *string
+	UserAgent       *string
+	Justification   *string
+}
+
+type AuditLogsDefault struct {
+	TenantID        pgtype.UUID
+	ID              pgtype.UUID
+	UnitID          pgtype.UUID
+	TimestampUtc    pgtype.Timestamptz
+	ActorUserID     pgtype.UUID
+	ActorName       string
+	ActorRole       string
+	ModuleCode      string
+	ActionType      string
+	EntityType      string
+	EntityID        pgtype.UUID
+	BeforeStateJson []byte
+	AfterStateJson  []byte
+	IpAddress       *string
+	UserAgent       *string
+	Justification   *string
+}
+
 type ClinicHoliday struct {
 	TenantID    pgtype.UUID
 	ID          pgtype.UUID
@@ -110,6 +205,16 @@ type DocumentVerification struct {
 	IssuerLicense    string
 	IssuedAt         pgtype.Timestamptz
 	Sha256Hash       string
+}
+
+type DocumentVerificationEvent struct {
+	TenantID         pgtype.UUID
+	ID               pgtype.UUID
+	VerificationCode string
+	EventType        string
+	Reason           *string
+	EventAt          pgtype.Timestamptz
+	ActorUserID      pgtype.UUID
 }
 
 type InternalIdempotencyKey struct {
@@ -191,6 +296,8 @@ type Tenant struct {
 	Version                int32
 	CreatedAt              pgtype.Timestamptz
 	UpdatedAt              pgtype.Timestamptz
+	BillingProvider        *string
+	BillingSubscriptionID  *string
 }
 
 type TenantEntitlement struct {
@@ -286,4 +393,5 @@ type UserUnit struct {
 	UserID    pgtype.UUID
 	UnitID    pgtype.UUID
 	CreatedAt pgtype.Timestamptz
+	RoleID    pgtype.UUID
 }

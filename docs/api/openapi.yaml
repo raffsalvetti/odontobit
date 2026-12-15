@@ -60,7 +60,9 @@ components:
       properties:
         allow_quota_expansion:
           description: Indica se o plano aceita expansão de cota.
-          type: boolean
+          type:
+            - boolean
+            - "null"
         max_active_dentists:
           description: Limite máximo de profissionais ativos (null = ilimitado).
           format: int64
@@ -76,11 +78,15 @@ components:
         max_files:
           description: Limite opcional de arquivos armazenados (null = ilimitado).
           format: int64
-          type: integer
+          type:
+            - integer
+            - "null"
         max_patients:
           description: Limite opcional de pacientes ativos (null = ilimitado).
           format: int64
-          type: integer
+          type:
+            - integer
+            - "null"
         max_storage_bytes:
           description: Limite máximo de armazenamento em bytes (null = ilimitado).
           format: int64
@@ -360,13 +366,30 @@ components:
         label_key:
           description: Chave i18n (.arb) do rótulo.
           type: string
+        mask:
+          description: Máscara declarativa opcional para preenchimento na UI.
+          type: string
+        max_length:
+          description: Tamanho máximo aceito para o campo.
+          format: int64
+          type: integer
+        option_specs:
+          description: Opções tipadas com label_key e fallback_label quando type=enum.
+          items:
+            $ref: "#/components/schemas/SelectOptionSpec"
+          type:
+            - array
+            - "null"
         options:
-          description: Opções válidas quando type=enum.
+          description: Valores válidos quando type=enum (compatibilidade).
           items:
             type: string
           type:
             - array
             - "null"
+        pattern:
+          description: Expressão regular opcional de pré-validação.
+          type: string
         required:
           description: Indica se o campo é obrigatório.
           type: boolean
@@ -468,6 +491,9 @@ components:
     LegalDocumentSpec:
       additionalProperties: false
       properties:
+        content_url:
+          description: Endpoint público para consulta do texto oficial versionado do documento legal.
+          type: string
         document_sha256:
           description: Hash SHA-256 hexadecimal oficial do documento vigente.
           type: string
@@ -622,6 +648,38 @@ components:
         - code
         - request_id
       type: object
+    PublicLegalDocumentHTTPOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/PublicLegalDocumentHTTPOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        content_markdown:
+          description: Conteúdo oficial em Markdown para exibição no gate de aceite.
+          type: string
+        document_sha256:
+          description: Hash SHA-256 hexadecimal oficial do documento.
+          type: string
+        document_type:
+          description: Tipo do documento legal.
+          type: string
+        document_version:
+          description: Versão oficial do documento legal.
+          type: string
+        title:
+          description: Título legível do documento legal.
+          type: string
+      required:
+        - document_type
+        - document_version
+        - document_sha256
+        - title
+        - content_markdown
+      type: object
     PublicLocalizationCountriesResponseBody:
       additionalProperties: false
       properties:
@@ -684,6 +742,23 @@ components:
       required:
         - accepted
         - pending_documents
+      type: object
+    SelectOptionSpec:
+      additionalProperties: false
+      properties:
+        fallback_label:
+          description: Rótulo padrão de fallback.
+          type: string
+        label_key:
+          description: Chave i18n (.arb) do rótulo localizado.
+          type: string
+        value:
+          description: Valor canônico persistido no backend.
+          type: string
+      required:
+        - value
+        - label_key
+        - fallback_label
       type: object
     SessionBootstrap:
       additionalProperties: false
@@ -1010,6 +1085,45 @@ paths:
       summary: Liveness probe
       tags:
         - Health
+  /public/v1/legal/documents/{documentType}/{version}:
+    get:
+      description: Retorna o conteúdo oficial e o hash SHA-256 correspondente aos documentos legais vigentes referenciados por LegalDocumentSpec.content_url.
+      operationId: get-public-legal-document
+      parameters:
+        - description: Tipo do documento legal (TERMS_OF_USE ou DPA).
+          in: path
+          name: documentType
+          required: true
+          schema:
+            description: Tipo do documento legal (TERMS_OF_USE ou DPA).
+            enum:
+              - TERMS_OF_USE
+              - DPA
+            type: string
+        - description: Versão oficial do documento legal.
+          in: path
+          name: version
+          required: true
+          schema:
+            description: Versão oficial do documento legal.
+            minLength: 1
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicLegalDocumentHTTPOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      summary: Consulta o texto versionado oficial de Termos de Uso ou DPA
+      tags:
+        - Public
   /public/v1/localization/countries:
     get:
       description: Retorna os metadados tipados dos pacotes de localização registrados em memória (GENERIC e MOD-LOC-<ISO>) sem exigir login.
