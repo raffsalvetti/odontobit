@@ -35,7 +35,7 @@
   - Novas tabelas ou migrations PostgreSQL (reutiliza integralmente `units.version` e `tenants.version` consolidados em `00002_core_multi_tenant_foundation.sql` na `03-US-01-01a`).
   - Motor núcleo `CountryPack`, `GENERIC`, `MOD-LOC-BR` base e `GET /public/v1/localization/countries` (já entregues na `02-US-01-06a`).
   - Detecção automática de idioma e seleção manual de país no pré-cadastro da `apps/landing-page/` (trilha dedicada da `apps/landing-page/`, fora do escopo de `apps/manager/`, que consumirá `GET /public/v1/localization/countries` já entregue na `02-US-01-06a`).
-  - Capacidades ISP futuras (`PostalLookupProvider` na Sprint 2 — `US-02-01b`; `MetadataSchemaValidator` na Sprint 2 — `US-02-03` para `dentist_profiles`, estendido depois a `EP-05`/`EP-08`; `ControlledPrescriptionProvider` na Sprint 7; `TaxExportProvider` e `AmountSpeller` nas Sprints 7–8).
+  - Capacidades ISP futuras (`MetadataSchemaValidator` na Sprint 2 — `US-02-03` para `dentist_profiles`, estendido depois a `EP-05`/`EP-08`; `PostalLookupProvider` na Sprint 3 — `US-02-01b`; `DentalNotationProvider` e `ControlledPrescriptionProvider` na Sprint 6 — `EP-06`/`EP-07`; `AmountSpeller` na Sprint 7 — `EP-08`; e `TaxExportProvider` na Release 2 — `EP-12`).
   - Formulário institucional da clínica, endereço completo e upload de logomarca (`08-US-02-01a`).
   - CRUD administrativo completo de usuários em `/api/v1/users` (entra na Sprint 2 — `US-02-03`).
 
@@ -336,7 +336,7 @@ Funcionalidade: Alternância regional autenticada da clínica, preferência pess
 - [ ] Frontend Flutter (`apps/manager/`):
   - Cliente Dart regenerado em `lib/generated/` via `dart run swagger_parser && dart run build_runner build --delete-conflicting-outputs` a partir de `docs/api/openapi.yaml` (sem edição manual em `lib/generated/`).
   - Tela *Configurações → Localização e Idioma* e atualização reativa de `localizationProvider` implementadas com 100% das strings em `.arb` (`pt_BR`) e zero literais hardcoded de país/moeda/documento (`BR`, `BRL`, `R$`, `CPF`, `CNPJ`, `CRO`, `CEP`).
-  - `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, `flutter analyze --fatal-infos lib/app lib/core lib/features` e `flutter test` passam com saída `0`.
+  - `flutter gen-l10n`, `dart format --output=none --set-exit-if-changed .`, `flutter analyze --fatal-infos` e `flutter test` passam com saída `0`.
 - [ ] `python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict` passa com saída `0`.
 
 ### Evidência Obrigatória no Resumo do PR

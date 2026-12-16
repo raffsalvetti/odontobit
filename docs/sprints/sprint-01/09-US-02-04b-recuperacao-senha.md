@@ -159,7 +159,7 @@ Funcionalidade: Fluxo dedicado de recuperação de senha ("Esqueci minha senha")
 
     @http-contract @integration-db @security
     Cenário: CA-05 — Link de redefinição contendo oobCode nunca vaza em log/slog, audit_logs ou internal_idempotency_keys
-      Dado um usuário "ACTIVE" com "idp.AdminClient" gerando link contendo "oobCode=SECRET-OOB-998877"
+      Dado um usuário "ACTIVE" com "idp.ActionLinkAdminClient.GeneratePasswordResetLinkWithURL" gerando link contendo "oobCode=SECRET-OOB-998877"
       E um logger "log/slog" capturando a saída em memória
       Quando o cliente envia POST para "/public/v1/auth/password-reset" e o worker "POST /internal/v1/tasks/send-email" conclui o envio
       Então o status HTTP da solicitação deve ser 202

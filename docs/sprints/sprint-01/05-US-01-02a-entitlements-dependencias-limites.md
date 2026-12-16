@@ -34,7 +34,7 @@
   - **Administração SaaS (`PUT /internal/v1/tenants/{tenantId}/entitlements` + `cmd/admin-cli`):**
     - Endpoint interno Huma v2 registrado com **`Hidden: true`** (nunca exposto em `docs/api/openapi.yaml` nem no cliente Dart gerado), autenticado via OIDC/IAM com `Idempotency-Key` (persistida atomicamente em `internal_idempotency_keys` na mesma transação, retornando `409 IDEMPOTENCY_KEY_CONFLICT` em reuso com payload divergente) e `reason` obrigatório, executando exclusivamente no pool isolado `odontobit_provisioner` (`ADR-0002`, `RN-MOD-006`) para alterar `plan_code`, `plan_limits_json`, `status` da assinatura e módulos em `tenant_entitlements`.
     - Trilha dupla *append-only* obrigatória em `platform_admin_audit_logs` (autor OIDC, timestamp, resumo e `reason`) e em `audit_logs` do tenant (`MODULE_TOGGLE`, `TENANT_STATUS_CHANGE`, `PLAN_LIMITS_UPDATED` — `RN-MOD-003`, `ADR-0009`).
-    - Subcomandos operacionais em `services/api/cmd/admin-cli` para alterar plano/limites, status da assinatura e módulos com `--reason` obrigatório.
+    - Subcomandos operacionais em `services/api/cmd/admin-cli` para alterar plano/limites, status da assinatura e módulos via `PUT /internal/v1/tenants/{tenantId}/entitlements` (ex.: `admin-cli tenants entitlements`) com `--reason` obrigatório, coexistindo sem colisão e preservando a retrocompatibilidade do fallback `admin-cli tenants status` (`PATCH /internal/v1/tenants/{tenantId}/status`) entregue na Onda 0.
   - **Endpoint autenticado de leitura no Manager (`GET /api/v1/modules`):**
     - Implementação da rota canônica `GET /api/v1/modules` ([contratos-api-mvp.md](../../arquitetura/contratos-api-mvp.md) §4.1), registrada incondicionalmente em `platformhttp.NewServer` (tolerando dependências `nil` em `cmd/openapi-gen`), retornando a lista tipada de módulos do tenant (`code`, `is_base`, `contracted_enabled`, `operational_enabled`, `effective_enabled`, `dependencies`, `limits_json`, `valid_until`), somada ao resumo de assinatura (`plan_code`, `tenant_status`, `plan_limits` e contadores agregados `usage`), com atualização de `docs/api/openapi.yaml` via `cmd/openapi-gen`.
   - *Nota de teste:* rotas sintéticas `/api/v1/_test/*` usadas em `CA-15`, `CA-17`, `CA-18` e `CA-19` devem ser registradas exclusivamente em arquivos `*_test.go`, nunca montadas em `cmd/api` nem exportadas por `cmd/openapi-gen`.
@@ -361,7 +361,7 @@ Funcionalidade: Engine de entitlements, grafo de dependências, limites comercia
     @http-contract @security
     Cenário: CA-23 — Subcomandos de entitlements em cmd/admin-cli exigem --reason localmente e não vazam token
       Dado a CLI "cmd/admin-cli" configurada com "LOCAL_INTERNAL_TOKEN=segredo-ent-123" apontando para um servidor de teste
-      Quando executo o subcomando de atualização de entitlements sem "--reason" e em seguida com "--reason" válido e "--idempotency-key"
+      Quando executo o subcomando "tenants entitlements" de atualização de entitlements sem "--reason" e em seguida com "--reason" válido e "--idempotency-key"
       Então a execução sem "--reason" deve falhar localmente com código de saída diferente de 0 sem chamar a API
       E a execução com "--reason" válido deve concluir com código de saída 0 sem imprimir "segredo-ent-123" em "stdout" ou "stderr"
 

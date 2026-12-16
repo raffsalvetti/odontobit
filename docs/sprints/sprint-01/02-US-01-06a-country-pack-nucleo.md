@@ -28,9 +28,9 @@
   - Endpoint público Huma v2 `GET /public/v1/localization/countries` (sem login, resolvendo países apenas via `localization.Registry` em memória — registrado incondicionalmente em `platformhttp.NewServer` com fallback seguro para `localization.NewRegistry()` quando `cmd/openapi-gen` invoca `ServerOptions{}` — protegido nesta fatia pelo *burst shield* local em memória de `internal/platform/ratelimit` e exportado em `docs/api/openapi.yaml`), incluindo `Retry-After` em `Access-Control-Expose-Headers` (`ETag, X-Request-Id, Retry-After`) em `services/api/internal/platform/http/server.go` para leitura cross-origin em respostas `429` no browser (`contratos-api-mvp.md` §2.2).
   - Endurecimento definitivo das regras **`depguard`** em `services/api/.golangci.yml` proibindo imports de `internal/modules/loc/...` tanto em `internal/modules/**` quanto em `internal/platform/**` (permitindo apenas `cmd/api/**` e arquivos de teste).
 - **Não entra nesta fatia (entrega faseada `ADR-0008`):**
-  - `PostalLookupProvider` (entra na Sprint 2 — `US-02-01b`, via `GET /api/v1/localization/postal-lookup`) e `MetadataSchemaValidator` (entra na Sprint 2 — `US-02-03` para `dentist_profiles.country_metadata_json`, estendido depois a `EP-05`/`EP-08`; a validação de `clinic_profiles` já entra nesta fatia via `CountryPack.ValidateClinicMetadata`).
-  - `ControlledPrescriptionProvider` (entra na Sprint 7 — `EP-07`).
-  - `TaxExportProvider` e `AmountSpeller` (entram nas Sprints 7–8 — `EP-08`).
+  - `MetadataSchemaValidator` (entra na Sprint 2 — `US-02-03` para `dentist_profiles.country_metadata_json`, estendido depois a `EP-05`/`EP-08`; a validação de `clinic_profiles` já entra nesta fatia via `CountryPack.ValidateClinicMetadata`) e `PostalLookupProvider` (entra na Sprint 3 — `US-02-01b`, via `GET /api/v1/localization/postal-lookup`).
+  - `DentalNotationProvider` e `ControlledPrescriptionProvider` (entram na Sprint 6 — `EP-06`/`EP-07`).
+  - `AmountSpeller` (entra na Sprint 7 — `EP-08`) e `TaxExportProvider` (entra na Release 2 — `EP-12`).
   - Camada distribuída `UNLOGGED TABLE rate_limit_buckets` do `ratelimit.Limiter` (entra com as migrations de banco na `03-US-01-01a`).
   - Endpoint autenticado `GET/PUT /api/v1/clinic/localization` e UI Flutter (entram na `07-US-01-06b`).
 

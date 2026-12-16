@@ -28,7 +28,7 @@
     - `401 AUTH_TOKEN_INVALID` / `401 SESSION_REVOKED` (limpeza de sessão, `X-Session-Id` e rascunhos locais + redirect `/login`);
     - `403 EMAIL_NOT_VERIFIED` no bootstrap;
     - `403 PASSWORD_EXPIRED` (tela `/auth/change-password` consumindo `PUT /api/v1/auth/password`);
-    - `403 LEGAL_ACCEPTANCE_REQUIRED` (tela `/legal-acceptance` consumindo `GET/POST /api/v1/clinic/legal-acceptances` para Administrador ou aviso bloqueante para não-administradores);
+    - `403 LEGAL_ACCEPTANCE_REQUIRED` (tela `/legal-acceptance` consumindo `GET /api/v1/clinic/legal-acceptances` + `GET /public/v1/legal/documents/{documentType}/{version}` via `LegalDocumentSpec.content_url` para exibir o texto oficial versionado e `POST /api/v1/clinic/legal-acceptances` para aceite pelo Administrador, ou aviso bloqueante para não-administradores);
     - `403 TENANT_SUSPENDED` / status `SUSPENDED` ou `PENDING_PAYMENT` (tela bloqueante `/suspended`);
     - `tenant_status == READ_ONLY` / `403 TENANT_READ_ONLY` (banner persistente, desabilitação de ações de mutação na UI, preservando leituras e ações de exportação legal `RF-PAC-009`) e `GRACE_PERIOD` (banner persistente de carência mantendo operação liberada);
     - `403 MODULE_DISABLED` (atualização reativa de `entitlementsProvider` via `GET /api/v1/auth/me` + redirect para rota segura);
@@ -166,7 +166,7 @@ Funcionalidade: Shell Flutter modular, GoRouter guards, gates de sessão e degra
       Dado um usuário autenticado com perfil "<perfil>" e permissão administrativa "<pode_configurar>" cujo tenant possui Termos/DPA pendentes (403 LEGAL_ACCEPTANCE_REQUIRED)
       Quando o usuário tenta acessar "/dashboard"
       Então o GoRouter guard redireciona para "/legal-acceptance" mantendo o botão de logout visível
-      E a presença do formulário de aceite dos documentos carregados via "GET /api/v1/clinic/legal-acceptances" deve ser "<exibe_aceite>"
+      E a presença do formulário de aceite dos documentos carregados via "GET /api/v1/clinic/legal-acceptances" e "GET /public/v1/legal/documents/{documentType}/{version}" ("content_url") deve ser "<exibe_aceite>"
       E a presença do aviso orientando acionar o Administrador da Clínica deve ser "<exibe_aviso>"
 
       Exemplos:
@@ -176,7 +176,7 @@ Funcionalidade: Shell Flutter modular, GoRouter guards, gates de sessão e degra
 
     @widget @security
     Cenário: CA-09 — Aceite de Termos/DPA pelo Administrador envia POST /api/v1/clinic/legal-acceptances e libera o shell
-      Dado um Administrador da Clínica na tela "/legal-acceptance" com Termos de Uso e DPA vigentes carregados
+      Dado um Administrador da Clínica na tela "/legal-acceptance" com Termos de Uso e DPA vigentes e seu conteúdo oficial carregados via "GET /api/v1/clinic/legal-acceptances" e "GET /public/v1/legal/documents/{documentType}/{version}"
       E "POST /api/v1/clinic/legal-acceptances" respondendo HTTP 201 seguido de "GET /api/v1/auth/me" com "pending_legal_acceptances" vazio
       Quando o Administrador marca a concordância explícita e confirma o aceite
       Então o aplicativo envia "POST /api/v1/clinic/legal-acceptances", invalida "sessionBootstrapProvider" e navega para "/dashboard"
