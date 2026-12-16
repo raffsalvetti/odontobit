@@ -194,7 +194,9 @@ func loadEnabledModules(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, now 
 		if scanErr := rows.Scan(&code); scanErr != nil {
 			return nil, fmt.Errorf("auth: falha ao ler módulo do tenant: %w", scanErr)
 		}
-		modules[strings.TrimSpace(code)] = true
+		if norm := strings.ToUpper(strings.TrimSpace(code)); norm != "" {
+			modules[norm] = true
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("auth: erro ao iterar módulos do tenant: %w", err)
@@ -202,7 +204,7 @@ func loadEnabledModules(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, now 
 	return modules, nil
 }
 
-func loadRolePermissions(ctx context.Context, tx pgx.Tx, tenantID, roleID uuid.UUID) (map[string]bool, error) {
+func loadRolePermissions(ctx context.Context, tx pgx.Tx, tenantID, roleID uuid.UUID, enabledModules map[string]bool) (map[string]bool, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT module_code, resource, action
 		FROM role_permissions
@@ -219,7 +221,11 @@ func loadRolePermissions(ctx context.Context, tx pgx.Tx, tenantID, roleID uuid.U
 		if scanErr := rows.Scan(&modCode, &resource, &action); scanErr != nil {
 			return nil, fmt.Errorf("auth: falha ao ler permissão RBAC: %w", scanErr)
 		}
-		perms[platformauth.FormatPermissionKey(modCode, resource, action)] = true
+		normMod := strings.ToUpper(strings.TrimSpace(modCode))
+		if !enabledModules[normMod] {
+			continue
+		}
+		perms[platformauth.FormatPermissionKey(normMod, resource, action)] = true
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("auth: erro ao iterar permissões RBAC: %w", err)

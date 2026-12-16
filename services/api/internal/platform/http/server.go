@@ -128,6 +128,14 @@ func buildProblemFromHuma(ctx context.Context, status int, msg string, errs ...e
 		if errors.As(err, &valErr) {
 			return MapLocalizationError(ctx, valErr)
 		}
+		var limitErr *entitlements.PlanLimitExceededError
+		if errors.As(err, &limitErr) {
+			return MapEntitlementsError(ctx, limitErr)
+		}
+		var depErr *entitlements.DependencyConflictError
+		if errors.As(err, &depErr) {
+			return MapEntitlementsError(ctx, depErr)
+		}
 	}
 
 	var details []*huma.ErrorDetail

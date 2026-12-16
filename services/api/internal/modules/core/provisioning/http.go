@@ -9,6 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
+	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/entitlements"
 	platformhttp "github.com/raffsalvetti/odontobit/services/api/internal/platform/http"
 )
 
@@ -274,6 +275,10 @@ func mapProvisioningError(ctx context.Context, err error) *platformhttp.ProblemD
 	var valErr *ValidationError
 	if errors.As(err, &valErr) {
 		return validationProblem(ctx, valErr.Field, valErr.Message)
+	}
+
+	if errors.Is(err, entitlements.ErrModuleDependencyConflict) || errors.Is(err, entitlements.ErrValidation) {
+		return platformhttp.MapEntitlementsError(ctx, err)
 	}
 
 	if errors.Is(err, ErrIdempotencyKeyConflict) {

@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/api/idtoken"
 
+	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/entitlements"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/provisioning"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/config"
 )
@@ -333,14 +334,221 @@ func runTenantsStatus(
 }
 
 func runTenantsEntitlements(
-	_ context.Context,
-	_ []string,
-	_ func(string) (string, bool),
-	_ *http.Client,
-	_, stderr io.Writer,
+	ctx context.Context,
+	args []string,
+	lookupEnv func(string) (string, bool),
+	httpClient *http.Client,
+	stdout, stderr io.Writer,
 ) int {
-	writeErrf(stderr, "erro: subcomando tenants entitlements ainda não implementado\n")
-	return 1
+	fs := flag.NewFlagSet("tenants entitlements", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+
+	plan := fs.String("plan", "", "Novo código do plano comercial (INDIVIDUAL, ESSENCIAL, CLINICA, CORPORATIVO)")
+	statusVal := fs.String("status", "", "Novo status da assinatura (PENDING_PAYMENT, ACTIVE, GRACE_PERIOD, READ_ONLY, SUSPENDED)")
+	enableModules := fs.String("enable-modules", "", "Módulos a ativar comercialmente separados por vírgula")
+	disableModules := fs.String("disable-modules", "", "Módulos a desativar comercialmente separados por vírgula")
+	autoEnableDeps := fs.Bool("auto-enable-dependencies", false, "Ativa automaticamente dependências obrigatórias ausentes")
+	cascadeDisable := fs.Bool("cascade-disable", false, "Desativa em cascata módulos dependentes opcionais")
+	maxDentists := fs.String("max-active-dentists", "", "Limite de profissionais ativos (inteiro ou 'null' para ilimitado)")
+	maxUsers := fs.String("max-active-users", "", "Limite de usuários ativos/convidados (inteiro ou 'null' para ilimitado)")
+	maxUnits := fs.String("max-units", "", "Limite de unidades ativas (inteiro ou 'null' para ilimitado)")
+	maxStorage := fs.String("max-storage-bytes", "", "Limite de armazenamento em bytes (inteiro ou 'null' para ilimitado)")
+	maxPatients := fs.String("max-patients", "", "Limite opcional de pacientes ativos (inteiro ou 'null')")
+	maxFiles := fs.String("max-files", "", "Limite opcional de arquivos armazenados (inteiro ou 'null')")
+	allowExpansion := fs.String("allow-quota-expansion", "", "Habilita expansão elástica de cotas ('true', 'false' ou 'null')")
+	reason := fs.String("reason", "", "Justificativa obrigatória para auditoria administrativa")
+	idempotencyKey := fs.String("idempotency-key", "", "Chave de idempotência determinística (opcional; gera UUIDv7 se vazia)")
+	apiURL := fs.String("api-url", "", "Base URL da API interna (padrão ADMIN_API_BASE_URL)")
+
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+
+	// Validação local estrita de --reason antes de qualquer chamada de rede (CA-23).
+	trimmedReason := strings.TrimSpace(*reason)
+	if trimmedReason == "" {
+		writeErrf(stderr, "erro: a flag --reason é obrigatória para atualização de entitlements\n")
+		return 2
+	}
+
+	remaining := fs.Args()
+	if len(remaining) != 1 || strings.TrimSpace(remaining[0]) == "" {
+		writeErrf(stderr, "uso: admin-cli tenants entitlements --reason <MOTIVO> [flags] <tenant-id>\n")
+		return 2
+	}
+	tenantID := strings.TrimSpace(remaining[0])
+	if _, err := uuid.Parse(tenantID); err != nil {
+		writeErrf(stderr, "erro: tenant-id %q não é um UUID válido\n", tenantID)
+		return 2
+	}
+
+	idemKey := strings.TrimSpace(*idempotencyKey)
+	if idemKey == "" {
+		generated, err := uuid.NewV7()
+		if err != nil {
+			writeErrf(stderr, "erro ao gerar idempotency-key: %v\n", err)
+			return 1
+		}
+		idemKey = generated.String()
+	}
+
+	visited := make(map[string]bool)
+	fs.Visit(func(f *flag.Flag) {
+		visited[f.Name] = true
+	})
+
+	reqPayload := entitlements.UpdateTenantEntitlementsRequest{
+		AutoEnableDependencies: *autoEnableDeps,
+		CascadeDisable:         *cascadeDisable,
+		Reason:                 trimmedReason,
+	}
+
+	if visited["plan"] && strings.TrimSpace(*plan) != "" {
+		p := strings.ToUpper(strings.TrimSpace(*plan))
+		reqPayload.PlanCode = &p
+	}
+	if visited["status"] && strings.TrimSpace(*statusVal) != "" {
+		s := strings.ToUpper(strings.TrimSpace(*statusVal))
+		reqPayload.Status = &s
+	}
+
+	if visited["max-active-dentists"] || visited["max-active-users"] || visited["max-units"] ||
+		visited["max-storage-bytes"] || visited["max-patients"] || visited["max-files"] || visited["allow-quota-expansion"] {
+		limits, parseErr := parsePlanLimitsFlags(
+			visited,
+			*maxDentists, *maxUsers, *maxUnits, *maxStorage, *maxPatients, *maxFiles, *allowExpansion,
+		)
+		if parseErr != nil {
+			writeErrf(stderr, "erro: %v\n", parseErr)
+			return 2
+		}
+		reqPayload.PlanLimits = &limits
+	}
+
+	for _, mod := range splitCommaList(*enableModules) {
+		reqPayload.Modules = append(reqPayload.Modules, entitlements.ModuleEntitlementPatch{
+			Code:              strings.ToUpper(mod),
+			ContractedEnabled: true,
+		})
+	}
+	for _, mod := range splitCommaList(*disableModules) {
+		reqPayload.Modules = append(reqPayload.Modules, entitlements.ModuleEntitlementPatch{
+			Code:              strings.ToUpper(mod),
+			ContractedEnabled: false,
+		})
+	}
+
+	bodyBytes, err := json.Marshal(reqPayload)
+	if err != nil {
+		writeErrf(stderr, "erro ao serializar payload de entitlements: %v\n", err)
+		return 1
+	}
+
+	baseURL := resolveBaseURL(*apiURL, lookupEnv)
+	endpoint := fmt.Sprintf("%s/internal/v1/tenants/%s/entitlements", baseURL, url.PathEscape(tenantID))
+	status, respBody, err := doInternalRequest(ctx, httpClient, lookupEnv, http.MethodPut, endpoint, idemKey, bodyBytes)
+	if err != nil {
+		writeErrf(stderr, "erro ao atualizar entitlements do tenant: %v\n", err)
+		return 1
+	}
+	if status != http.StatusOK {
+		writeErrf(stderr, "API retornou HTTP %d: %s\n", status, strings.TrimSpace(string(respBody)))
+		return 1
+	}
+	return writeJSONResponse(stdout, stderr, respBody)
+}
+
+func splitCommaList(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		if norm := strings.TrimSpace(part); norm != "" {
+			out = append(out, norm)
+		}
+	}
+	return out
+}
+
+func parsePlanLimitsFlags(
+	visited map[string]bool,
+	maxDentists, maxUsers, maxUnits, maxStorage, maxPatients, maxFiles, allowExpansion string,
+) (entitlements.PlanLimits, error) {
+	var limits entitlements.PlanLimits
+	var err error
+	if visited["max-active-dentists"] {
+		if limits.MaxActiveDentists, err = parseOptionalInt(maxDentists, "max-active-dentists"); err != nil {
+			return entitlements.PlanLimits{}, err
+		}
+	}
+	if visited["max-active-users"] {
+		if limits.MaxActiveUsers, err = parseOptionalInt(maxUsers, "max-active-users"); err != nil {
+			return entitlements.PlanLimits{}, err
+		}
+	}
+	if visited["max-units"] {
+		if limits.MaxUnits, err = parseOptionalInt(maxUnits, "max-units"); err != nil {
+			return entitlements.PlanLimits{}, err
+		}
+	}
+	if visited["max-storage-bytes"] {
+		if limits.MaxStorageBytes, err = parseOptionalInt64(maxStorage, "max-storage-bytes"); err != nil {
+			return entitlements.PlanLimits{}, err
+		}
+	}
+	if visited["max-patients"] {
+		if limits.MaxPatients, err = parseOptionalInt(maxPatients, "max-patients"); err != nil {
+			return entitlements.PlanLimits{}, err
+		}
+	}
+	if visited["max-files"] {
+		if limits.MaxFiles, err = parseOptionalInt(maxFiles, "max-files"); err != nil {
+			return entitlements.PlanLimits{}, err
+		}
+	}
+	if visited["allow-quota-expansion"] {
+		if limits.AllowQuotaExpansion, err = parseOptionalBool(allowExpansion, "allow-quota-expansion"); err != nil {
+			return entitlements.PlanLimits{}, err
+		}
+	}
+	return limits, nil
+}
+
+func parseOptionalInt(raw, flagName string) (*int, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.EqualFold(trimmed, "null") {
+		return nil, nil
+	}
+	val, err := strconv.Atoi(trimmed)
+	if err != nil {
+		return nil, fmt.Errorf("valor inválido para --%s: %q", flagName, raw)
+	}
+	return &val, nil
+}
+
+func parseOptionalInt64(raw, flagName string) (*int64, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.EqualFold(trimmed, "null") {
+		return nil, nil
+	}
+	val, err := strconv.ParseInt(trimmed, 10, 64)
+	if err != nil {
+		return nil, fmt.Errorf("valor inválido para --%s: %q", flagName, raw)
+	}
+	return &val, nil
+}
+
+func parseOptionalBool(raw, flagName string) (*bool, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.EqualFold(trimmed, "null") {
+		return nil, nil
+	}
+	val, err := strconv.ParseBool(trimmed)
+	if err != nil {
+		return nil, fmt.Errorf("valor inválido para --%s: %q", flagName, raw)
+	}
+	return &val, nil
 }
 
 func runTenantsReconcile(

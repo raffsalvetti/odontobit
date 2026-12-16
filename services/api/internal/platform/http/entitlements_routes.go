@@ -2,6 +2,7 @@ package platformhttp
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -55,15 +56,116 @@ type updateTenantEntitlementsHTTPOutput struct {
 	Body entitlements.UpdateTenantEntitlementsResult
 }
 
-// MapEntitlementsError converte erros de domínio do pacote entitlements em RFC 9457 (stub da fase Red).
-func MapEntitlementsError(ctx context.Context, _ error) *ProblemDetail {
-	return NewProblem(
-		http.StatusNotImplemented,
-		"NOT_IMPLEMENTED",
-		"not-implemented",
-		"Operação ainda não implementada.",
-		RequestIDFromContext(ctx),
-	)
+// MapEntitlementsError converte erros de domínio do pacote entitlements em RFC 9457.
+func MapEntitlementsError(ctx context.Context, err error) *ProblemDetail {
+	reqID := RequestIDFromContext(ctx)
+
+	if errors.Is(err, entitlements.ErrNotImplemented) {
+		return NewProblem(
+			http.StatusNotImplemented,
+			"NOT_IMPLEMENTED",
+			"not-implemented",
+			"Operação ainda não implementada.",
+			reqID,
+		)
+	}
+
+	var depErr *entitlements.DependencyConflictError
+	if errors.As(err, &depErr) {
+		problem := NewProblem(
+			http.StatusConflict,
+			"MODULE_DEPENDENCY_CONFLICT",
+			"module-dependency-conflict",
+			depErr.Error(),
+			reqID,
+		)
+		problem.MissingDependencies = depErr.MissingDependencies
+		problem.ActiveDependents = depErr.ActiveDependents
+		return problem
+	}
+
+	var limitErr *entitlements.PlanLimitExceededError
+	if errors.As(err, &limitErr) {
+		cur := limitErr.CurrentUsage
+		maxAllowed := limitErr.MaxAllowed
+		problem := NewProblem(
+			http.StatusForbidden,
+			"PLAN_LIMIT_EXCEEDED",
+			"plan-limit-exceeded",
+			limitErr.Error(),
+			reqID,
+		)
+		problem.LimitKey = string(limitErr.LimitKey)
+		problem.CurrentUsage = &cur
+		problem.MaxAllowed = &maxAllowed
+		return problem
+	}
+
+	var valErr *entitlements.ValidationError
+	if errors.As(err, &valErr) {
+		return NewProblem(
+			http.StatusUnprocessableEntity,
+			"VALIDATION_ERROR",
+			"validation-error",
+			valErr.Message,
+			reqID,
+			&huma.ErrorDetail{
+				Location: valErr.Field,
+				Message:  valErr.Message,
+			},
+		)
+	}
+
+	switch {
+	case errors.Is(err, entitlements.ErrIdempotencyKeyConflict):
+		return NewProblem(
+			http.StatusConflict,
+			"IDEMPOTENCY_KEY_CONFLICT",
+			"idempotency-key-conflict",
+			"A chave de idempotência já foi utilizada com payload divergente ou está em processamento concorrente.",
+			reqID,
+		)
+	case errors.Is(err, entitlements.ErrTenantNotFound):
+		return NewProblem(
+			http.StatusNotFound,
+			"NOT_FOUND",
+			"not-found",
+			"Tenant não encontrado.",
+			reqID,
+		)
+	case errors.Is(err, entitlements.ErrModuleDependencyConflict):
+		return NewProblem(
+			http.StatusConflict,
+			"MODULE_DEPENDENCY_CONFLICT",
+			"module-dependency-conflict",
+			err.Error(),
+			reqID,
+		)
+	case errors.Is(err, entitlements.ErrPlanLimitExceeded):
+		return NewProblem(
+			http.StatusForbidden,
+			"PLAN_LIMIT_EXCEEDED",
+			"plan-limit-exceeded",
+			err.Error(),
+			reqID,
+		)
+	case errors.Is(err, entitlements.ErrValidation):
+		return NewProblem(
+			http.StatusUnprocessableEntity,
+			"VALIDATION_ERROR",
+			"validation-error",
+			"Os dados informados são inválidos.",
+			reqID,
+		)
+	default:
+		return NewProblem(
+			http.StatusInternalServerError,
+			"INTERNAL_ERROR",
+			"internal-error",
+			"Erro interno ao processar operação de entitlements.",
+			reqID,
+		)
+	}
 }
 
 func registerEntitlementsRoutes(api huma.API, opts ServerOptions, logger *slog.Logger) {

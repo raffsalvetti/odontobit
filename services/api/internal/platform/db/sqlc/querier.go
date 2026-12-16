@@ -21,6 +21,9 @@ type Querier interface {
 	GetInternalIdempotencyKeyForUpdate(ctx context.Context, arg GetInternalIdempotencyKeyForUpdateParams) (InternalIdempotencyKey, error)
 	GetProvisioningRequestByKey(ctx context.Context, idempotencyKey string) (ProvisioningRequest, error)
 	GetTenantAdmin(ctx context.Context, id pgtype.UUID) (GetTenantAdminRow, error)
+	GetTenantForEntitlementsUpdate(ctx context.Context, id pgtype.UUID) (GetTenantForEntitlementsUpdateRow, error)
+	GetTenantQuotaAndStatus(ctx context.Context, id pgtype.UUID) (GetTenantQuotaAndStatusRow, error)
+	GetTenantUsageCounts(ctx context.Context, tenantID pgtype.UUID) (GetTenantUsageCountsRow, error)
 	IncrementRateLimitBucket(ctx context.Context, arg IncrementRateLimitBucketParams) (IncrementRateLimitBucketRow, error)
 	InsertClinicProfile(ctx context.Context, arg InsertClinicProfileParams) error
 	InsertDentistProfile(ctx context.Context, arg InsertDentistProfileParams) error
@@ -29,6 +32,7 @@ type Querier interface {
 	InsertRole(ctx context.Context, arg InsertRoleParams) error
 	InsertRolePermission(ctx context.Context, arg InsertRolePermissionParams) error
 	InsertTenant(ctx context.Context, arg InsertTenantParams) error
+	InsertTenantAuditLog(ctx context.Context, arg InsertTenantAuditLogParams) error
 	InsertTenantEntitlement(ctx context.Context, arg InsertTenantEntitlementParams) error
 	InsertTenantLegalAcceptance(ctx context.Context, arg InsertTenantLegalAcceptanceParams) error
 	InsertUnit(ctx context.Context, arg InsertUnitParams) error
@@ -36,6 +40,8 @@ type Querier interface {
 	InsertUserUnit(ctx context.Context, arg InsertUserUnitParams) error
 	ListProvisioningRequests(ctx context.Context, arg ListProvisioningRequestsParams) ([]ProvisioningRequest, error)
 	ListTenantEnabledModules(ctx context.Context, tenantID pgtype.UUID) ([]string, error)
+	ListTenantEntitlements(ctx context.Context, tenantID pgtype.UUID) ([]ListTenantEntitlementsRow, error)
+	ListTenantEntitlementsForUpdate(ctx context.Context, tenantID pgtype.UUID) ([]ListTenantEntitlementsForUpdateRow, error)
 	ListTenantLegalAcceptances(ctx context.Context, tenantID pgtype.UUID) ([]ListTenantLegalAcceptancesRow, error)
 	ListTenantsAdmin(ctx context.Context, arg ListTenantsAdminParams) ([]ListTenantsAdminRow, error)
 	MarkProvisioningRequestCompleted(ctx context.Context, arg MarkProvisioningRequestCompletedParams) error
@@ -43,7 +49,9 @@ type Querier interface {
 	NextTenantSequence(ctx context.Context, arg NextTenantSequenceParams) (int64, error)
 	PruneExpiredRateLimitBuckets(ctx context.Context, expiresAt pgtype.Timestamptz) (int64, error)
 	ReclaimInternalIdempotencyKey(ctx context.Context, arg ReclaimInternalIdempotencyKeyParams) error
+	UpdateTenantPlanAndStatus(ctx context.Context, arg UpdateTenantPlanAndStatusParams) error
 	UpdateTenantStatusAdmin(ctx context.Context, arg UpdateTenantStatusAdminParams) (int64, error)
+	UpsertTenantEntitlement(ctx context.Context, arg UpsertTenantEntitlementParams) error
 }
 
 var _ Querier = (*Queries)(nil)

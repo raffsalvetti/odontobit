@@ -14,6 +14,7 @@ import (
 	"time"
 
 	coreauth "github.com/raffsalvetti/odontobit/services/api/internal/modules/core/auth"
+	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/entitlements"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/provisioning"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/loc/br"
 	platformauth "github.com/raffsalvetti/odontobit/services/api/internal/platform/auth"
@@ -136,22 +137,30 @@ func run(logger *slog.Logger) error {
 		Logger:               logger,
 	})
 	accessStore := coreauth.NewPostgresAccessContextStore(pool, nil)
+	entitlementsService := entitlements.NewService(entitlements.ServiceDeps{
+		AppPool:              pool,
+		ProvisionerPool:      provisionerPool,
+		LocalizationRegistry: locRegistry,
+		Logger:               logger,
+	})
 
 	srv := platformhttp.NewServer(platformhttp.ServerOptions{
-		AppEnv:                cfg.AppEnv,
-		Logger:                logger,
-		Pinger:                pool,
-		CORSAllowedOrigins:    cfg.CORSAllowedOrigins,
-		DevStorageHandler:     devStorageHandler,
-		LocalizationRegistry:  locRegistry,
-		RateLimiter:           rateLimiter,
-		IDPVerifier:           idpClient,
-		AccessContextStore:    accessStore,
-		AuthService:           authService,
-		LegalService:          authService,
-		InternalAuthAudit:     authService,
-		InternalTokenVerifier: internalVerifier,
-		LegalDocuments:        legalDocs,
+		AppEnv:                   cfg.AppEnv,
+		Logger:                   logger,
+		Pinger:                   pool,
+		CORSAllowedOrigins:       cfg.CORSAllowedOrigins,
+		DevStorageHandler:        devStorageHandler,
+		LocalizationRegistry:     locRegistry,
+		RateLimiter:              rateLimiter,
+		IDPVerifier:              idpClient,
+		AccessContextStore:       accessStore,
+		AuthService:              authService,
+		LegalService:             authService,
+		InternalAuthAudit:        authService,
+		ModulesService:           entitlementsService,
+		AdminEntitlementsService: entitlementsService,
+		InternalTokenVerifier:    internalVerifier,
+		LegalDocuments:           legalDocs,
 	})
 
 	provisioning.RegisterInternalRoutes(
