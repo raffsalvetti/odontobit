@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/entitlements"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/db/sqlc"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/idp"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/localization"
@@ -107,6 +108,15 @@ func (s *Service) ProvisionTenant(ctx context.Context, op OperatorContext, idemp
 		return ProvisionTenantResult{}, errMissingTaskEnqueuer
 	}
 
+	enabledModules := s.resolveEnabledModules(normalized.CountryCode, normalized.AddonModules)
+	moduleSet := make(map[string]bool, len(enabledModules))
+	for _, code := range enabledModules {
+		moduleSet[code] = true
+	}
+	if depErr := entitlements.NewCatalog(s.deps.LocalizationRegistry).ValidateModuleSet(moduleSet); depErr != nil {
+		return ProvisionTenantResult{}, depErr
+	}
+
 	reqHash, err := hashProvisionRequest(normalized)
 	if err != nil {
 		return ProvisionTenantResult{}, fmt.Errorf("provisioning: falha ao gerar hash de idempotência: %w", err)
@@ -146,7 +156,6 @@ func (s *Service) ProvisionTenant(ctx context.Context, op OperatorContext, idemp
 		}
 	}
 
-	enabledModules := s.resolveEnabledModules(normalized.CountryCode, normalized.AddonModules)
 	planLimits := defaultPlanLimits(normalized.PlanCode)
 	planLimitsBytes, err := json.Marshal(planLimits)
 	if err != nil {

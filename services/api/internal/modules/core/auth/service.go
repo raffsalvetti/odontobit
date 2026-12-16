@@ -179,7 +179,7 @@ func (s *Service) CreateSession(ctx context.Context, claims platformauth.Claims,
 		if err != nil {
 			return err
 		}
-		perms, err := loadRolePermissions(txCtx, tx, claims.TenantID, row.RoleID)
+		perms, err := loadRolePermissions(txCtx, tx, claims.TenantID, row.RoleID, modules)
 		if err != nil {
 			return err
 		}

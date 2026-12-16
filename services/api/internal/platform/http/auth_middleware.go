@@ -206,6 +206,33 @@ func RequireModule(api huma.API, moduleCode string, logger *slog.Logger) func(ct
 	}
 }
 
+// RequireModules bloqueia rotas quando qualquer um dos módulos exigidos não estiver efetivamente ativo no tenant,
+// retornando RFC 9457 403 MODULE_DISABLED indicando o primeiro módulo desativado (RF-MOD-004, ADR-0008).
+func RequireModules(api huma.API, logger *slog.Logger, moduleCodes ...string) func(ctx huma.Context, next func(huma.Context)) {
+	if logger == nil {
+		logger = slog.Default()
+	}
+
+	return func(ctx huma.Context, next func(huma.Context)) {
+		access, ok := platformauth.AccessContextFromContext(ctx.Context())
+		if !ok {
+			writeProblemToHuma(api, ctx, logger, mapAuthError(ctx.Context(), platformauth.ErrSessionRevoked))
+			return
+		}
+		for _, code := range moduleCodes {
+			norm := strings.ToUpper(strings.TrimSpace(code))
+			if norm == "" {
+				continue
+			}
+			if !access.HasModule(norm) {
+				writeProblemToHuma(api, ctx, logger, NewModuleDisabledProblem(RequestIDFromContext(ctx.Context()), norm))
+				return
+			}
+		}
+		next(ctx)
+	}
+}
+
 // RbacGuard aplica autorização deny-by-default com efeito imediato a partir do AccessContext (RN-PER-002, RN-PER-003).
 func RbacGuard(api huma.API, permission string, logger *slog.Logger) func(ctx huma.Context, next func(huma.Context)) {
 	if logger == nil {

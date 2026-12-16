@@ -146,7 +146,7 @@ func (s *PostgresAccessContextStore) LoadAccessContext(ctx context.Context, inpu
 		}
 		access.EnabledModules = modules
 
-		perms, err := loadRolePermissions(txCtx, tx, input.Claims.TenantID, row.RoleID)
+		perms, err := loadRolePermissions(txCtx, tx, input.Claims.TenantID, row.RoleID, modules)
 		if err != nil {
 			return err
 		}
