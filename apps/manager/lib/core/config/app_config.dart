@@ -25,5 +25,5 @@ class AppConfig {
   final String firebaseProjectId;
 }
 
-/// Formata o cabeçalho HTTP `If-Match` a partir do campo `version` do registro.
-String formatEtag(int version) => '"$version"';
+/// Formata o cabeçalho HTTP `If-Match` no padrão `"v<int>"` (`contratos-api-mvp.md` §2.2).
+String formatEtag(int version) => '"v$version"';

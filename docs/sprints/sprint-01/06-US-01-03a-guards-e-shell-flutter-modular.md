@@ -22,8 +22,8 @@
     - `lib/core/` (integração Firebase Auth SDK + Emulator com **`Persistence.SESSION`** obrigatória na Web para estações compartilhadas, `sessionBootstrapProvider` persistindo `X-Session-Id` em `sessionStorage`, `ClinicClock` com pacote **`timezone`** para fuso IANA da unidade, `entitlementsProvider`, `permissionsProvider`, `localizationProvider`, cliente HTTP `Dio` + interceptors de autenticação/sessão/RFC 9457 com 1 retry de `getIdToken(true)` em `401 AUTH_TOKEN_INVALID` antes de descartar rascunhos, abstração segura de rascunhos locais em armazenamento de sessão sem `dart:html` em `core/`/`features/`, `InactivityLockController` sensível a `visibilitychange` + revogação server-side ao travar, e widgets `ModuleGate`, `PermissionGate` e `ReadOnlyActionGuard`).
     - `lib/generated/` (cliente `Retrofit`/`Dio` + DTOs `Freezed` gerados automaticamente a partir de `docs/api/openapi.yaml` via `swagger_parser` + `build_runner`, sem edições manuais; caso `swagger_parser` encontre incompatibilidade com recursos OpenAPI 3.1 emitidos pelo Huma v2 — como `type: [array, "null"]` ou `$schema` — acionar o fallback previsto na `ADR-0006` e em `contratos-api-mvp.md` §1 usando `cmd/openapi-gen --downgrade-30` como entrada de codegen sem alterar o contrato canônico `docs/api/openapi.yaml`).
     - `lib/features/{clinic,patients,agenda,services,clinical,financial,reports}/` com registro de rotas (incluindo o hub placeholder `/exports/legal` marcado com `allowInReadOnly: true` para exportações legais `RF-PAC-009` em `READ_ONLY`) e telas *placeholder* seguras por módulo (`MOD-CORE`, `MOD-PAC`, `MOD-AGE`, `MOD-SERV`, `MOD-CLIN`, `MOD-FIN`, `MOD-REL`).
-    - **Remoção do protótipo legado (`ADR-0006` — *"remodelado do zero"*):** remoção dos diretórios flat legados com código quebrado na `master` (`apps/manager/lib/{models,pages,screens,services,widgets}`, `apps/manager/test/widget_test.dart` e dependências legadas não utilizadas `font_awesome_flutter` e `table_calendar` em `pubspec.yaml`), destravando `dart format .`, `flutter analyze` global e `flutter test` para o gate estrito no CI.
-  - Atualização justificada de `apps/manager/pubspec.yaml` com as dependências canônicas de `ADR-0006` e `ADR-0007` (`flutter_riverpod`, `go_router`, `dio`, `retrofit`, `freezed_annotation`, `json_annotation`, `firebase_core`, `firebase_auth`, `flutter_localizations`, `intl`, `uuid` e `web` caso usado atrás de *conditional import* em `lib/core/` para `sessionStorage` sem `dart:html`; `flutter: generate: true` para `l10n.yaml`; e `dev_dependencies`: `swagger_parser`, `build_runner`, `freezed`, `json_serializable`, `retrofit_generator`, `mocktail`), `l10n.yaml` definindo explicitamente `arb-dir: lib/app/l10n`, `output-dir: lib/generated/l10n` (coberto pelo `exclude: "lib/generated/**"` já configurado em `analysis_options.yaml`) e `format: true`, `swagger_parser.yaml`, manutenção de `avoid_print: error` em `analysis_options.yaml` (mantendo `custom_lint`/`riverpod_lint` opcional/fora do gate inicial caso gere conflito de analyzer, removendo o TODO ambíguo) e ativação do gate estrito de `apps/manager/` no CI (`.github/workflows/ci.yml`, removendo `continue-on-error: true`, executando `flutter gen-l10n` antes de `flutter analyze --fatal-infos lib/app lib/core lib/features` e garantindo formatação pós-codegen em `dart format --output=none --set-exit-if-changed .`).
+    - **Evolução do esqueleto modular pós-Onda 0 (`ADR-0006`):** evolução direta da base limpa em `apps/manager/` (`lib/main.dart`, `lib/app/odontobit_app.dart`, `lib/core/config/app_config.dart` com `formatEtag(version) => '"v$version"'` e `test/app/odontobit_app_test.dart`, após remoção do protótipo legado no PR #8), mantendo `dart format .`, `flutter analyze --fatal-infos` global e `flutter test` verdes no CI.
+  - Atualização justificada de `apps/manager/pubspec.yaml` com as dependências canônicas de `ADR-0006` e `ADR-0007` (`flutter_riverpod`, `go_router`, `dio`, `retrofit`, `freezed_annotation`, `json_annotation`, `firebase_core`, `firebase_auth`, `intl`, `timezone`, `uuid` e `web` atrás de *conditional import* `if (dart.library.js_interop)` em `lib/core/` para `sessionStorage` sem `dart:html`, mantendo `flutter_localizations` já presente; `flutter: generate: true` para `l10n.yaml`; e `dev_dependencies`: `swagger_parser`, `build_runner`, `freezed`, `json_serializable`, `retrofit_generator`, `mocktail`), `l10n.yaml` definindo explicitamente `arb-dir: lib/app/l10n`, `output-dir: lib/generated/l10n` (coberto pelo `exclude: "lib/generated/**"` já configurado em `analysis_options.yaml`) e `format: true`, `swagger_parser.yaml`, manutenção de `avoid_print: error` em `analysis_options.yaml` (mantendo `custom_lint`/`riverpod_lint` opcional/fora do gate inicial caso gere conflito de analyzer, removendo o TODO ambíguo) e evolução do job `manager` no CI (`.github/workflows/ci.yml`, já sem `continue-on-error: true`, adicionando `flutter gen-l10n` antes de `dart format --output=none --set-exit-if-changed .`, `flutter analyze --fatal-infos` global e `flutter test`).
   - Camada de sessão (com `Clock` e `AuthTokenProvider` injetáveis para determinismo dos testes `CA-02`, `CA-14` e `CA-15`), tela de login (Firebase Auth SDK / Emulator + bootstrap `POST /api/v1/auth/sessions` + refresh `GET /api/v1/auth/me`) e reação determinística aos gates RFC 9457:
     - `401 AUTH_TOKEN_INVALID` / `401 SESSION_REVOKED` (limpeza de sessão, `X-Session-Id` e rascunhos locais + redirect `/login`);
     - `403 EMAIL_NOT_VERIFIED` no bootstrap;
@@ -59,7 +59,7 @@ Entregar a fundação modular do frontend Flutter Web (`apps/manager/`) — com 
 - **Precedência determinística de gates (`ADR-0003`, `ADR-0006`, `RN-MOD-004`, `RN-MOD-006`):** o resolvedor de redirecionamento do `GoRouter` avalia exatamente nesta ordem (sem loops de redirect): (1) não autenticado → `/login`; (2) tela bloqueada por inatividade → `/locked`; (3) tenant `PENDING_PAYMENT`/`SUSPENDED` → `/suspended`; (4) `PASSWORD_EXPIRED` → `/auth/change-password`; (5) `LEGAL_ACCEPTANCE_REQUIRED` → `/legal-acceptance` (preservando acesso às rotas de exportação legal quando o tenant também estiver em `READ_ONLY`); (6) módulo da rota desativado → rota segura (`/dashboard`); (7) permissão RBAC ausente → rota segura / acesso negado.
 - **Modo `READ_ONLY` preservando exportação legal (`RN-MOD-004`, `RF-PAC-009`):** em `READ_ONLY`, a UI exibe banner persistente e desabilita controles de mutação operacional (`ReadOnlyActionGuard`), mas **mantém plenamente acessíveis** todas as telas de leitura, a gestão da própria sessão/senha e os gatilhos de exportação legal de prontuários, relatórios e obrigações fiscais. Em `GRACE_PERIOD`, exibe banner informativo mantendo a operação liberada.
 - **Bloqueio por inatividade e higiene LGPD de rascunhos (`RF-CLI-007`, `RNF-SEG-004`, `RNF-DIS-002`, `ADR-0006`):** rascunhos locais em armazenamento de sessão (nunca `localStorage`/`IndexedDB` em texto claro) são segregados por `tenant_id + user_id` e apagados imediatamente em `401`, no **logout explícito** (`DELETE /api/v1/auth/sessions/current`) e ao exceder o timeout de inatividade configurado pelo tenant; em `/locked`, retomar a operação exige reautenticação no IdP + novo bootstrap `POST /api/v1/auth/sessions` (obtendo nova `X-Session-Id`), nunca apenas limpar uma flag local.
-- **Cliente OpenAPI gerado sem edição manual (`ADR-0006`, `contratos-api-mvp.md` §1):** toda chamada HTTP à API passa exclusivamente pelos clientes `Retrofit`/DTOs `Freezed` em `lib/generated/` compartilhando a instância central do `Dio` com interceptors de `Authorization: Bearer`, `X-Session-Id`, `X-Unit-Id`, `If-Match`, `Idempotency-Key` e decodificação RFC 9457.
+- **Cliente OpenAPI gerado sem edição manual (`ADR-0006`, `contratos-api-mvp.md` §1):** toda chamada HTTP à API passa exclusivamente pelos clientes `Retrofit`/DTOs `Freezed` em `lib/generated/` compartilhando a instância central do `Dio` com interceptors de `Authorization: Bearer`, `X-Session-Id`, `X-Unit-Id`, `Idempotency-Key` e decodificação RFC 9457 (`If-Match` **não** é anexado pelo interceptor — é enviado explicitamente via `@Header('If-Match')` formatado por `formatEtag(version)` → `"v<int>"` nas mutações versionadas, sem duplicação).
 - **Zero hardcode de país e 100% i18n/l10n (`RF-LOC-001`, `RF-LOC-003`, `RNF-USA-003`, `ADR-0008`):** 100% dos textos visíveis residem em arquivos `.arb` (`pt_BR` no MVP) e formatações regionais/moeda usam `intl` parametrizado pelo DTO `localization` recebido no bootstrap — proibido fixar `BR`, `BRL`, `R$`, `CPF`, `CNPJ`, `CRO` ou `CEP` no código do núcleo Flutter.
 - **Fronteiras modulares e portabilidade (`ADR-0006`, `apps/manager/AGENTS.md` §2–§4):** nenhuma feature em `lib/features/<mod>/` pode importar diretamente outra feature opcional; `lib/core/` e `lib/features/` ficam livres de `dart:html` direto e livres de `print()` (`avoid_print: error`).
 
@@ -67,10 +67,10 @@ Entregar a fundação modular do frontend Flutter Web (`apps/manager/`) — com 
 
 ## 3. Casos de Borda Obrigatórios
 
-1. **Login com bootstrap válido e renovação/anexação de headers no interceptor Dio:** `Authorization: Bearer`, `X-Session-Id`, `X-Unit-Id`, `If-Match` e `Idempotency-Key` anexados automaticamente com renovação de ID Token próximo da expiração → `CA-01`, `CA-02`.
+1. **Login com bootstrap válido, renovação/anexação de headers no interceptor Dio e `formatEtag`:** `Authorization: Bearer`, `X-Session-Id`, `X-Unit-Id` e `Idempotency-Key` anexados automaticamente pelo interceptor com renovação de ID Token próximo da expiração, e `If-Match` enviado explicitamente via `@Header('If-Match')` com `formatEtag(version)` (`"v3"`) sem duplicação pelo interceptor → `CA-01`, `CA-02`.
 2. **Bootstrap rejeitado por e-mail não verificado (`403 EMAIL_NOT_VERIFIED`):** usuário não entra no shell e recebe orientação localizada → `CA-03`.
 3. **Precedência simultânea de gates no `GoRouter` sem loops de redirecionamento:** `SUSPENDED` prevalece sobre `PASSWORD_EXPIRED`; `PASSWORD_EXPIRED` prevalece sobre `LEGAL_ACCEPTANCE_REQUIRED`; e `READ_ONLY` + `LEGAL_ACCEPTANCE_REQUIRED` preserva navegação à rota de exportação legal → `CA-04`.
-4. **Revogação remota ou expiração de token (`401 SESSION_REVOKED` / `401 AUTH_TOKEN_INVALID`):** estado da sessão, `X-Session-Id` e rascunhos locais são limpos imediatamente e o usuário volta para `/login` → `CA-05`.
+4. **Revogação remota ou expiração de token (`401 SESSION_REVOKED` / `401 AUTH_TOKEN_INVALID`):** `401 AUTH_TOKEN_INVALID` tenta 1 renovação automática via `getIdToken(true)` + retry preservando sessão/rascunhos quando bem-sucedido; em falha do retry ou em `401 SESSION_REVOKED`, estado da sessão, `X-Session-Id` e rascunhos locais são limpos imediatamente com redirect para `/login` → `CA-05`.
 5. **Troca obrigatória de senha vencida (`403 PASSWORD_EXPIRED`):** tentativa de contornar via URL direta volta para `/auth/change-password`; conclusão via `PUT /api/v1/auth/password` atualiza contexto e libera o shell → `CA-06`, `CA-07`.
 6. **Aceite de Termos/DPA (`403 LEGAL_ACCEPTANCE_REQUIRED`) diferenciado por perfil:** Administrador (`core:clinic:configure`) visualiza documentos e conclui aceite via `POST /api/v1/clinic/legal-acceptances`; não-administrador vê aviso bloqueante sem botão de aceite (ambos com logout liberado) → `CA-08`, `CA-09`.
 7. **Ciclo de assinatura na UI (`SUSPENDED`/`PENDING_PAYMENT`, `READ_ONLY`, `GRACE_PERIOD`):** bloqueio total em `SUSPENDED`/`PENDING_PAYMENT`; banner persistente + mutações desabilitadas preservando leituras e exportação legal em `READ_ONLY`; banner informativo com escrita liberada em `GRACE_PERIOD` → `CA-10`, `CA-11`, `CA-12`.
@@ -79,7 +79,7 @@ Entregar a fundação modular do frontend Flutter Web (`apps/manager/`) — com 
 10. **Degradação modular ON vs. OFF, *deep link* bloqueado e refresh reativo:** `MOD-FIN` e `MOD-SERV` ativos vs. desativados sem erros nem vazamento visual; acesso direto por URL (`/financeiro`, `/servicos`) redirecionado pelo `GoRouter` guard; reação a `403 MODULE_DISABLED` / refresh de `GET /api/v1/auth/me` ocultando o módulo na mesma sessão → `CA-16`, `CA-17`, `CA-18`, `CA-20`.
 11. **Sigilo clínico / RBAC na UI (`RF-PER-005`, `RN-PER-003`):** perfil administrativo (Recepcionista sem `clinical:*`) bloqueado em `/prontuario` pelo `GoRouter` guard e sem elementos clínicos visíveis → `CA-19`.
 12. **Responsividade extrema (`360px` vs. `1280px`) e i18n/l10n sem hardcode de país:** `Drawer` em `360px` e `NavigationRail` em `1280px` sem overflow; textos 100% via `.arb` e moeda/região dirigidas por `localization` (`GENERIC`/`BOB` vs. `MOD-LOC-BR`/`BRL`) → `CA-21`, `CA-22`.
-13. **Guardrails estáticos de arquitetura e higiene (checks estáticos no DoD — Seção 5):** remoção completa do protótipo legado (`lib/{models,pages,screens,services,widgets}`, `test/widget_test.dart`), `flutter analyze --fatal-infos lib/app lib/core lib/features`, zero `dart:html` em `lib/core/`/`lib/features/`, zero import cruzado entre features opcionais, zero edição manual em `lib/generated/` e `avoid_print: error` mantido ativo.
+13. **Guardrails estáticos de arquitetura e higiene (checks estáticos no DoD — Seção 5):** estrutura modular limpa pós-Onda 0 (sem diretórios legados), `flutter analyze --fatal-infos` global, zero `dart:html` em `lib/core/`/`lib/features/`, zero import cruzado entre features opcionais, zero edição manual em `lib/generated/` e `avoid_print: error` mantido ativo.
 
 ---
 
@@ -103,11 +103,12 @@ Funcionalidade: Shell Flutter modular, GoRouter guards, gates de sessão e degra
       E navega para "/dashboard" exibindo o shell com o nome da clínica na AppBar
 
     @unit @security
-    Cenário: CA-02 — Interceptor Dio anexa headers obrigatórios e renova ID Token próximo da expiração
-      Dado uma sessão ativa com ID Token próximo de expirar, "X-Session-Id = sess-01", "X-Unit-Id = unit-01" e versão "v3" do recurso
-      Quando o cliente HTTP envia uma requisição mutável versionada marcada como operação crítica
+    Cenário: CA-02 — Interceptor Dio anexa headers obrigatórios, renova ID Token e preserva If-Match explícito sem duplicação
+      Dado uma sessão ativa com ID Token próximo de expirar, "X-Session-Id = sess-01", "X-Unit-Id = unit-01" e uma requisição mutável marcada como operação crítica com "@Header('If-Match')" formatado por "formatEtag(3)"
+      Quando o cliente HTTP envia a requisição através do interceptor Dio
       Então o interceptor Dio renova o ID Token antes do envio
-      E anexa os cabeçalhos "Authorization: Bearer <novo_token>", "X-Session-Id: sess-01", "X-Unit-Id: unit-01", "If-Match: \"v3\"" e "Idempotency-Key" em formato UUID válido
+      E anexa os cabeçalhos "Authorization: Bearer <novo_token>", "X-Session-Id: sess-01", "X-Unit-Id: unit-01" e "Idempotency-Key" em formato UUID válido
+      E preserva o cabeçalho explícito "If-Match: \"v3\"" sem injetar nem duplicar "If-Match" no interceptor
 
     @widget @security
     Cenário: CA-03 — Bootstrap rejeitado com 403 EMAIL_NOT_VERIFIED impede entrada no shell
@@ -135,16 +136,16 @@ Funcionalidade: Shell Flutter modular, GoRouter guards, gates de sessão e degra
         | sim  | nao    | ACTIVE        | sim     | nao           | /auth/change-password       | /auth/change-password |
 
     @unit @security
-    Esquema do Cenário: CA-05 — Resposta 401 limpa sessão, X-Session-Id e rascunhos locais redirecionando para login
+    Esquema do Cenário: CA-05 — Resposta 401 aplica 1 retry em AUTH_TOKEN_INVALID e limpa sessão, X-Session-Id e rascunhos em falha definitiva ou SESSION_REVOKED
       Dado uma sessão autenticada ativa com "X-Session-Id = sess-99" e um rascunho local armazenado na sessão
-      Quando uma requisição autenticada recebe HTTP 401 com RFC 9457 "code = <codigo>"
-      Então o interceptor limpa o estado de sessão, remove "X-Session-Id" e apaga imediatamente os rascunhos locais
-      E dispara redirecionamento para "/login" com mensagem localizada correspondente a "<codigo>"
+      Quando uma requisição autenticada recebe HTTP 401 com RFC 9457 "code = <codigo>" e o retry único de "getIdToken(true)" tem desfecho "<desfecho_retry>"
+      Então o interceptor aplica a ação "<acao_esperada>" sobre sessão, "X-Session-Id", rascunhos locais e navegação para "/login"
 
       Exemplos:
-        | codigo             |
-        | SESSION_REVOKED    |
-        | AUTH_TOKEN_INVALID |
+        | codigo             | desfecho_retry | acao_esperada                                                                                                 |
+        | SESSION_REVOKED    | nao_aplicavel  | limpa sessão, remove X-Session-Id e rascunhos imediatamente redirecionando para /login com mensagem localizada |
+        | AUTH_TOKEN_INVALID | sucesso        | renova o ID Token com getIdToken(true), repete a requisição uma vez e preserva sessão e rascunhos locais       |
+        | AUTH_TOKEN_INVALID | falha          | após falha do retry único, limpa sessão, remove X-Session-Id e rascunhos redirecionando para /login            |
 
     @widget @security
     Cenário: CA-06 — 403 PASSWORD_EXPIRED bloqueia o shell e redireciona para troca obrigatória de senha
@@ -324,26 +325,26 @@ Funcionalidade: Shell Flutter modular, GoRouter guards, gates de sessão e degra
   dart run swagger_parser
   dart run build_runner build --delete-conflicting-outputs
   ```
-- [ ] Estrutura modular *feature-first* (`lib/app/`, `lib/core/`, `lib/generated/`, `lib/features/{clinic,patients,agenda,services,clinical,financial,reports}/`, incluindo rota `/exports/legal` com `allowInReadOnly: true`) criada e protótipo legado (`lib/{models,pages,screens,services,widgets}`, `test/widget_test.dart`, `font_awesome_flutter`, `table_calendar`) removido.
+- [ ] Estrutura modular *feature-first* (`lib/app/`, `lib/core/`, `lib/generated/`, `lib/features/{clinic,patients,agenda,services,clinical,financial,reports}/`, incluindo rota `/exports/legal` com `allowInReadOnly: true`) implementada sobre o esqueleto limpo pós-Onda 0 (`OdontoBitApp`, `formatEtag`, `odontobit_app_test.dart` evoluídos, sem diretórios legados).
 - [ ] Regras estáticas verificadas:
-  - `dart format --output=none --set-exit-if-changed .` passa com saída `0`;
-  - `flutter analyze` e `flutter analyze --fatal-infos lib/app lib/core lib/features` passam com saída `0`;
-  - `flutter test` passa com saída `0`;
+  - `flutter gen-l10n` e `dart format --output=none --set-exit-if-changed .` passam com saída `0`;
+  - `flutter analyze --fatal-infos` (global) passa com saída `0`;
+  - `flutter test` passa com saída `0` (com `package:web` isolado atrás de *conditional import* `if (dart.library.js_interop)`);
   - `avoid_print: error` mantido habilitado em `apps/manager/analysis_options.yaml`;
   - zero import de `dart:html` em `lib/core/` e `lib/features/`; zero import direto entre features opcionais em `lib/features/`; zero literais fixos de `BRL`/`R$`/`CPF`/`CNPJ`/`CRO` no núcleo `lib/app/` e `lib/core/`.
-- [ ] Job de `apps/manager/` no CI (`.github/workflows/ci.yml`) atualizado removendo `continue-on-error: true` e executando `flutter gen-l10n`, `dart format --output=none --set-exit-if-changed .`, `flutter analyze --fatal-infos lib/app lib/core lib/features` e `flutter test` como gate obrigatório (`ADR-0007`).
+- [ ] Job `manager` no CI (`.github/workflows/ci.yml`, já sem `continue-on-error: true`) atualizado incluindo `flutter gen-l10n` antes de `dart format --output=none --set-exit-if-changed .`, `flutter analyze --fatal-infos` (global) e `flutter test` como gate obrigatório (`ADR-0007`).
 - [ ] `python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict` passa com saída `0`.
 
 ### Evidência Obrigatória no Resumo do PR
-- [ ] Resumo dos arquivos gerados em `apps/manager/lib/generated/` (confirmando aderência a `docs/api/openapi.yaml` sem alterações manuais) e justificativa explícita das dependências adicionadas ao `apps/manager/pubspec.yaml` (`ADR-0006`, `ADR-0007`).
+- [ ] Resumo dos arquivos gerados em `apps/manager/lib/generated/` (confirmando aderência a `docs/api/openapi.yaml` sem alterações manuais, indicando eventual uso de `--downgrade-30` se necessário) e justificativa explícita das dependências adicionadas ao `apps/manager/pubspec.yaml` (`ADR-0006`, `ADR-0007`, incluindo `timezone`).
 - [ ] Tabela `CA-01..CA-24` → arquivo e nome exato do teste em `apps/manager/test/` (confirmando *Red* antes da lógica e *Green* ao final).
-- [ ] Log resumido de `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, `flutter analyze --fatal-infos lib/app lib/core lib/features` e `flutter test` com saída `0`.
+- [ ] Log resumido de `flutter gen-l10n`, `dart format --output=none --set-exit-if-changed .`, `flutter analyze --fatal-infos` e `flutter test` com saída `0`.
 
 ---
 
 ## 6. Checklist de Validação Humana (HITL — 3 a 5 min)
 
-- [ ] Conferir que nenhum arquivo em `services/api/` foi modificado e que o protótipo legado (`lib/{models,pages,screens,services,widgets}`, `test/widget_test.dart`) foi removido mantendo apenas a estrutura modular *feature-first* em `apps/manager/`.
+- [ ] Conferir que nenhum arquivo em `services/api/` foi modificado e que a estrutura modular *feature-first* em `apps/manager/` permanece limpa sobre o esqueleto pós-Onda 0 (sem diretórios legados).
 - [ ] Subir o ambiente local (`docker compose up` + API Go + `flutter run -d chrome` em `apps/manager/`), autenticar via Firebase Auth Emulator e confirmar no navegador:
   1. login + renderização do shell com `NavigationRail` em desktop e `Drawer` em largura `360px`;
   2. tentativa de abrir `/financeiro` diretamente na barra de endereço com `MOD-FIN` desativado redireciona para `/dashboard` sem erro nem menu financeiro visível;

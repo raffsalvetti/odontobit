@@ -24,6 +24,6 @@ void main() {
     expect(config.apiBaseUrl, 'http://localhost:8080');
     expect(config.useFirebaseEmulator, isFalse);
     expect(config.firebaseProjectId, 'demo-odontobit');
-    expect(formatEtag(7), '"7"');
+    expect(formatEtag(7), '"v7"');
   });
 }
