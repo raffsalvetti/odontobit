@@ -17,6 +17,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
 
+	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/entitlements"
 	platformauth "github.com/raffsalvetti/odontobit/services/api/internal/platform/auth"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/idp"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/localization"
@@ -39,19 +40,24 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// ProblemDetail representa erros padronizados RFC 9457 enriquecidos com code, request_id e campos opcionais de localização.
+// ProblemDetail representa erros padronizados RFC 9457 enriquecidos com code, request_id e campos opcionais de domínio.
 type ProblemDetail struct {
-	Type       string              `json:"type" doc:"URI de tipo do problema conforme RFC 9457."`
-	Title      string              `json:"title" doc:"Resumo curto do erro HTTP."`
-	Status     int                 `json:"status" doc:"Código de status HTTP."`
-	Detail     string              `json:"detail" doc:"Descrição legível e segura para o cliente."`
-	Code       string              `json:"code" doc:"Código de erro de domínio do OdontoBit."`
-	Module     string              `json:"module,omitempty" doc:"Código do módulo desativado quando o erro for MODULE_DISABLED."`
-	RequestID  string              `json:"request_id" doc:"Identificador de correlação da requisição."`
-	Field      string              `json:"field,omitempty" doc:"Campo afetado em erros de validação de domínio/localização."`
-	ReasonCode string              `json:"reason_code,omitempty" doc:"Código estruturado traduzível do motivo da falha."`
-	Params     map[string]string   `json:"params,omitempty" doc:"Parâmetros estruturados auxiliares para tradução no cliente."`
-	Errors     []*huma.ErrorDetail `json:"errors,omitempty" doc:"Detalhes por campo em erros de validação."`
+	Type                string              `json:"type" doc:"URI de tipo do problema conforme RFC 9457."`
+	Title               string              `json:"title" doc:"Resumo curto do erro HTTP."`
+	Status              int                 `json:"status" doc:"Código de status HTTP."`
+	Detail              string              `json:"detail" doc:"Descrição legível e segura para o cliente."`
+	Code                string              `json:"code" doc:"Código de erro de domínio do OdontoBit."`
+	Module              string              `json:"module,omitempty" doc:"Código do módulo desativado quando o erro for MODULE_DISABLED."`
+	MissingDependencies []string            `json:"missing_dependencies,omitempty" doc:"Dependências obrigatórias ausentes quando o erro for MODULE_DEPENDENCY_CONFLICT."`
+	ActiveDependents    []string            `json:"active_dependents,omitempty" doc:"Módulos dependentes ainda ativos quando o erro for MODULE_DEPENDENCY_CONFLICT."`
+	LimitKey            string              `json:"limit_key,omitempty" doc:"Chave da cota comercial excedida quando o erro for PLAN_LIMIT_EXCEEDED."`
+	CurrentUsage        *int64              `json:"current_usage,omitempty" nullable:"true" doc:"Uso atual contabilizado quando o erro for PLAN_LIMIT_EXCEEDED."`
+	MaxAllowed          *int64              `json:"max_allowed,omitempty" nullable:"true" doc:"Teto máximo permitido pelo plano quando o erro for PLAN_LIMIT_EXCEEDED."`
+	RequestID           string              `json:"request_id" doc:"Identificador de correlação da requisição."`
+	Field               string              `json:"field,omitempty" doc:"Campo afetado em erros de validação de domínio/localização."`
+	ReasonCode          string              `json:"reason_code,omitempty" doc:"Código estruturado traduzível do motivo da falha."`
+	Params              map[string]string   `json:"params,omitempty" doc:"Parâmetros estruturados auxiliares para tradução no cliente."`
+	Errors              []*huma.ErrorDetail `json:"errors,omitempty" doc:"Detalhes por campo em erros de validação."`
 }
 
 // Error implementa a interface error.
@@ -180,24 +186,26 @@ func mapStatusToCodeAndSlug(status int) (code, slug string) {
 
 // ServerOptions configura o servidor HTTP chi + Huma v2.
 type ServerOptions struct {
-	AppEnv                  string
-	Logger                  *slog.Logger
-	Pinger                  Pinger
-	CORSAllowedOrigins      []string
-	DevStorageHandler       http.Handler
-	LocalizationRegistry    *localization.Registry
-	RateLimiter             ratelimit.Limiter
-	PublicLocalizationLimit PublicLocalizationRateLimitConfig
-	IDPVerifier             idp.TokenVerifier
-	AccessContextStore      platformauth.AccessContextStore
-	AuthService             platformauth.AuthService
-	LegalService            platformauth.LegalService
-	InternalAuthAudit       platformauth.InternalAuthAuditService
-	InternalTokenVerifier   InternalTokenVerifier
-	SessionThrottleWindow   time.Duration
-	LegalDocuments          platformauth.LegalDocumentsConfig
-	AuthSessionsRateLimit   RateLimitConfig
-	AuthPasswordRateLimit   RateLimitConfig
+	AppEnv                   string
+	Logger                   *slog.Logger
+	Pinger                   Pinger
+	CORSAllowedOrigins       []string
+	DevStorageHandler        http.Handler
+	LocalizationRegistry     *localization.Registry
+	RateLimiter              ratelimit.Limiter
+	PublicLocalizationLimit  PublicLocalizationRateLimitConfig
+	IDPVerifier              idp.TokenVerifier
+	AccessContextStore       platformauth.AccessContextStore
+	AuthService              platformauth.AuthService
+	LegalService             platformauth.LegalService
+	InternalAuthAudit        platformauth.InternalAuthAuditService
+	ModulesService           entitlements.ModulesReader
+	AdminEntitlementsService entitlements.AdminService
+	InternalTokenVerifier    InternalTokenVerifier
+	SessionThrottleWindow    time.Duration
+	LegalDocuments           platformauth.LegalDocumentsConfig
+	AuthSessionsRateLimit    RateLimitConfig
+	AuthPasswordRateLimit    RateLimitConfig
 }
 
 // Server encapsula o roteador chi e a instância Huma v2.
@@ -264,6 +272,7 @@ func NewServer(opts ServerOptions) *Server {
 	registerPublicLegalDocumentRoutes(api, opts)
 	registerAuthRoutes(api, opts, logger)
 	registerLegalAcceptanceRoutes(api, opts, logger)
+	registerEntitlementsRoutes(api, opts, logger)
 	registerInternalAuthAuditRoutes(api, opts, logger)
 
 	return &Server{

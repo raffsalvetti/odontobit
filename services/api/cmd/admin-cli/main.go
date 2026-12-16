@@ -52,7 +52,7 @@ func Run(ctx context.Context, args []string, opts RunOptions) int {
 	}
 
 	if len(args) < 2 {
-		writeErrf(stderr, "uso: admin-cli tenants <provision|list|get|status|reconcile> [flags]\n")
+		writeErrf(stderr, "uso: admin-cli tenants <provision|list|get|status|entitlements|reconcile> [flags]\n")
 		return 2
 	}
 
@@ -60,7 +60,7 @@ func Run(ctx context.Context, args []string, opts RunOptions) int {
 		return runProvisioningList(ctx, args[2:], lookupEnv, httpClient, stdout, stderr)
 	}
 	if args[0] != "tenants" {
-		writeErrf(stderr, "uso: admin-cli tenants <provision|list|get|status|reconcile> [flags]\n")
+		writeErrf(stderr, "uso: admin-cli tenants <provision|list|get|status|entitlements|reconcile> [flags]\n")
 		return 2
 	}
 
@@ -73,10 +73,12 @@ func Run(ctx context.Context, args []string, opts RunOptions) int {
 		return runTenantsGet(ctx, args[2:], lookupEnv, httpClient, stdout, stderr)
 	case "status":
 		return runTenantsStatus(ctx, args[2:], lookupEnv, httpClient, stdout, stderr)
+	case "entitlements":
+		return runTenantsEntitlements(ctx, args[2:], lookupEnv, httpClient, stdout, stderr)
 	case "reconcile":
 		return runTenantsReconcile(ctx, args[2:], lookupEnv, httpClient, stdout, stderr)
 	default:
-		writeErrf(stderr, "subcomando desconhecido %q; use: provision, list, get, status ou reconcile\n", args[1])
+		writeErrf(stderr, "subcomando desconhecido %q; use: provision, list, get, status, entitlements ou reconcile\n", args[1])
 		return 2
 	}
 }
@@ -328,6 +330,17 @@ func runTenantsStatus(
 		return 1
 	}
 	return writeJSONResponse(stdout, stderr, respBody)
+}
+
+func runTenantsEntitlements(
+	_ context.Context,
+	_ []string,
+	_ func(string) (string, bool),
+	_ *http.Client,
+	_, stderr io.Writer,
+) int {
+	writeErrf(stderr, "erro: subcomando tenants entitlements ainda não implementado\n")
+	return 1
 }
 
 func runTenantsReconcile(

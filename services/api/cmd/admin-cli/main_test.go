@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/entitlements"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/provisioning"
 	platformhttp "github.com/raffsalvetti/odontobit/services/api/internal/platform/http"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/logging"
@@ -53,6 +54,30 @@ func (s *spyProvisioningUseCase) ReconcileProvisioningRequest(_ context.Context,
 
 func (s *spyProvisioningUseCase) UpdateTenantStatus(_ context.Context, _ provisioning.OperatorContext, tenantID uuid.UUID, req provisioning.UpdateTenantStatusRequest) (provisioning.TenantAdminSummary, error) {
 	return provisioning.TenantAdminSummary{TenantID: tenantID, Status: req.Status}, nil
+}
+
+type spyAdminEntitlementsService struct {
+	calls       atomic.Int32
+	lastOp      entitlements.OperatorContext
+	lastTenant  uuid.UUID
+	lastIdemKey string
+	lastReq     entitlements.UpdateTenantEntitlementsRequest
+	result      entitlements.UpdateTenantEntitlementsResult
+}
+
+func (s *spyAdminEntitlementsService) UpdateTenantEntitlements(
+	_ context.Context,
+	op entitlements.OperatorContext,
+	tenantID uuid.UUID,
+	idempotencyKey string,
+	req entitlements.UpdateTenantEntitlementsRequest,
+) (entitlements.UpdateTenantEntitlementsResult, error) {
+	s.calls.Add(1)
+	s.lastOp = op
+	s.lastTenant = tenantID
+	s.lastIdemKey = idempotencyKey
+	s.lastReq = req
+	return s.result, nil
 }
 
 func TestAdminCLICommands(t *testing.T) {
@@ -262,6 +287,145 @@ func TestAdminCLICommands(t *testing.T) {
 		}, RunOptions{LookupEnv: lookupEnv, HTTPClient: ts.Client(), Stdout: &stdout, Stderr: &stderr})
 		if code != 0 || !strings.Contains(stdout.String(), targetTenantID.String()) {
 			t.Fatalf("tenants reconcile válido falhou: code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+		}
+	})
+
+	t.Run("CA-23_admin_cli_tenants_entitlements_exige_reason_e_nao_vaza_token", func(t *testing.T) {
+		const secretToken = "segredo-ent-123"
+		targetTenantID := uuid.Must(uuid.NewV7())
+		dentistsLimit := 3
+
+		spy := &spyAdminEntitlementsService{
+			result: entitlements.UpdateTenantEntitlementsResult{
+				TenantID:     targetTenantID,
+				PlanCode:     "ESSENCIAL",
+				TenantStatus: "GRACE_PERIOD",
+				PlanLimits: entitlements.PlanLimits{
+					MaxActiveDentists: &dentistsLimit,
+				},
+				Modules: []entitlements.ModuleEntitlementView{
+					{
+						Code:               entitlements.ModuleFin,
+						ContractedEnabled:  true,
+						OperationalEnabled: true,
+						EffectiveEnabled:   true,
+						Dependencies:       []string{entitlements.ModuleCore},
+					},
+				},
+			},
+		}
+
+		var logBuf bytes.Buffer
+		logger := logging.NewLogger(&logBuf, nil)
+		verifier := platformhttp.NewLocalStaticTokenVerifier(secretToken)
+		srv := platformhttp.NewServer(platformhttp.ServerOptions{
+			Logger:                   logger,
+			InternalTokenVerifier:    verifier,
+			AdminEntitlementsService: spy,
+		})
+
+		ts := httptest.NewServer(srv.Router)
+		defer ts.Close()
+
+		env := map[string]string{
+			"APP_ENV":              "local",
+			"INTERNAL_AUTH_MODE":   "local-static-token",
+			"LOCAL_INTERNAL_TOKEN": secretToken,
+			"ADMIN_API_BASE_URL":   ts.URL,
+		}
+		lookupEnv := func(key string) (string, bool) {
+			val, ok := env[key]
+			return val, ok
+		}
+
+		// 1. Sem --reason deve falhar localmente (exit != 0) informando --reason, sem chamar a API.
+		var stdout, stderr bytes.Buffer
+		codeNoReason := Run(context.Background(), []string{
+			"tenants", "entitlements",
+			"--plan", "ESSENCIAL",
+			"--status", "GRACE_PERIOD",
+			"--enable-modules", "MOD-FIN",
+			targetTenantID.String(),
+		}, RunOptions{
+			LookupEnv:  lookupEnv,
+			HTTPClient: ts.Client(),
+			Stdout:     &stdout,
+			Stderr:     &stderr,
+		})
+		if codeNoReason == 0 {
+			t.Fatalf("esperava código de saída != 0 sem --reason, obteve 0 (stdout=%q stderr=%q)", stdout.String(), stderr.String())
+		}
+		if !strings.Contains(stderr.String(), "--reason") {
+			t.Fatalf("stderr deveria indicar que --reason é obrigatório, obteve: %q", stderr.String())
+		}
+		if gotCalls := spy.calls.Load(); gotCalls != 0 {
+			t.Fatalf("nenhuma chamada à API deveria ocorrer sem --reason, mas recebeu %d", gotCalls)
+		}
+		if strings.Contains(stdout.String(), secretToken) || strings.Contains(stderr.String(), secretToken) {
+			t.Fatalf("token secreto vazou na saída de erro da CLI")
+		}
+
+		// 2. Com --reason válido e --idempotency-key deve concluir com código 0 sem vazar token.
+		stdout.Reset()
+		stderr.Reset()
+		codeOK := Run(context.Background(), []string{
+			"tenants", "entitlements",
+			"--plan", "ESSENCIAL",
+			"--status", "GRACE_PERIOD",
+			"--enable-modules", "MOD-FIN",
+			"--max-active-dentists", "3",
+			"--reason", "Upgrade para Essencial com Financeiro",
+			"--idempotency-key", "ent-cli-001",
+			targetTenantID.String(),
+		}, RunOptions{
+			LookupEnv:  lookupEnv,
+			HTTPClient: ts.Client(),
+			Stdout:     &stdout,
+			Stderr:     &stderr,
+		})
+		if codeOK != 0 {
+			t.Fatalf("esperava código de saída 0 com --reason válido, obteve %d (stdout=%q stderr=%q)", codeOK, stdout.String(), stderr.String())
+		}
+
+		outStr := stdout.String()
+		errStr := stderr.String()
+		if strings.Contains(outStr, secretToken) || strings.Contains(errStr, secretToken) {
+			t.Fatalf("token secreto %q vazou em stdout/stderr (stdout=%q stderr=%q)", secretToken, outStr, errStr)
+		}
+
+		var parsed map[string]any
+		if err := json.Unmarshal(stdout.Bytes(), &parsed); err != nil {
+			t.Fatalf("stdout da CLI deveria ser JSON válido: %v (stdout=%q)", err, outStr)
+		}
+		if spy.calls.Load() != 1 {
+			t.Fatalf("esperava 1 chamada à API interna, obteve %d", spy.calls.Load())
+		}
+		if spy.lastTenant != targetTenantID {
+			t.Fatalf("tenantId enviado=%s, esperava %s", spy.lastTenant, targetTenantID)
+		}
+		if spy.lastIdemKey != "ent-cli-001" {
+			t.Fatalf("Idempotency-Key enviada=%q, esperava ent-cli-001", spy.lastIdemKey)
+		}
+		if spy.lastReq.Reason != "Upgrade para Essencial com Financeiro" {
+			t.Fatalf("reason enviado=%q, esperava Upgrade para Essencial com Financeiro", spy.lastReq.Reason)
+		}
+		if spy.lastReq.PlanCode == nil || *spy.lastReq.PlanCode != "ESSENCIAL" {
+			t.Fatalf("plan_code enviado=%v, esperava ESSENCIAL", spy.lastReq.PlanCode)
+		}
+		if spy.lastReq.Status == nil || *spy.lastReq.Status != "GRACE_PERIOD" {
+			t.Fatalf("status enviado=%v, esperava GRACE_PERIOD", spy.lastReq.Status)
+		}
+		if spy.lastReq.PlanLimits == nil || spy.lastReq.PlanLimits.MaxActiveDentists == nil || *spy.lastReq.PlanLimits.MaxActiveDentists != 3 {
+			t.Fatalf("plan_limits.max_active_dentists enviado=%+v, esperava 3", spy.lastReq.PlanLimits)
+		}
+		foundFin := false
+		for _, m := range spy.lastReq.Modules {
+			if m.Code == entitlements.ModuleFin && m.ContractedEnabled {
+				foundFin = true
+			}
+		}
+		if !foundFin {
+			t.Fatalf("esperava MOD-FIN com contracted_enabled=true no payload, obteve %+v", spy.lastReq.Modules)
 		}
 	})
 }

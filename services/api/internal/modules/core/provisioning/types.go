@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/entitlements"
 )
 
 const (
@@ -102,13 +104,9 @@ type ProvisionTenantResult struct {
 	Created        bool      `json:"-"`
 }
 
-// PlanLimits representa os tetos comerciais do plano (tenants.plan_limits_json).
-type PlanLimits struct {
-	MaxActiveDentists *int   `json:"max_active_dentists"`
-	MaxActiveUsers    *int   `json:"max_active_users"`
-	MaxUnits          *int   `json:"max_units"`
-	MaxStorageBytes   *int64 `json:"max_storage_bytes"`
-}
+// PlanLimits representa as 7 chaves canônicas de tetos comerciais do plano (tenants.plan_limits_json),
+// unificado com entitlements.PlanLimits para evitar perda na serialização.
+type PlanLimits = entitlements.PlanLimits
 
 // LegalAcceptanceStatus representa um aceite legal registrado para o tenant.
 type LegalAcceptanceStatus struct {
