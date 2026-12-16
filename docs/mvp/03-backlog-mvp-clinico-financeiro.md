@@ -56,24 +56,25 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
   2. Respostas marcadas como críticas (ex.: alergia a penicilina, gestante, uso de anticoagulantes) alimentam automaticamente a barra de alertas críticos da ficha do paciente (`RF-PAC-003`).
   3. Atualizações futuras da anamnese criam novas versões datadas, preservando as respostas anteriores para histórico médico-legal.
 
-### `US-06-02` — Evolução Clínica Imutável Pós-Assinatura e Adendos
+### `US-06-02` — Evolução Clínica Imutável Pós-Assinatura, Tratamento Avulso e Extrato PDF Efêmero
 - **Prioridade:** `P0` | **Tamanho:** `M`
-- **História:** Como **Cirurgião-Dentista**, quero registrar a evolução clínica de cada atendimento (com rascunho resiliente) e finalizá-la/assiná-la tornando-a imutável, para garantir validade médico-legal conforme a legislação do país.
+- **Entrega faseada:** **`US-06-02a` (Sprint 5)** entrega registro/rascunho resiliente, lançamento rápido de procedimento avulso (com integração financeira editável se `MOD-FIN` ativo), assinatura/travamento imutável e adendos; **`US-06-02b` (Sprint 6)** entrega o extrato PDF efêmero sob demanda (`POST /api/v1/patients/{id}/evolutions/pdf`, `AllowInReadOnly: true`) consumindo a infra `pdf.Renderer` entregue em `US-07-05a`.
+- **História:** Como **Cirurgião-Dentista**, quero registrar a evolução clínica de cada atendimento (com lançamento rápido de procedimento avulso e rascunho resiliente), finalizá-la/assiná-la tornando-a imutável e emitir extrato PDF seletivo de evoluções, para garantir agilidade e validade médico-legal conforme a legislação do país.
 - **Rastreabilidade:** `RF-CLN-004`, `RF-CLN-005`, `RN-LOC-006`, `RNF-LEG-001`, `RNF-DIS-002`
 - **Critérios de Aceite:**
-  1. Permite registrar queixa principal, exame clínico, procedimentos realizados (do catálogo `MOD-SERV` ou texto livre se desativado), observações e anexos vinculados à consulta/paciente.
-  2. Rascunhos em digitação são salvos localmente de forma temporária para evitar perda em oscilações breves de rede (`RNF-DIS-002`).
-  3. Após *Finalizar/Assinar Evolução* (identificada com nome, licença profissional formatada pelo `CountryPack` — ex.: CRO no `MOD-LOC-BR` — e data/hora), o texto torna-se estritamente imutável; correções posteriores só podem ser feitas via **Adendo/Retificação** datado e identificado.
-  4. Perfis sem permissão de acesso clínico (`RN-PER-003` / `RF-PER-005`) não visualizam evoluções nem endpoints da API.
+  1. *(Sprint 5 — `US-06-02a`)* Permite registrar queixa principal, exame clínico, procedimentos realizados — inclusive **lançamento rápido de procedimento/tratamento avulso** sem exigir orçamento formal prévio (usando catálogo `MOD-SERV` ou texto livre se desativado; quando `MOD-FIN` estiver ativo, gera automaticamente o lançamento financeiro correspondente em contas a receber com **valor editável**; quando `MOD-FIN` desativado, grava apenas o ato clínico) —, observações e anexos vinculados à consulta/paciente.
+  2. *(Sprint 5 — `US-06-02a`)* Rascunhos em digitação são salvos localmente de forma temporária para evitar perda em oscilações breves de rede (`RNF-DIS-002`).
+  3. *(Sprint 5 — `US-06-02a`)* Após *Finalizar/Assinar Evolução* (identificada com nome, licença profissional formatada pelo `CountryPack` — ex.: CRO no `MOD-LOC-BR` — e data/hora), o texto torna-se estritamente imutável; correções posteriores só podem ser feitas via **Adendo/Retificação** datado e identificado.
+  4. *(Sprint 6 — `US-06-02b`)* Permite emitir/imprimir **extrato PDF efêmero sob demanda** das evoluções filtradas (com respectivos adendos, consumindo a infra `pdf.Renderer` de `US-07-05a`, sem arquivar em `clinical_documents`/WORM, liberado em `READ_ONLY` e auditado em `audit_logs`); perfis sem permissão de acesso clínico (`RN-PER-003` / `RF-PER-005`) não visualizam evoluções nem endpoints da API.
 
 ### `US-06-03` — Odontograma Gráfico Interativo Genérico (Permanente, Decídua, Mista e Múltiplos Alvos Anatômicos)
 - **Prioridade:** `P1` | **Tamanho:** `G`
-- **História:** Como **Cirurgião-Dentista**, quero registrar achados clínicos, condições pré-existentes, procedimentos planejados e realizados em um odontograma gráfico interativo genérico (suportando dentição permanente, decídua, mista e vinculação a múltiplos alvos anatômicos simultâneos), para visualizar rapidamente o estado bucal e orofacial do paciente.
+- **História:** Como **Cirurgião-Dentista**, quero registrar achados clínicos, condições pré-existentes, procedimentos planejados/realizados e anotações rápidas por dente em um odontograma gráfico interativo genérico (suportando dentição permanente, decídua, mista e vinculação a múltiplos alvos anatômicos simultâneos), para visualizar rapidamente o estado bucal e orofacial do paciente.
 - **Rastreabilidade:** `RF-CLN-003`
 - **Critérios de Aceite:**
   1. Utiliza modelo genérico extensível (`odontogram_entries` + `odontogram_entry_targets`, `chart_kind`) sobre armazenamento canônico FDI ISO 3950 (`11–48` permanente, `51–85` decídua e modo **dentição mista** simultâneo, com conversão plugável via `CountryPack` para Universal/ADA e Palmer).
   2. Permite selecionar e combinar **1..N alvos anatômicos na mesma anotação**: dente inteiro, faces (M, D, O/I, V, L/P com validação anatômica), raiz, **maxila**, **mandíbula**, **face**, **arcada superior**, **arcada inferior** (inclusive ambas juntas), quadrante ou boca toda.
-  3. Diferencia visualmente por cor/ícone (*Condição Pré-existente*, *Planejado* e *Realizado*) com histórico temporal imutável (`supersedes_entry_id`) e integração direta com planos de tratamento e evoluções clínicas.
+  3. Diferencia visualmente por cor/ícone (*Condição Pré-existente*, *Planejado*, *Realizado* e **Anotações rápidas colaborativas por dente** `entry_state = NOTE` com `condition_or_procedure` opcional e filtros instantâneos *Aberto* = `PLANNED` / *Finalizado* = `COMPLETED` + `PRE_EXISTING` / *Anotações* = `NOTE`) com histórico temporal imutável (`supersedes_entry_id`) e integração direta com planos de tratamento e evoluções clínicas.
 
 ### `US-06-04` — Planos de Tratamento, Orçamentos e Ciclo de Aprovação (Parcial e Aditivos)
 - **Prioridade:** `P1` | **Tamanho:** `M`
@@ -133,7 +134,7 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
 
 ### `US-07-05` — Infraestrutura de PDF Imutável, Declarações, TCLE Básico, Templates e Verificação QR Code
 - **Prioridade:** `P1` | **Tamanho:** `M`
-- **Entrega faseada:** **`US-07-05a` (abertura da Sprint 6)** entrega a infraestrutura base de renderização server-side (`internal/platform/pdf.Renderer`), `clinical_documents`, `document_verifications`/`document_verification_events`, layouts (`A4`/`A5`/`Letter`/`Half-Letter`/`Letterhead`) e QR Code (consumidos por `US-06-04`, `US-07-01` e `US-07-02`); **`US-07-05b` (Sprint 7)** entrega declarações de comparecimento/genéricas, **TCLE básico (`doc_type = TCLE`)** e editor de templates com variáveis.
+- **Entrega faseada:** **`US-07-05a` (abertura da Sprint 6)** entrega a infraestrutura base de renderização server-side (`internal/platform/pdf.Renderer`), `clinical_documents`, `document_verifications`/`document_verification_events`, layouts (`A4`/`A5`/`Letter`/`Half-Letter`/`Letterhead`) e QR Code (consumidos por `US-06-02b`, `US-06-04`, `US-07-01` e `US-07-02`); **`US-07-05b` (Sprint 7)** entrega declarações de comparecimento/genéricas, **TCLE básico (`doc_type = TCLE`)** e editor de templates com variáveis.
 - **História:** Como **Dentista ou Recepcionista**, quero contar com geração confiável de PDFs imutáveis com QR Code e emitir declarações e TCLE básico a partir de modelos com variáveis dinâmicas nos formatos de papel do meu país, para padronizar a documentação clínica e administrativa.
 - **Rastreabilidade:** `RF-DOC-005`, `RF-DOC-006`, `RF-DOC-007`, `RF-DOC-009`, `RN-DOC-001`, `RN-CLI-001`, `RN-LOC-006`
 - **Critérios de Aceite:**
@@ -150,7 +151,7 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
 - **Release:** MVP (Release 1 — Sprint 7)
 - **Dependências:** `EP-01`, `EP-02` *(integração opcional com `EP-03`, `EP-04` e `EP-06`)*
 - **Objetivo:** Entregar controle financeiro essencial (contas a pagar/receber, controle de pagamentos de pacientes, recibos e livro caixa) — e provar em produção que o módulo pode ser desativado sem nenhum impacto nos demais módulos. *(A extensão **Carnê-Leão Web / DMED** entra na Release 2 — `EP-12`, comercializada como inclusa no plano `Essencial` e add-on no plano `Individual`.)*
-- **Requisitos cobertos:** `RF-FIN-001`, `RF-FIN-002`, `RF-FIN-003`, `RF-FIN-005`, `RF-FIN-006` *(sem gateway/MDR automático)*, `RF-FIN-007`, `RF-FIN-008`, `RF-FIN-009`.
+- **Requisitos cobertos:** `RF-FIN-001`, `RF-FIN-002`, `RF-FIN-003`, `RF-FIN-005`, `RF-FIN-006` *(sem gateway/MDR automático)*, `RF-FIN-007`, `RF-FIN-008`, `RF-FIN-009`, `RN-FIN-002`.
 
 ### `US-08-01` — Cadastro de Contas Financeiras e Plano de Contas Odontológico
 - **Prioridade:** `P1` | **Tamanho:** `P`
@@ -163,9 +164,9 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
 ### `US-08-02` — Contas a Receber, Recebimentos, Parcelamento e Recibo Odontológico
 - **Prioridade:** `P1` | **Tamanho:** `G`
 - **História:** Como **Recepcionista ou Gestor Financeiro**, quero lançar contas a receber (manuais ou a partir de orçamentos aprovados), registrar pagamentos parciais/parcelados em múltiplos meios e emitir Recibo Odontológico numerado, para controlar o faturamento com segurança.
-- **Rastreabilidade:** `RF-FIN-005`, `RF-FIN-006`, `RF-FIN-007`, `RF-FIN-008`, `RN-PAC-001`, `RN-LOC-005`
+- **Rastreabilidade:** `RF-FIN-005`, `RF-FIN-006`, `RF-FIN-007`, `RF-FIN-008`, `RN-FIN-002`, `RN-PAC-001`, `RN-LOC-005`
 - **Critérios de Aceite:**
-  1. Permite criar lançamentos à vista ou parcelados na moeda efetiva da unidade (manuais ou gerados a partir de orçamento aprovado no `MOD-CLIN`), informando pagador e beneficiário (com validação documental segundo `CountryPack` — ex.: CPF no `MOD-LOC-BR`).
+  1. Permite criar lançamentos à vista ou parcelados na moeda efetiva da unidade — manuais, gerados a partir de orçamento aprovado ou procedimento avulso no `MOD-CLIN` (com valor editável), ou como **receita avulsa sem vínculo obrigatório a paciente** (ex.: venda de itens no balcão/sublocação, com `patient_id` nulo e `fiscal_receipt_status = NOT_APPLICABLE` — `RN-FIN-002`) —, informando pagador e beneficiário quando aplicável (com validação documental segundo `CountryPack` — ex.: CPF no `MOD-LOC-BR`).
   2. Registra recebimentos nos meios universais e nos meios específicos expostos por `SupportedPaymentMethods()` do `CountryPack` ativo (ex.: PIX e Boleto no `MOD-LOC-BR`) ou pagamento misto, exigindo mesma moeda entre pagamento e conta.
   3. Gera e imprime **Recibo / Comprovante Odontológico** numerado nos formatos de papel do `CountryPack` contendo `tax_id` e licença formatada da clínica/dentista, documentos do pagador e beneficiário, descrição e valor em *minor units* na moeda do pagamento (com valor por extenso quando `AmountSpeller` disponível); no `MOD-LOC-BR` para profissional PF, estampa aviso obrigatório de que se trata de **comprovante interno não-fiscal perante o Receita Saúde (IN RFB 2.240/2024)** e controla `fiscal_receipt_status`/`fiscal_receipt_ref` por parcela quitada.
   4. Estorno contábil de pagamento liquidado exige permissão específica + justificativa obrigatória, gera **contra-lançamento negativo `REVERSAL` na data do estorno** (sem alterar saldos de dias já fechados), grava evento `REVOKED` em `document_verification_events` (atualizando o status do QR Code) e registra auditoria.
@@ -184,7 +185,7 @@ Este documento detalha os épicos **`EP-05` a `EP-09`**, que entregam o valor cl
 - **Rastreabilidade:** `RF-FIN-003`
 - **Critérios de Aceite:**
   1. Exibe exclusivamente movimentações efetivamente pagas/recebidas (regime de caixa) com saldo anterior, saldo acumulado linha a linha e totais do período.
-  2. Permite filtrar por período, conta, categoria, forma de pagamento e profissional.
+  2. Permite filtrar por período, conta, categoria, forma de pagamento e profissional, além de **salvar combinações favoritas de filtros** para reutilização rápida (`RF-FIN-003`).
   3. Exporta o **Livro Caixa** formatado em PDF (com cabeçalho da clínica) e CSV.
 
 ---

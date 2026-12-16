@@ -2,7 +2,7 @@
 
 - **Status:** Aceito
 - **Data:** 2026-12-03
-- **Requisitos Relacionados:** `RF-CLI-003`, `RN-CLI-001`, `RF-PAC-006`, `RF-PAC-009`, `RF-DOC-001`, `RF-DOC-002`, `RF-DOC-004`, `RF-DOC-005`, `RF-DOC-007`, `RF-DOC-008`, `RF-DOC-009`, `RF-DOC-010`, `RF-FIN-007`, `RF-LOC-001`, `RF-LOC-002`, `RN-LOC-006`, `RNF-SEG-002`, `RNF-LEG-001`, `MOD-CORE`, `MOD-PAC`, `MOD-CLIN`, `MOD-FIN`, `MOD-LOC-BR`, `EP-07`, `US-07-05`
+- **Requisitos Relacionados:** `RF-CLI-003`, `RN-CLI-001`, `RF-PAC-006`, `RF-PAC-009`, `RF-CLN-005`, `RF-DOC-001`, `RF-DOC-002`, `RF-DOC-004`, `RF-DOC-005`, `RF-DOC-007`, `RF-DOC-008`, `RF-DOC-009`, `RF-DOC-010`, `RF-FIN-007`, `RF-LOC-001`, `RF-LOC-002`, `RN-LOC-006`, `RNF-SEG-002`, `RNF-LEG-001`, `MOD-CORE`, `MOD-PAC`, `MOD-CLIN`, `MOD-FIN`, `MOD-LOC-BR`, `EP-07`, `US-07-05`
 
 ---
 
@@ -33,6 +33,7 @@ O OdontoBit manipula arquivos sensíveis de saúde e documentos com valor médic
      3. Calcular o **hash SHA-256 dos bytes finais** do PDF renderizado (nunca antes de embutir o QR Code; com assinatura PAdES na R2, grava-se `signed_sha256_hash` sobre o artefato final publicado).
      4. **Ordem segura para WORM (sem órfãos indeletáveis):** primeiro executar e comitar as validações/sequências e o registro inicial no PostgreSQL (`clinical_documents` ou `financial_receipts` com `storage_status = 'PENDING_ARCHIVE'`, mais espelho em `document_verifications` e evento `ISSUED` em `document_verification_events`); somente após sucesso da transação de domínio, gravar o PDF de forma idempotente no bucket legal WORM (`tenants/{tenant_id}/documents/{document_id}.pdf`) e promover `storage_status = 'ARCHIVED'` (em estornos/anulações futuras, registra-se evento `REVOKED` em `document_verification_events` sem mutar `document_verifications`).
      5. Reimpressões posteriores devolvem o PDF original arquivado (ou cópia marcada como *2ª via* quando aplicável), sem jamais recompor o documento com dados alterados posteriormente.
+   - **Exceção controlada — Extratos efêmeros sob demanda (`RF-CLN-005`):** extratos seletivos como `POST /api/v1/patients/{id}/evolutions/pdf` reutilizam o mesmo `pdf.Renderer` *in-process* para entrega imediata em stream (com registro de auditoria `PRINT`/`EXPORT` em `audit_logs` e liberação em `READ_ONLY`), **sem** arquivar cópia redundante em `clinical_documents` nem no bucket legal WORM, uma vez que a fonte de verdade médico-legal imutável já reside em `clinical_evolutions` e `clinical_evolution_addenda`.
 
 ## Alternativas Consideradas
 

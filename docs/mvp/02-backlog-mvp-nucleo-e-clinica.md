@@ -161,14 +161,14 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
 - **Release:** MVP (Release 1 — Sprint 3)
 - **Dependências:** `EP-01`, `EP-02`
 - **Objetivo:** Disponibilizar o cadastro central de pacientes com validação de duplicidade, responsáveis legais/financeiros, alertas clínicos em destaque, anexos manuais e gestão de consentimentos LGPD.
-- **Requisitos cobertos:** `RF-PAC-001`, `RF-PAC-002`, `RF-PAC-003`, `RF-PAC-005`, `RF-PAC-006`, `RF-PAC-007`, `RF-PAC-008` *(básico)*, `RF-PAC-009`, `RN-PAC-001`, `RN-PAC-002`, `RN-MOD-005`, `RNF-SEG-003`, `RNF-DES-001`.
+- **Requisitos cobertos:** `RF-PAC-001`, `RF-PAC-002`, `RF-PAC-003`, `RF-PAC-005`, `RF-PAC-006`, `RF-PAC-007`, `RF-PAC-008` *(básico)*, `RF-PAC-009`, `RF-PAC-010` *(exportação CSV da listagem no MVP; importação e dados pendentes em R1.5)*, `RN-PAC-001`, `RN-PAC-002`, `RN-PAC-003`, `RN-PAC-004`, `RN-MOD-005`, `RNF-SEG-003`, `RNF-DES-001`.
 
 ### `US-03-01` — Ficha Cadastral Completa do Paciente e Pré-Cadastro Rápido
 - **Prioridade:** `P0` | **Tamanho:** `M`
 - **História:** Como **Recepcionista**, quero cadastrar e atualizar a ficha completa do paciente (ou realizar pré-cadastro rápido com nome e telefone), para registrar atendimentos sem criar atrito no balcão.
 - **Rastreabilidade:** `RF-PAC-001`, `RF-LOC-004`, `RN-PAC-001`, `RN-PAC-002`, `RN-LOC-006`
 - **Critérios de Aceite:**
-  1. Ficha suporta número de prontuário sequencial automático por tenant (gerado atomicamente via `tenant_sequences` sem colisão concorrente), nome completo, nome social, documento principal tipado (`national_id_type` + `national_id` validado pelo `CountryPack` ativo — ex.: CPF no `MOD-LOC-BR` — além de `PASSPORT`/`FOREIGN_ID` com normalização `<ISO>:<NUM>` para estrangeiros), documento secundário opcional, nacionalidade (`ISO 3166-1`), data de nascimento, sexo/gênero, contatos em `E.164`, e-mail, endereço em formato postal internacional (com busca de código postal quando suportada pelo `CountryPack`, ex.: CEP), foto, dentista de referência, tags e status (`Ativo`, `Inativo`, `Em Tratamento`, `Abandonou`, `Óbito`).
+  1. Ficha suporta número de prontuário sequencial automático por tenant (gerado atomicamente via `tenant_sequences` sem colisão concorrente), código legado/externo opcional (`external_legacy_code`), nome completo, nome social, documento principal tipado (`national_id_type` + `national_id` validado pelo `CountryPack` ativo — ex.: CPF no `MOD-LOC-BR` — além de `PASSPORT`/`FOREIGN_ID` com normalização `<ISO>:<NUM>` para estrangeiros), documento secundário opcional, nacionalidade (`ISO 3166-1`), data de nascimento, sexo/gênero, contatos em `E.164`, e-mail, endereço em formato postal internacional (com busca de código postal quando suportada pelo `CountryPack`, ex.: CEP), foto, dentista de referência, tags e status (`Ativo`, `Inativo`, `Em Tratamento`, `Abandonou`, `Óbito`), além de rotas diretas (*deep link*) que permitem abrir fichas em nova guia do navegador.
   2. Modo *Pré-cadastro rápido* exige apenas nome completo e telefone/WhatsApp, marcando a ficha com selo de *Cadastro Incompleto* para complementação na recepção.
   3. Edições concorrentes na ficha utilizam controle otimista (`version` + `ETag`/`If-Match` → `412 CONCURRENT_MODIFICATION`), impedindo sobrescrita silenciosa entre recepção e dentista.
   4. Pacientes com histórico de atendimento não podem ser excluídos fisicamente (apenas inativados), respeitando o prazo de guarda legal do `CountryPack` (`CompliancePolicy.RetentionYears` — 20 anos no `MOD-LOC-BR`).
@@ -191,22 +191,22 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
   2. Alertas clínicos críticos aparecem fixos no cabeçalho da ficha do paciente e como ícone de aviso na consulta agendada.
   3. Alertas originados pela anamnese (`MOD-CLIN`) são sincronizados automaticamente nessa barra de destaque.
 
-### `US-03-04` — Busca Rápida de Pacientes, Detecção de Duplicidade e Mesclagem Segura
+### `US-03-04` — Busca Rápida de Pacientes, Detecção de Duplicidade, Exportação Cadastral e Mesclagem Segura
 - **Prioridade:** `P0` | **Tamanho:** `M`
-- **História:** Como **Recepcionista ou Administrador**, quero localizar pacientes em menos de 1 segundo por nome, documento de identificação, telefone ou nº do prontuário, ser alertado sobre possíveis cadastros duplicados e poder mesclar fichas duplicadas com auditoria, para evitar fragmentação de prontuários.
-- **Rastreabilidade:** `RF-PAC-005`, `RN-LOC-006`, `RNF-DES-001`
+- **História:** Como **Recepcionista ou Administrador**, quero localizar pacientes em menos de 1 segundo por nome, documento de identificação, telefone ou nº do prontuário, exportar a listagem filtrada com auditoria, ser alertado sobre possíveis cadastros duplicados e poder mesclar fichas duplicadas com auditoria, para evitar fragmentação de prontuários.
+- **Rastreabilidade:** `RF-PAC-005`, `RF-PAC-010`, `RN-PAC-004`, `RN-LOC-006`, `RNF-DES-001`
 - **Critérios de Aceite:**
-  1. Busca incremental (ignora acentos e formatação de documento/telefone) responde em ≤ 300 ms em bases volumosas com paginação.
+  1. Busca incremental (ignora acentos e formatação de documento/telefone, cobrindo também `external_legacy_code`) responde em ≤ 300 ms em bases volumosas com paginação, oferecendo também exportação CSV da listagem filtrada (somente com permissão RBAC `patients:records:export`, liberada em `READ_ONLY`, com sanitização contra *CSV Formula Injection*, *rate limiting* e evento `PATIENT_LIST_EXPORT` em `audit_logs` desde o MVP — `RF-PAC-010`, `RN-PAC-004`).
   2. Ao informar `(national_id_type, national_id_normalized)` já cadastrado no tenant (incluindo `<ISO>:<NUM>` para passaportes estrangeiros), o sistema bloqueia duplicidade (`409 DUPLICATE_NATIONAL_ID`) e oferece atalho direto para abrir a ficha existente.
   3. Ao detectar mesmo nome + data de nascimento, exibe alerta de possível duplicidade antes de confirmar o salvamento.
   4. Perfil Administrador pode executar **mesclagem segura e auditada (`POST /api/v1/patients/merge`)** transferindo vínculos clínicos, agenda e financeiros do paciente duplicado para o principal e registrando `merged_into_patient_id` sem exclusão física.
 
-### `US-03-05` — Anexos Gerais do Paciente, Consentimentos LGPD e Exportação do Prontuário/Dossiê
+### `US-03-05` — Anexos Gerais com Pastas Multi-Nível na Galeria, Consentimentos LGPD e Exportação do Prontuário/Dossiê
 - **Prioridade:** `P1` | **Tamanho:** `M`
-- **História:** Como **Recepcionista, Dentista ou Administrador**, quero anexar documentos/exames externos na ficha do paciente (respeitando a cota de armazenamento), registrar o aceite dos termos de privacidade (LGPD) e exportar o dossiê completo do prontuário quando solicitado pelo titular, para centralizar a documentação com conformidade legal.
-- **Rastreabilidade:** `RF-PAC-006`, `RF-PAC-007`, `RF-PAC-008`, `RF-PAC-009`, `RN-MOD-004`, `RN-MOD-005`, `RNF-SEG-002`, `RNF-SEG-003`
+- **História:** Como **Recepcionista, Dentista ou Administrador**, quero anexar documentos/exames externos organizados em pastas multi-nível na ficha do paciente (respeitando a cota de armazenamento), registrar o aceite dos termos de privacidade (LGPD) e exportar o dossiê completo do prontuário quando solicitado pelo titular, para centralizar a documentação com conformidade legal.
+- **Rastreabilidade:** `RF-PAC-006`, `RF-PAC-007`, `RF-PAC-008`, `RF-PAC-009`, `RN-PAC-003`, `RN-MOD-004`, `RN-MOD-005`, `RNF-SEG-002`, `RNF-SEG-003`
 - **Critérios de Aceite:**
-  1. Permite upload seguro em 2 fases (armazenamento criptografado em repouso no GCS) de arquivos PDF, JPEG e PNG com categoria (*Documento Pessoal*, *Exame Externo*, *Termo Assinado*, *Outros*), validando a cota `max_storage_bytes` do plano (`403 PLAN_LIMIT_EXCEEDED` ao exceder).
+  1. Permite upload seguro em 2 fases (armazenamento criptografado em repouso no GCS) de arquivos PDF, JPEG e PNG com categoria (*Documento Pessoal*, *Exame Externo*, *Termo Assinado*, *Outros*), **organização opcional em pastas multi-nível** na galeria do paciente (`parent_folder_id` com prevenção de ciclos, `folder_id`, busca por nome de arquivo/pasta, e **dupla confirmação obrigatória** ao excluir pasta que contenha arquivos: 1ª exibindo que uma pasta com `X` arquivos será excluída e 2ª confirmando novamente que os arquivos serão excluídos junto com a pasta — `RN-PAC-003`) e validação da cota `max_storage_bytes` do plano (`403 PLAN_LIMIT_EXCEEDED` ao exceder).
   2. Registra consentimentos datados e versionados: *Termo de Privacidade LGPD*, *Autorização de Uso de Imagem* (opcional) e *Opt-in de Comunicação*.
   3. Exibe linha do tempo básica das visitas, anexos e marcos registrados, adaptada às permissões do perfil do usuário.
   4. Disponibiliza `POST /api/v1/patients/{id}/export` (liberado inclusive em `READ_ONLY` — `RN-MOD-004`, com *rate limiting* e auditoria `PATIENT_EXPORT`/`DOCUMENT_DOWNLOAD`) para gerar assincronamente via contribuidores plugáveis (`PatientExportContributor`) o pacote ZIP exportável contendo `patient_bundle.json` (formato aberto estruturado), resumo PDF, anexos e documentos emitidos, entregue via Signed URL temporária (`RF-PAC-009`, `RNF-SEG-003`).
@@ -219,25 +219,25 @@ Este documento detalha os épicos **`EP-01` a `EP-04`**, que formam a base obrig
 - **Release:** MVP (Release 1 — Sprints 4 e 5)
 - **Dependências:** `EP-01`, `EP-02`, `EP-03` *(integração opcional com `EP-05`, `EP-06` e `EP-08`)*
 - **Objetivo:** Entregar uma agenda rápida, confiável e intuitiva — com visão individual por dentista e visão global consolidada da clínica — cobrindo todo o ciclo de vida da consulta até o checkout adaptativo.
-- **Requisitos cobertos:** `RF-AGE-001` a `RF-AGE-006`, `RF-CON-001`, `RF-CON-003`, `RF-CON-005`, `RF-CON-006`, `RN-AGE-001`, `RN-AGE-002`, `RNF-USA-002`.
+- **Requisitos cobertos:** `RF-AGE-001` a `RF-AGE-006`, `RF-CON-001`, `RF-CON-003`, `RF-CON-005`, `RF-CON-006`, `RN-AGE-001`, `RN-AGE-002`, `RN-AGE-003`, `RNF-USA-002`.
 
-### `US-04-01` — Escala de Atendimento por Dentista e Bloqueios de Agenda
+### `US-04-01` — Escala de Atendimento por Dentista, Bloqueios, Compromissos e Lembretes
 - **Prioridade:** `P0` | **Tamanho:** `M`
-- **História:** Como **Administrador ou Dentista**, quero configurar a escala semanal de atendimento de cada dentista (dias, turnos, sala preferencial) e criar bloqueios de agenda (almoço, férias, manutenção), para que a recepção visualize claramente os horários realmente disponíveis.
-- **Rastreabilidade:** `RF-AGE-003`, `RF-AGE-004`
+- **História:** Como **Administrador ou Dentista**, quero configurar a escala semanal de atendimento de cada dentista (dias, turnos, sala preferencial) e criar bloqueios de agenda, compromissos administrativos ou lembretes internos sem paciente, para que a recepção visualize claramente os horários realmente disponíveis.
+- **Rastreabilidade:** `RF-AGE-003`, `RF-AGE-004`, `RN-AGE-003`
 - **Critérios de Aceite:**
   1. Permite definir turnos recorrentes por dia da semana e exceções pontuais (folgas, férias, horários extras) por dentista.
-  2. Permite criar bloqueios pontuais ou recorrentes por dentista, por sala ou globais para toda a clínica (respeitando feriados de `RF-CLI-005`).
-  3. Horários bloqueados ou fora da escala aparecem visualmente sombreados na grade da agenda.
+  2. Permite criar bloqueios pontuais ou recorrentes (`BLOCK`), **compromissos administrativos bloqueantes** (`COMMITMENT`, `is_blocking = true`) e **lembretes internos não-bloqueantes** (`COMMITMENT`, `is_blocking = false`, sem impedir novos agendamentos no horário — `RN-AGE-003`), com `title` opcional (pré-preenchível como sugestão em compromissos), por dentista, por sala ou globais para toda a clínica (respeitando feriados de `RF-CLI-005`).
+  3. Horários bloqueados ou fora da escala aparecem visualmente sombreados na grade da agenda, enquanto compromissos administrativos e lembretes não-bloqueantes exibem identificação visual distinta de consultas clínicas.
 
 ### `US-04-02` — Calendário Individual por Dentista
 - **Prioridade:** `P0` | **Tamanho:** `M`
 - **História:** Como **Cirurgião-Dentista**, quero visualizar minha agenda individual nos modos Dia, Semana, Semana Útil, Mês e Lista, para acompanhar rapidamente meus atendimentos e horários livres.
-- **Rastreabilidade:** `RF-AGE-001`, `RN-AGE-001`
+- **Rastreabilidade:** `RF-AGE-001`, `RF-AGE-004`, `RN-AGE-001`
 - **Critérios de Aceite:**
   1. Alternância fluida entre visualizações *Dia*, *Semana*, *Semana Útil*, *Mês* e *Lista*, destacando o horário atual.
   2. Dentista com escopo RBAC `Apenas Próprios` visualiza exclusivamente sua agenda; perfis autorizados podem alternar entre dentistas.
-  3. Cada cartão exibe paciente, horário, tipo/procedimento previsto, indicador de status e selo de alerta clínico quando houver.
+  3. Cada cartão exibe paciente, horário, tipo/procedimento previsto, indicador de status e selo de alerta clínico quando houver; no histórico de consultas da ficha do paciente, disponibiliza atalho **"Ver na agenda"** saltando diretamente para a data/horário da consulta.
 
 ### `US-04-03` — Calendário Global da Clínica (Visão Lado a Lado)
 - **Prioridade:** `P0` | **Tamanho:** `G`
