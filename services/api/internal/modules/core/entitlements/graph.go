@@ -342,6 +342,25 @@ func (c *Catalog) ResolveChanges(current, desiredChanges map[string]bool, opts R
 		}
 	}
 
+	// Rejeita pedidos contraditórios no mesmo lote (ex.: ativar MOD-FISC e desativar MOD-FIN com cascade_disable=true).
+	for _, enabledCode := range toEnable {
+		if next[enabledCode] {
+			continue
+		}
+		def := defs[enabledCode]
+		var missing []string
+		for _, dep := range def.Dependencies {
+			if !next[dep] {
+				missing = append(missing, dep)
+			}
+		}
+		return ResolutionResult{}, &DependencyConflictError{
+			ModuleCode:          enabledCode,
+			MissingDependencies: missing,
+			Message:             fmt.Sprintf("conflito no lote: módulo %s foi solicitado para ativação, mas foi desativado por dependência no mesmo pedido", enabledCode),
+		}
+	}
+
 	// Verifica se algum módulo desativado ainda possui dependentes ativos em next.
 	for _, disabledCode := range toDisable {
 		if next[disabledCode] {

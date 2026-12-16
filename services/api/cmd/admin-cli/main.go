@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -414,7 +415,7 @@ func runTenantsEntitlements(
 
 	if visited["max-active-dentists"] || visited["max-active-users"] || visited["max-units"] ||
 		visited["max-storage-bytes"] || visited["max-patients"] || visited["max-files"] || visited["allow-quota-expansion"] {
-		limits, parseErr := parsePlanLimitsFlags(
+		limits, limitFields, parseErr := parsePlanLimitsFlags(
 			visited,
 			*maxDentists, *maxUsers, *maxUnits, *maxStorage, *maxPatients, *maxFiles, *allowExpansion,
 		)
@@ -423,6 +424,7 @@ func runTenantsEntitlements(
 			return 2
 		}
 		reqPayload.PlanLimits = &limits
+		reqPayload.PlanLimitsFields = limitFields
 	}
 
 	for _, mod := range splitCommaList(*enableModules) {
@@ -474,45 +476,56 @@ func splitCommaList(raw string) []string {
 func parsePlanLimitsFlags(
 	visited map[string]bool,
 	maxDentists, maxUsers, maxUnits, maxStorage, maxPatients, maxFiles, allowExpansion string,
-) (entitlements.PlanLimits, error) {
-	var limits entitlements.PlanLimits
-	var err error
+) (entitlements.PlanLimits, []string, error) {
+	var (
+		limits entitlements.PlanLimits
+		fields []string
+		err    error
+	)
 	if visited["max-active-dentists"] {
 		if limits.MaxActiveDentists, err = parseOptionalInt(maxDentists, "max-active-dentists"); err != nil {
-			return entitlements.PlanLimits{}, err
+			return entitlements.PlanLimits{}, nil, err
 		}
+		fields = append(fields, "max_active_dentists")
 	}
 	if visited["max-active-users"] {
 		if limits.MaxActiveUsers, err = parseOptionalInt(maxUsers, "max-active-users"); err != nil {
-			return entitlements.PlanLimits{}, err
+			return entitlements.PlanLimits{}, nil, err
 		}
+		fields = append(fields, "max_active_users")
 	}
 	if visited["max-units"] {
 		if limits.MaxUnits, err = parseOptionalInt(maxUnits, "max-units"); err != nil {
-			return entitlements.PlanLimits{}, err
+			return entitlements.PlanLimits{}, nil, err
 		}
+		fields = append(fields, "max_units")
 	}
 	if visited["max-storage-bytes"] {
 		if limits.MaxStorageBytes, err = parseOptionalInt64(maxStorage, "max-storage-bytes"); err != nil {
-			return entitlements.PlanLimits{}, err
+			return entitlements.PlanLimits{}, nil, err
 		}
+		fields = append(fields, "max_storage_bytes")
 	}
 	if visited["max-patients"] {
 		if limits.MaxPatients, err = parseOptionalInt(maxPatients, "max-patients"); err != nil {
-			return entitlements.PlanLimits{}, err
+			return entitlements.PlanLimits{}, nil, err
 		}
+		fields = append(fields, "max_patients")
 	}
 	if visited["max-files"] {
 		if limits.MaxFiles, err = parseOptionalInt(maxFiles, "max-files"); err != nil {
-			return entitlements.PlanLimits{}, err
+			return entitlements.PlanLimits{}, nil, err
 		}
+		fields = append(fields, "max_files")
 	}
 	if visited["allow-quota-expansion"] {
 		if limits.AllowQuotaExpansion, err = parseOptionalBool(allowExpansion, "allow-quota-expansion"); err != nil {
-			return entitlements.PlanLimits{}, err
+			return entitlements.PlanLimits{}, nil, err
 		}
+		fields = append(fields, "allow_quota_expansion")
 	}
-	return limits, nil
+	slices.Sort(fields)
+	return limits, fields, nil
 }
 
 func parseOptionalInt(raw, flagName string) (*int, error) {

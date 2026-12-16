@@ -52,10 +52,10 @@ const (
 
 // PlanLimits representa as 7 chaves canônicas de tenants.plan_limits_json (null = ilimitado).
 type PlanLimits struct {
-	MaxActiveDentists   *int   `json:"max_active_dentists"`
-	MaxActiveUsers      *int   `json:"max_active_users"`
-	MaxUnits            *int   `json:"max_units"`
-	MaxStorageBytes     *int64 `json:"max_storage_bytes"`
+	MaxActiveDentists   *int   `json:"max_active_dentists" required:"false"`
+	MaxActiveUsers      *int   `json:"max_active_users" required:"false"`
+	MaxUnits            *int   `json:"max_units" required:"false"`
+	MaxStorageBytes     *int64 `json:"max_storage_bytes" required:"false"`
 	MaxPatients         *int   `json:"max_patients,omitempty"`
 	MaxFiles            *int   `json:"max_files,omitempty"`
 	AllowQuotaExpansion *bool  `json:"allow_quota_expansion,omitempty"`
@@ -123,6 +123,7 @@ type ModuleEntitlementPatch struct {
 type UpdateTenantEntitlementsRequest struct {
 	PlanCode               *string                  `json:"plan_code,omitempty"`
 	PlanLimits             *PlanLimits              `json:"plan_limits,omitempty"`
+	PlanLimitsFields       []string                 `json:"plan_limits_fields,omitempty"`
 	Status                 *string                  `json:"status,omitempty"`
 	Modules                []ModuleEntitlementPatch `json:"modules,omitempty"`
 	AutoEnableDependencies bool                     `json:"auto_enable_dependencies,omitempty"`

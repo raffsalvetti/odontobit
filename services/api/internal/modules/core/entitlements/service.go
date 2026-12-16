@@ -242,7 +242,11 @@ func (s *Service) UpdateTenantEntitlements(
 	}
 	newLimits := currentLimits
 	if normReq.PlanLimits != nil {
-		newLimits = *normReq.PlanLimits
+		if len(normReq.PlanLimitsFields) == 0 {
+			newLimits = *normReq.PlanLimits
+		} else {
+			newLimits = mergePlanLimits(currentLimits, *normReq.PlanLimits, normReq.PlanLimitsFields)
+		}
 	}
 
 	if normReq.PlanCode != nil || normReq.PlanLimits != nil || normReq.Status != nil {
@@ -266,9 +270,6 @@ func (s *Service) UpdateTenantEntitlements(
 	for _, modCode := range modulesToPersist {
 		patch, hasPatch := patchByCode[modCode]
 		contracted := slices.Contains(resolution.ResultingEnabled, modCode)
-		if hasPatch {
-			contracted = patch.ContractedEnabled
-		}
 
 		var (
 			limitsBytes      = []byte(`{}`)
@@ -453,6 +454,27 @@ func (s *Service) normalizeAndValidateUpdateRequest(
 			return "", UpdateTenantEntitlementsRequest{}, nil, err
 		}
 	}
+	if len(req.PlanLimitsFields) > 0 {
+		if req.PlanLimits == nil {
+			return "", UpdateTenantEntitlementsRequest{}, nil, &ValidationError{
+				Field:   "plan_limits_fields",
+				Message: "plan_limits é obrigatório quando plan_limits_fields é informado",
+			}
+		}
+		normFields := make([]string, 0, len(req.PlanLimitsFields))
+		for _, rawField := range req.PlanLimitsFields {
+			field := strings.ToLower(strings.TrimSpace(rawField))
+			if !isKnownPlanLimitField(field) {
+				return "", UpdateTenantEntitlementsRequest{}, nil, &ValidationError{
+					Field:   "plan_limits_fields",
+					Message: fmt.Sprintf("chave de limite desconhecida: %s", rawField),
+				}
+			}
+			normFields = append(normFields, field)
+		}
+		slices.Sort(normFields)
+		req.PlanLimitsFields = slices.Compact(normFields)
+	}
 
 	patchByCode := make(map[string]ModuleEntitlementPatch, len(req.Modules))
 	normModules := make([]ModuleEntitlementPatch, 0, len(req.Modules))
@@ -485,6 +507,43 @@ func (s *Service) normalizeAndValidateUpdateRequest(
 	req.Modules = normModules
 
 	return key, req, patchByCode, nil
+}
+
+func isKnownPlanLimitField(field string) bool {
+	switch field {
+	case "max_active_dentists",
+		"max_active_users",
+		"max_units",
+		"max_storage_bytes",
+		"max_patients",
+		"max_files",
+		"allow_quota_expansion":
+		return true
+	default:
+		return false
+	}
+}
+
+func mergePlanLimits(current, patch PlanLimits, fields []string) PlanLimits {
+	for _, field := range fields {
+		switch field {
+		case "max_active_dentists":
+			current.MaxActiveDentists = patch.MaxActiveDentists
+		case "max_active_users":
+			current.MaxActiveUsers = patch.MaxActiveUsers
+		case "max_units":
+			current.MaxUnits = patch.MaxUnits
+		case "max_storage_bytes":
+			current.MaxStorageBytes = patch.MaxStorageBytes
+		case "max_patients":
+			current.MaxPatients = patch.MaxPatients
+		case "max_files":
+			current.MaxFiles = patch.MaxFiles
+		case "allow_quota_expansion":
+			current.AllowQuotaExpansion = patch.AllowQuotaExpansion
+		}
+	}
+	return current
 }
 
 func validatePlanLimits(l *PlanLimits) error {
@@ -791,13 +850,25 @@ func recordDualAuditLogs(ctx context.Context, q *sqlc.Queries, p dualAuditParams
 	}
 
 	if p.ModulesUpdated {
-		beforeMods := make(map[string]bool, len(p.RequestedModules))
-		for _, m := range p.RequestedModules {
-			if prev, ok := p.ExistingByCode[m.Code]; ok {
-				beforeMods[m.Code] = prev.ContractedEnabled
-			} else {
-				beforeMods[m.Code] = false
+		beforeMods := make(map[string]bool, len(p.RequestedModules)+len(p.EnabledModules)+len(p.DisabledModules))
+		recordBefore := func(code string) {
+			if _, exists := beforeMods[code]; exists {
+				return
 			}
+			if prev, ok := p.ExistingByCode[code]; ok {
+				beforeMods[code] = prev.ContractedEnabled
+			} else {
+				beforeMods[code] = false
+			}
+		}
+		for _, m := range p.RequestedModules {
+			recordBefore(m.Code)
+		}
+		for _, code := range p.EnabledModules {
+			recordBefore(code)
+		}
+		for _, code := range p.DisabledModules {
+			recordBefore(code)
 		}
 		if err := insertTenantAudit("MODULE_TOGGLE", "tenant_entitlements",
 			map[string]any{"modules": beforeMods},
