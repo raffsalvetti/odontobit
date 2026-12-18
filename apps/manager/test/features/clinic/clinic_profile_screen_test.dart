@@ -221,6 +221,7 @@ ClinicProfileDto _buildClinicProfileDto({
   String? taxIdType = 'CNPJ',
   String? taxIdNormalized = '11222333000181',
   String? taxIdFormatted = '11.222.333/0001-81',
+  String? healthFacilityReg = 'CNES-1234567',
   String? logoUrl,
   String? logoMonoUrl,
   bool clinicalDocsReady = true,
@@ -253,7 +254,7 @@ ClinicProfileDto _buildClinicProfileDto({
     ],
     entityType: entityType,
     footerText: 'Clínica Aurora — Atendimento Odontológico',
-    healthFacilityReg: 'CNES-1234567',
+    healthFacilityReg: healthFacilityReg,
     legalName: legalName,
     logoMonoUrl: logoMonoUrl,
     logoUrl: logoUrl,
@@ -475,6 +476,7 @@ void main() {
           ).thenAnswer(
             (_) async => _buildClinicProfileDto(
               entityType: tc.entityType,
+              healthFacilityReg: tc.isGeneric ? 'REG-12345' : 'CNES-1234567',
               taxIdType: tc.isGeneric
                   ? 'TAX_ID'
                   : (tc.entityType == ClinicProfileDtoEntityType.individual

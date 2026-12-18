@@ -409,6 +409,125 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get locGenericAddressState => 'Estado / Província';
+
+  @override
+  String get clinicProfileInstitutionSectionTitle => 'Dados Institucionais';
+
+  @override
+  String get clinicProfileEntityTypeLabel => 'Natureza jurídica';
+
+  @override
+  String get clinicProfileEntityTypeIndividual => 'Profissional Autônomo';
+
+  @override
+  String get clinicProfileEntityTypeOrganization => 'Clínica / Organização';
+
+  @override
+  String get clinicProfileLegalNameLabel => 'Razão social / Nome legal';
+
+  @override
+  String get clinicProfileTradeNameLabel => 'Nome fantasia';
+
+  @override
+  String get clinicProfileHealthFacilityRegLabel =>
+      'Registro de estabelecimento de saúde';
+
+  @override
+  String get clinicProfileSanitaryLicenseNumLabel =>
+      'Número do alvará sanitário';
+
+  @override
+  String get clinicProfileSanitaryLicenseExpiresLabel =>
+      'Validade do alvará sanitário';
+
+  @override
+  String get clinicProfileTechnicalDirectorLabel => 'Responsável Técnico';
+
+  @override
+  String get clinicProfileTechnicalDirectorNoneOption =>
+      'Nenhum responsável técnico selecionado';
+
+  @override
+  String get clinicProfileClinicalDocsWarningMessage =>
+      'Defina um Responsável Técnico habilitado para liberar a emissão de documentos clínicos.';
+
+  @override
+  String get clinicProfileRegionalSectionTitle => 'Registros Regionais';
+
+  @override
+  String get clinicProfileAddressSectionTitle => 'Endereço';
+
+  @override
+  String get clinicProfileAddressStreetLabel => 'Logradouro';
+
+  @override
+  String get clinicProfileAddressNumberLabel => 'Número';
+
+  @override
+  String get clinicProfileAddressComplementLabel => 'Complemento';
+
+  @override
+  String get clinicProfileAddressDistrictLabel => 'Bairro / Distrito';
+
+  @override
+  String get clinicProfileAddressCityLabel => 'Cidade';
+
+  @override
+  String get clinicProfileAddressCountryLabel => 'País (ISO 3166-1)';
+
+  @override
+  String get clinicProfileContactsSectionTitle => 'Contatos Institucionais';
+
+  @override
+  String get clinicProfileContactPhoneLabel => 'Telefone (E.164)';
+
+  @override
+  String get clinicProfileContactWhatsappLabel => 'WhatsApp (E.164)';
+
+  @override
+  String get clinicProfileContactEmailLabel => 'E-mail institucional';
+
+  @override
+  String get clinicProfileContactWebsiteLabel => 'Website';
+
+  @override
+  String get clinicProfileBrandingSectionTitle =>
+      'Identidade Visual e Documentos';
+
+  @override
+  String get clinicProfilePrimaryColorLabel =>
+      'Cor primária institucional (#RRGGBB)';
+
+  @override
+  String get clinicProfileFooterTextLabel => 'Texto institucional de rodapé';
+
+  @override
+  String get clinicProfilePrimaryLogoLabel => 'Logomarca principal (colorida)';
+
+  @override
+  String get clinicProfileMonoLogoLabel => 'Logomarca monocromática (P&B)';
+
+  @override
+  String get clinicProfileLogoEmptyHint =>
+      'Nenhuma logomarca cadastrada (PNG ou JPEG até 2 MiB).';
+
+  @override
+  String get clinicProfileReadOnlyPermissionNotice =>
+      'Visualização somente leitura. Seu perfil não possui permissão para editar os dados da clínica.';
+
+  @override
+  String get clinicProfileReloadButton => 'Recarregar perfil';
+
+  @override
+  String get clinicProfileClearDateTooltip => 'Limpar data';
+
+  @override
+  String get clinicProfileShortcutDescription =>
+      'Configure dados legais, responsável técnico, endereço, contatos e logomarca.';
+
+  @override
+  String get clinicLocalizationShortcutDescription =>
+      'Gerencie país, idioma padrão, moeda e fuso horário da clínica.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -816,4 +935,123 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get locGenericAddressState => 'Estado / Província';
+
+  @override
+  String get clinicProfileInstitutionSectionTitle => 'Dados Institucionais';
+
+  @override
+  String get clinicProfileEntityTypeLabel => 'Natureza jurídica';
+
+  @override
+  String get clinicProfileEntityTypeIndividual => 'Profissional Autônomo';
+
+  @override
+  String get clinicProfileEntityTypeOrganization => 'Clínica / Organização';
+
+  @override
+  String get clinicProfileLegalNameLabel => 'Razão social / Nome legal';
+
+  @override
+  String get clinicProfileTradeNameLabel => 'Nome fantasia';
+
+  @override
+  String get clinicProfileHealthFacilityRegLabel =>
+      'Registro de estabelecimento de saúde';
+
+  @override
+  String get clinicProfileSanitaryLicenseNumLabel =>
+      'Número do alvará sanitário';
+
+  @override
+  String get clinicProfileSanitaryLicenseExpiresLabel =>
+      'Validade do alvará sanitário';
+
+  @override
+  String get clinicProfileTechnicalDirectorLabel => 'Responsável Técnico';
+
+  @override
+  String get clinicProfileTechnicalDirectorNoneOption =>
+      'Nenhum responsável técnico selecionado';
+
+  @override
+  String get clinicProfileClinicalDocsWarningMessage =>
+      'Defina um Responsável Técnico habilitado para liberar a emissão de documentos clínicos.';
+
+  @override
+  String get clinicProfileRegionalSectionTitle => 'Registros Regionais';
+
+  @override
+  String get clinicProfileAddressSectionTitle => 'Endereço';
+
+  @override
+  String get clinicProfileAddressStreetLabel => 'Logradouro';
+
+  @override
+  String get clinicProfileAddressNumberLabel => 'Número';
+
+  @override
+  String get clinicProfileAddressComplementLabel => 'Complemento';
+
+  @override
+  String get clinicProfileAddressDistrictLabel => 'Bairro / Distrito';
+
+  @override
+  String get clinicProfileAddressCityLabel => 'Cidade';
+
+  @override
+  String get clinicProfileAddressCountryLabel => 'País (ISO 3166-1)';
+
+  @override
+  String get clinicProfileContactsSectionTitle => 'Contatos Institucionais';
+
+  @override
+  String get clinicProfileContactPhoneLabel => 'Telefone (E.164)';
+
+  @override
+  String get clinicProfileContactWhatsappLabel => 'WhatsApp (E.164)';
+
+  @override
+  String get clinicProfileContactEmailLabel => 'E-mail institucional';
+
+  @override
+  String get clinicProfileContactWebsiteLabel => 'Website';
+
+  @override
+  String get clinicProfileBrandingSectionTitle =>
+      'Identidade Visual e Documentos';
+
+  @override
+  String get clinicProfilePrimaryColorLabel =>
+      'Cor primária institucional (#RRGGBB)';
+
+  @override
+  String get clinicProfileFooterTextLabel => 'Texto institucional de rodapé';
+
+  @override
+  String get clinicProfilePrimaryLogoLabel => 'Logomarca principal (colorida)';
+
+  @override
+  String get clinicProfileMonoLogoLabel => 'Logomarca monocromática (P&B)';
+
+  @override
+  String get clinicProfileLogoEmptyHint =>
+      'Nenhuma logomarca cadastrada (PNG ou JPEG até 2 MiB).';
+
+  @override
+  String get clinicProfileReadOnlyPermissionNotice =>
+      'Visualização somente leitura. Seu perfil não possui permissão para editar os dados da clínica.';
+
+  @override
+  String get clinicProfileReloadButton => 'Recarregar perfil';
+
+  @override
+  String get clinicProfileClearDateTooltip => 'Limpar data';
+
+  @override
+  String get clinicProfileShortcutDescription =>
+      'Configure dados legais, responsável técnico, endereço, contatos e logomarca.';
+
+  @override
+  String get clinicLocalizationShortcutDescription =>
+      'Gerencie país, idioma padrão, moeda e fuso horário da clínica.';
 }

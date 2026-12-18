@@ -13,7 +13,13 @@ class FileSelectorBrandingFilePicker implements BrandingFilePicker {
 
   @override
   Future<XFile?> pickLogoImage() {
-    throw UnimplementedError('pickLogoImage not implemented');
+    const typeGroup = XTypeGroup(
+      label: 'PNG / JPEG',
+      extensions: <String>['png', 'jpg', 'jpeg'],
+      mimeTypes: <String>['image/png', 'image/jpeg'],
+      uniformTypeIdentifiers: <String>['public.png', 'public.jpeg'],
+    );
+    return openFile(acceptedTypeGroups: const <XTypeGroup>[typeGroup]);
   }
 }
 

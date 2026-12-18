@@ -11,6 +11,7 @@ import (
 )
 
 type Querier interface {
+	ApplyTenantStorageDelta(ctx context.Context, arg ApplyTenantStorageDeltaParams) (int64, error)
 	CheckHealth(ctx context.Context) (int32, error)
 	ClaimInternalIdempotencyKey(ctx context.Context, arg ClaimInternalIdempotencyKeyParams) (int64, error)
 	CompleteInternalIdempotencyKey(ctx context.Context, arg CompleteInternalIdempotencyKeyParams) error
@@ -20,8 +21,11 @@ type Querier interface {
 	DeactivateTenantLocalizationModuleEntitlement(ctx context.Context, arg DeactivateTenantLocalizationModuleEntitlementParams) error
 	FailInternalIdempotencyKey(ctx context.Context, arg FailInternalIdempotencyKeyParams) error
 	FindUserTenantByFirebaseUIDOrEmail(ctx context.Context, arg FindUserTenantByFirebaseUIDOrEmailParams) ([]FindUserTenantByFirebaseUIDOrEmailRow, error)
+	GetClinicProfileByUnit(ctx context.Context, arg GetClinicProfileByUnitParams) (GetClinicProfileByUnitRow, error)
+	GetClinicProfileByUnitForUpdate(ctx context.Context, arg GetClinicProfileByUnitForUpdateParams) (GetClinicProfileByUnitForUpdateRow, error)
 	GetInternalIdempotencyKeyForUpdate(ctx context.Context, arg GetInternalIdempotencyKeyForUpdateParams) (InternalIdempotencyKey, error)
 	GetProvisioningRequestByKey(ctx context.Context, idempotencyKey string) (ProvisioningRequest, error)
+	GetTechnicalDirectorCandidate(ctx context.Context, arg GetTechnicalDirectorCandidateParams) (GetTechnicalDirectorCandidateRow, error)
 	GetTenantAdmin(ctx context.Context, id pgtype.UUID) (GetTenantAdminRow, error)
 	GetTenantForEntitlementsUpdate(ctx context.Context, id pgtype.UUID) (GetTenantForEntitlementsUpdateRow, error)
 	GetTenantQuotaAndStatus(ctx context.Context, id pgtype.UUID) (GetTenantQuotaAndStatusRow, error)
@@ -42,6 +46,7 @@ type Querier interface {
 	InsertUnit(ctx context.Context, arg InsertUnitParams) error
 	InsertUser(ctx context.Context, arg InsertUserParams) error
 	InsertUserUnit(ctx context.Context, arg InsertUserUnitParams) error
+	ListEligibleTechnicalDirectors(ctx context.Context, tenantID pgtype.UUID) ([]ListEligibleTechnicalDirectorsRow, error)
 	ListProvisioningRequests(ctx context.Context, arg ListProvisioningRequestsParams) ([]ProvisioningRequest, error)
 	ListTenantEnabledModules(ctx context.Context, tenantID pgtype.UUID) ([]string, error)
 	ListTenantEntitlements(ctx context.Context, tenantID pgtype.UUID) ([]ListTenantEntitlementsRow, error)
@@ -53,7 +58,11 @@ type Querier interface {
 	NextTenantSequence(ctx context.Context, arg NextTenantSequenceParams) (int64, error)
 	PruneExpiredRateLimitBuckets(ctx context.Context, expiresAt pgtype.Timestamptz) (int64, error)
 	ReclaimInternalIdempotencyKey(ctx context.Context, arg ReclaimInternalIdempotencyKeyParams) error
+	UpdateClinicMonoLogo(ctx context.Context, arg UpdateClinicMonoLogoParams) (int32, error)
+	UpdateClinicPrimaryLogo(ctx context.Context, arg UpdateClinicPrimaryLogoParams) (int32, error)
+	UpdateClinicProfile(ctx context.Context, arg UpdateClinicProfileParams) (int32, error)
 	UpdateTenantDefaultLocalization(ctx context.Context, arg UpdateTenantDefaultLocalizationParams) error
+	UpdateTenantEntityType(ctx context.Context, arg UpdateTenantEntityTypeParams) error
 	UpdateTenantPlanAndStatus(ctx context.Context, arg UpdateTenantPlanAndStatusParams) error
 	UpdateTenantStatusAdmin(ctx context.Context, arg UpdateTenantStatusAdminParams) (int64, error)
 	UpdateUnitLocalization(ctx context.Context, arg UpdateUnitLocalizationParams) (int32, error)
