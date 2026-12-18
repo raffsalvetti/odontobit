@@ -14,6 +14,8 @@ import 'package:odontobit/generated/api/export.dart';
 /// Notifier central da sessão autenticada (`POST /api/v1/auth/sessions`, `GET /api/v1/auth/me`,
 /// `PUT /api/v1/auth/password`, `POST /api/v1/clinic/legal-acceptances`, `DELETE /api/v1/auth/sessions/current`).
 class SessionBootstrapNotifier extends AsyncNotifier<SessionState> {
+  bool _suppressAuthFailureDuringLock = false;
+
   @override
   FutureOr<SessionState> build() async {
     final sessionIdStorage = ref.read(sessionIdStorageProvider);
@@ -180,20 +182,25 @@ class SessionBootstrapNotifier extends AsyncNotifier<SessionState> {
     _clearDraftsForState(current);
 
     final sessionIdStorage = ref.read(sessionIdStorageProvider);
-    final sessionId = sessionIdStorage.readSessionId();
-    if (sessionId != null && sessionId.isNotEmpty) {
-      try {
-        await ref
-            .read(authClientProvider)
-            .deleteCurrentAuthSession(
-              xSessionId: sessionId,
-              xUnitId: current.activeUnitId,
-            );
-      } on Exception {
-        // Melhor esforço: sessão pode já ter sido revogada no servidor (`401 SESSION_REVOKED`).
+    _suppressAuthFailureDuringLock = true;
+    try {
+      final sessionId = sessionIdStorage.readSessionId();
+      if (sessionId != null && sessionId.isNotEmpty) {
+        try {
+          await ref
+              .read(authClientProvider)
+              .deleteCurrentAuthSession(
+                xSessionId: sessionId,
+                xUnitId: current.activeUnitId,
+              );
+        } on Exception {
+          // Melhor esforço: sessão pode já ter sido revogada no servidor (`401 SESSION_REVOKED`).
+        }
       }
+      sessionIdStorage.clearSessionId();
+    } finally {
+      _suppressAuthFailureDuringLock = false;
     }
-    sessionIdStorage.clearSessionId();
 
     state = AsyncData(
       current.copyWith(
@@ -261,6 +268,11 @@ class SessionBootstrapNotifier extends AsyncNotifier<SessionState> {
 
   /// Reação determinística aos erros RFC 9457 recebidos pelo interceptor Dio.
   Future<void> handleApiGateError(ApiException error) async {
+    if (_suppressAuthFailureDuringLock &&
+        (error is SessionRevokedException ||
+            error is AuthTokenInvalidException)) {
+      return;
+    }
     final current = state.valueOrNull;
     final sessionIdStorage = ref.read(sessionIdStorageProvider);
 

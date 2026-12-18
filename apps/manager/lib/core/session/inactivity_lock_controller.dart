@@ -92,8 +92,11 @@ class InactivityLockController {
 final inactivityLockControllerProvider =
     Provider.autoDispose<InactivityLockController>((ref) {
       final clock = ref.watch(clockProvider);
-      final session = ref.watch(sessionBootstrapProvider).valueOrNull;
-      final timeoutMinutes = session?.bootstrap?.unit.inactivityTimeoutMin ?? 0;
+      final timeoutMinutes = ref.watch(
+        sessionBootstrapProvider.select(
+          (s) => s.valueOrNull?.bootstrap?.unit.inactivityTimeoutMin ?? 0,
+        ),
+      );
 
       final controller = InactivityLockController(
         clock: clock,
