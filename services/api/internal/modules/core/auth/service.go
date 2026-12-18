@@ -12,10 +12,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	platformauth "github.com/raffsalvetti/odontobit/services/api/internal/platform/auth"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/db"
+	"github.com/raffsalvetti/odontobit/services/api/internal/platform/db/sqlc"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/idp"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/localization"
 )
@@ -657,8 +659,78 @@ func (s *Service) buildSessionBootstrap(access platformauth.AccessContext) platf
 }
 
 // UpdatePreferredLocale atualiza users.preferred_locale (ou restaura herança com nil) e retorna SessionBootstrap atualizado.
-func (s *Service) UpdatePreferredLocale(_ context.Context, _ platformauth.AccessContext, _ *string) (platformauth.SessionBootstrap, error) {
-	return platformauth.SessionBootstrap{}, platformauth.ErrNotImplemented
+func (s *Service) UpdatePreferredLocale(ctx context.Context, access platformauth.AccessContext, preferredLocale *string) (platformauth.SessionBootstrap, error) {
+	if s == nil || s.deps.AppPool == nil {
+		return platformauth.SessionBootstrap{}, db.ErrNilPool
+	}
+	if access.TenantID == uuid.Nil || access.UserID == uuid.Nil {
+		return platformauth.SessionBootstrap{}, platformauth.ErrSessionRevoked
+	}
+
+	var normalizedLocale *string
+	if preferredLocale != nil {
+		validated, err := localization.ValidateBCP47Locale(*preferredLocale)
+		if err != nil {
+			return platformauth.SessionBootstrap{}, &platformauth.ValidationError{
+				Field:   "preferred_locale",
+				Message: "tag de idioma BCP 47 inválida",
+			}
+		}
+		normalizedLocale = &validated
+	}
+
+	now := s.deps.NowFn().UTC()
+	beforeBytes, err := json.Marshal(map[string]*string{
+		"preferred_locale": access.UserPreferredLocale,
+	})
+	if err != nil {
+		return platformauth.SessionBootstrap{}, fmt.Errorf("auth: falha ao serializar before_state_json de preferred_locale: %w", err)
+	}
+	afterBytes, err := json.Marshal(map[string]*string{
+		"preferred_locale": normalizedLocale,
+	})
+	if err != nil {
+		return platformauth.SessionBootstrap{}, fmt.Errorf("auth: falha ao serializar after_state_json de preferred_locale: %w", err)
+	}
+
+	err = db.WithTenantTx(ctx, s.deps.AppPool, access.TenantID, func(txCtx context.Context, tx pgx.Tx) error {
+		q := sqlc.New(tx)
+		rows, updErr := q.UpdateUserPreferredLocale(txCtx, sqlc.UpdateUserPreferredLocaleParams{
+			TenantID:        pgtype.UUID{Bytes: access.TenantID, Valid: true},
+			ID:              pgtype.UUID{Bytes: access.UserID, Valid: true},
+			PreferredLocale: normalizedLocale,
+		})
+		if updErr != nil {
+			return fmt.Errorf("auth: falha ao atualizar preferred_locale do usuário: %w", updErr)
+		}
+		if rows == 0 {
+			return platformauth.ErrAuthTokenInvalid
+		}
+
+		unitID := access.UnitID
+		userID := access.UserID
+		return insertAuditLog(txCtx, tx, auditLogParams{
+			TenantID:        access.TenantID,
+			UnitID:          &unitID,
+			TimestampUTC:    now,
+			ActorUserID:     &userID,
+			ActorName:       access.UserFullName,
+			ActorRole:       access.RoleCode,
+			ActionType:      "USER_PREFERRED_LOCALE_UPDATED",
+			EntityType:      "user",
+			EntityID:        &userID,
+			BeforeStateJSON: beforeBytes,
+			AfterStateJSON:  afterBytes,
+			IPAddress:       access.RequestMeta.IPAddress,
+			UserAgent:       access.RequestMeta.UserAgent,
+		})
+	})
+	if err != nil {
+		return platformauth.SessionBootstrap{}, err
+	}
+
+	access.UserPreferredLocale = normalizedLocale
+	return s.buildSessionBootstrap(access), nil
 }
 
 func nullableString(val string) *string {

@@ -1,9 +1,10 @@
 package localization
 
-import "errors"
-
-// ErrNotImplemented indica contrato ainda não implementado (stub da fase Red).
-var ErrNotImplemented = errors.New("localization: operação não implementada")
+import (
+	"errors"
+	"strings"
+	"unicode"
+)
 
 // DocumentSnapshot representa a tupla identificadora (tipo, valor) de um documento persistido ou recebido.
 type DocumentSnapshot struct {
@@ -22,11 +23,59 @@ type DocumentChangeResult struct {
 // Quando a tupla identificadora não muda, preserva o documento legado sem revalidar (RN-LOC-004).
 // Quando muda, invoca validateFn e retorna o NormalizedDocument validado com Revalidated = true.
 func ValidateDocumentOnChange(
-	_ DocumentSnapshot,
-	_ DocumentSnapshot,
-	_ func(docType, raw string) (NormalizedDocument, error),
+	previous DocumentSnapshot,
+	current DocumentSnapshot,
+	validateFn func(docType, raw string) (NormalizedDocument, error),
 ) (DocumentChangeResult, error) {
-	return DocumentChangeResult{}, ErrNotImplemented
+	prevType := strings.ToUpper(strings.TrimSpace(previous.Type))
+	currType := strings.ToUpper(strings.TrimSpace(current.Type))
+	prevVal := canonicalDocumentValue(previous.Value)
+	currVal := canonicalDocumentValue(current.Value)
+
+	if prevType == currType && prevVal == currVal {
+		return DocumentChangeResult{
+			Revalidated: false,
+			Document: NormalizedDocument{
+				Type:       prevType,
+				Normalized: prevVal,
+				Formatted:  strings.TrimSpace(previous.Value),
+			},
+		}, nil
+	}
+
+	if validateFn == nil {
+		return DocumentChangeResult{}, errors.New("localization: função validadora de documento não informada")
+	}
+
+	doc, err := validateFn(currType, current.Value)
+	if err != nil {
+		return DocumentChangeResult{}, err
+	}
+
+	return DocumentChangeResult{
+		Revalidated: true,
+		Document:    doc,
+	}, nil
+}
+
+func canonicalDocumentValue(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	var b strings.Builder
+	b.Grow(len(trimmed))
+	for _, r := range trimmed {
+		switch {
+		case unicode.IsSpace(r), r == '-', r == '.', r == '/', r == '_':
+			continue
+		case r >= 'a' && r <= 'z':
+			b.WriteRune(r - ('a' - 'A'))
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 // ValidatePersonDocumentOnChange valida documento pessoal apenas quando alterado frente ao snapshot anterior.

@@ -14,8 +14,10 @@ type Querier interface {
 	CheckHealth(ctx context.Context) (int32, error)
 	ClaimInternalIdempotencyKey(ctx context.Context, arg ClaimInternalIdempotencyKeyParams) (int64, error)
 	CompleteInternalIdempotencyKey(ctx context.Context, arg CompleteInternalIdempotencyKeyParams) error
+	CountActiveUnitsResolvingToCountry(ctx context.Context, arg CountActiveUnitsResolvingToCountryParams) (int64, error)
 	CountTenants(ctx context.Context) (int64, error)
 	CurrentTenantID(ctx context.Context) (string, error)
+	DeactivateTenantLocalizationModuleEntitlement(ctx context.Context, arg DeactivateTenantLocalizationModuleEntitlementParams) error
 	FailInternalIdempotencyKey(ctx context.Context, arg FailInternalIdempotencyKeyParams) error
 	FindUserTenantByFirebaseUIDOrEmail(ctx context.Context, arg FindUserTenantByFirebaseUIDOrEmailParams) ([]FindUserTenantByFirebaseUIDOrEmailRow, error)
 	GetInternalIdempotencyKeyForUpdate(ctx context.Context, arg GetInternalIdempotencyKeyForUpdateParams) (InternalIdempotencyKey, error)
@@ -24,6 +26,8 @@ type Querier interface {
 	GetTenantForEntitlementsUpdate(ctx context.Context, id pgtype.UUID) (GetTenantForEntitlementsUpdateRow, error)
 	GetTenantQuotaAndStatus(ctx context.Context, id pgtype.UUID) (GetTenantQuotaAndStatusRow, error)
 	GetTenantUsageCounts(ctx context.Context, tenantID pgtype.UUID) (GetTenantUsageCountsRow, error)
+	GetUnitAndTenantLocalization(ctx context.Context, arg GetUnitAndTenantLocalizationParams) (GetUnitAndTenantLocalizationRow, error)
+	GetUnitAndTenantLocalizationForUpdate(ctx context.Context, arg GetUnitAndTenantLocalizationForUpdateParams) (GetUnitAndTenantLocalizationForUpdateRow, error)
 	IncrementRateLimitBucket(ctx context.Context, arg IncrementRateLimitBucketParams) (IncrementRateLimitBucketRow, error)
 	InsertClinicProfile(ctx context.Context, arg InsertClinicProfileParams) error
 	InsertDentistProfile(ctx context.Context, arg InsertDentistProfileParams) error
@@ -49,9 +53,13 @@ type Querier interface {
 	NextTenantSequence(ctx context.Context, arg NextTenantSequenceParams) (int64, error)
 	PruneExpiredRateLimitBuckets(ctx context.Context, expiresAt pgtype.Timestamptz) (int64, error)
 	ReclaimInternalIdempotencyKey(ctx context.Context, arg ReclaimInternalIdempotencyKeyParams) error
+	UpdateTenantDefaultLocalization(ctx context.Context, arg UpdateTenantDefaultLocalizationParams) error
 	UpdateTenantPlanAndStatus(ctx context.Context, arg UpdateTenantPlanAndStatusParams) error
 	UpdateTenantStatusAdmin(ctx context.Context, arg UpdateTenantStatusAdminParams) (int64, error)
+	UpdateUnitLocalization(ctx context.Context, arg UpdateUnitLocalizationParams) (int32, error)
+	UpdateUserPreferredLocale(ctx context.Context, arg UpdateUserPreferredLocaleParams) (int64, error)
 	UpsertTenantEntitlement(ctx context.Context, arg UpsertTenantEntitlementParams) error
+	UpsertTenantLocalizationModuleEntitlement(ctx context.Context, arg UpsertTenantLocalizationModuleEntitlementParams) error
 }
 
 var _ Querier = (*Queries)(nil)

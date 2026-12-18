@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+	_ "time/tzdata"
 
 	coreauth "github.com/raffsalvetti/odontobit/services/api/internal/modules/core/auth"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/clinicloc"

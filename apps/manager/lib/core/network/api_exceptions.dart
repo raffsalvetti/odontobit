@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
 import 'package:odontobit/generated/api/export.dart';
 
 /// Códigos canônicos de erro RFC 9457 emitidos pelo `services/api/` (`contratos-api-mvp.md` §2.3).
@@ -323,4 +326,53 @@ ApiException mapProblemDetailToException({
       problemDetail: problem,
     ),
   };
+}
+
+/// Extrai [ApiException] tipada a partir de uma exceção arbitrária (incluindo [DioException] com RFC 9457).
+ApiException? unwrapApiException(Object error) {
+  if (error is ApiException) {
+    return error;
+  }
+  if (error is DioException) {
+    if (error.error is ApiException) {
+      return error.error! as ApiException;
+    }
+    final response = error.response;
+    if (response != null) {
+      final data = response.data;
+      Map<String, Object?>? map;
+      if (data is Map<String, Object?>) {
+        map = data;
+      } else if (data is Map) {
+        map = data.map(
+          (key, value) => MapEntry<String, Object?>(key.toString(), value),
+        );
+      } else if (data is String && data.trim().isNotEmpty) {
+        try {
+          final decoded = jsonDecode(data);
+          if (decoded is Map) {
+            map = decoded.map(
+              (key, value) => MapEntry<String, Object?>(key.toString(), value),
+            );
+          }
+        } on FormatException {
+          return null;
+        }
+      }
+      if (map != null && map.containsKey('code')) {
+        try {
+          final problem = ProblemDetail.fromJson(map);
+          return mapProblemDetailToException(
+            statusCode: response.statusCode ?? problem.status,
+            problem: problem,
+            retryAfterHeader: response.headers.value('Retry-After'),
+            currentEtag: response.headers.value('ETag'),
+          );
+        } on Exception {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
 }
