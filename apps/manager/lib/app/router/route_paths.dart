@@ -14,4 +14,5 @@ abstract final class RoutePaths {
   static const String financial = '/financeiro';
   static const String reports = '/relatorios';
   static const String legalExports = '/exports/legal';
+  static const String localizationSettings = '/settings/localization';
 }

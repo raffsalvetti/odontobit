@@ -51,6 +51,15 @@ type UpdatePasswordHTTPInput struct {
 	}
 }
 
+// UpdateAuthMeHTTPInput define o payload self-service de PATCH /api/v1/auth/me (preferência pessoal de idioma).
+type UpdateAuthMeHTTPInput struct {
+	SessionID string `header:"X-Session-Id" doc:"UUID da sessão ativa em user_sessions."`
+	UnitID    string `header:"X-Unit-Id" doc:"UUID opcional da unidade de atendimento selecionada."`
+	Body      struct {
+		PreferredLocale *string `json:"preferred_locale" nullable:"true" doc:"Tag BCP 47 de idioma pessoal da interface, ou null para herdar da unidade/clínica."`
+	}
+}
+
 // LegalAcceptancesHTTPOutput encapsula a resposta de GET /api/v1/clinic/legal-acceptances.
 type LegalAcceptancesHTTPOutput struct {
 	Body platformauth.LegalAcceptancesView
@@ -174,6 +183,34 @@ func registerAuthRoutes(api huma.API, opts ServerOptions, logger *slog.Logger) {
 			return nil, mapAuthError(ctx, platformauth.ErrSessionRevoked)
 		}
 		res, err := opts.AuthService.GetMe(ctx, access)
+		if err != nil {
+			return nil, mapAuthError(ctx, err)
+		}
+		return &SessionBootstrapHTTPOutput{Body: res}, nil
+	})
+
+	modCore := RequireModule(api, "MOD-CORE", logger)
+	huma.Register(api, huma.Operation{
+		OperationID: "update-auth-me",
+		Method:      http.MethodPatch,
+		Path:        "/api/v1/auth/me",
+		Summary:     "Atualiza a preferência pessoal de idioma da interface do usuário autenticado",
+		Description: "Permite a qualquer usuário autenticado atualizar users.preferred_locale (tag BCP 47 válida ou null para herdar da clínica/unidade) sem alterar o CountryPack da clínica nem outros usuários, retornando o SessionBootstrap atualizado.",
+		Tags:        []string{"Auth"},
+		Middlewares: huma.Middlewares{authMW, accessMW, modCore},
+	}, func(ctx context.Context, input *UpdateAuthMeHTTPInput) (*SessionBootstrapHTTPOutput, error) {
+		if opts.UserPreferencesService == nil {
+			return nil, mapAuthError(ctx, platformauth.ErrNotImplemented)
+		}
+		access, ok := platformauth.AccessContextFromContext(ctx)
+		if !ok {
+			return nil, mapAuthError(ctx, platformauth.ErrSessionRevoked)
+		}
+		var preferredLocale *string
+		if input != nil {
+			preferredLocale = input.Body.PreferredLocale
+		}
+		res, err := opts.UserPreferencesService.UpdatePreferredLocale(ctx, access, preferredLocale)
 		if err != nil {
 			return nil, mapAuthError(ctx, err)
 		}

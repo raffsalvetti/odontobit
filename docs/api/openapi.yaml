@@ -23,6 +23,23 @@ components:
         - document_version
         - document_sha256
       type: object
+    ActiveLocalizationPackDTO:
+      additionalProperties: false
+      properties:
+        country_code:
+          description: Código do país do pacote ativo (ISO 3166-1 alpha-2 ou GENERIC).
+          type: string
+        is_generic_fallback:
+          description: Indica se a unidade está operando sob o fallback GENERIC.
+          type: boolean
+        module_code:
+          description: Código do módulo MOD-LOC-<ISO> ou vazio quando GENERIC.
+          type: string
+      required:
+        - country_code
+        - module_code
+        - is_generic_fallback
+      type: object
     AddressSchemaMetadata:
       additionalProperties: false
       properties:
@@ -54,6 +71,45 @@ components:
         - state_label_key
         - fallback_state_label
         - district_visible
+      type: object
+    AvailableLocalizationPackageDTO:
+      additionalProperties: false
+      properties:
+        country_code:
+          description: Código do país do pacote (ISO 3166-1 alpha-2 ou GENERIC).
+          type: string
+        default_currency:
+          description: Código de moeda ISO 4217 padrão do pacote.
+          type: string
+        default_locale:
+          description: Locale BCP 47 padrão do pacote.
+          type: string
+        default_timezone:
+          description: Fuso horário IANA padrão do pacote.
+          type: string
+        included_in_plan:
+          description: Indica que o pacote é incluso automaticamente em todos os planos (RN-LOC-004).
+          type: boolean
+        is_generic_fallback:
+          description: Indica se corresponde ao fallback global GENERIC.
+          type: boolean
+        module_code:
+          description: Código do módulo MOD-LOC-<ISO> ou vazio para GENERIC.
+          type: string
+        supported_locales:
+          description: Tags BCP 47 suportadas pelo pacote.
+          items:
+            type: string
+          type: array
+      required:
+        - country_code
+        - module_code
+        - is_generic_fallback
+        - included_in_plan
+        - default_locale
+        - default_currency
+        - default_timezone
+        - supported_locales
       type: object
     BootstrapPlanLimits:
       additionalProperties: false
@@ -286,6 +342,71 @@ components:
         - payment_methods
         - compliance
         - capabilities
+      type: object
+    ClinicLocalizationDTO:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/ClinicLocalizationDTO.json
+          format: uri
+          readOnly: true
+          type: string
+        active_pack:
+          $ref: "#/components/schemas/ActiveLocalizationPackDTO"
+          description: Identificação do CountryPack efetivamente ativo.
+        available_packages:
+          description: Pacotes de localização instalados inclusos em todos os planos.
+          items:
+            $ref: "#/components/schemas/AvailableLocalizationPackageDTO"
+          type: array
+        country_code:
+          description: Código ISO 3166-1 alpha-2 efetivo (coalesce unit/tenant).
+          type: string
+        currency_code:
+          description: Código de moeda ISO 4217 efetivo (coalesce unit/tenant).
+          type: string
+        data_region:
+          description: Região imutável de residência de dados do tenant (somente leitura).
+          type: string
+        effective_ui_locale:
+          description: Tag BCP 47 efetiva da interface (coalesce user/unit/tenant).
+          type: string
+        locale:
+          description: Tag BCP 47 efetiva da unidade/clínica (coalesce unit/tenant).
+          type: string
+        localization:
+          $ref: "#/components/schemas/ClientLocalizationMetadata"
+          description: Metadados declarativos tipados do CountryPack ativo no idioma efetivo.
+        timezone:
+          description: Fuso horário IANA efetivo da unidade.
+          type: string
+        unit_id:
+          description: UUID da unidade ativa resolvida via X-Unit-Id ou unidade padrão.
+          type: string
+        user_preferred_locale:
+          description: Tag BCP 47 preferida do usuário autenticado (null quando herda da unidade/clínica).
+          type:
+            - string
+            - "null"
+        version:
+          description: Versão otimista da unidade (units.version) para ETag e If-Match.
+          format: int64
+          type: integer
+      required:
+        - unit_id
+        - version
+        - country_code
+        - locale
+        - currency_code
+        - timezone
+        - data_region
+        - user_preferred_locale
+        - effective_ui_locale
+        - active_pack
+        - available_packages
+        - localization
       type: object
     ClinicTaxIDTypeSpec:
       additionalProperties: false
@@ -975,6 +1096,56 @@ components:
         - active_units
         - storage_used_bytes
       type: object
+    UpdateAuthMeHTTPInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/UpdateAuthMeHTTPInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        preferred_locale:
+          description: Tag BCP 47 de idioma pessoal da interface, ou null para herdar da unidade/clínica.
+          type:
+            - string
+            - "null"
+      required:
+        - preferred_locale
+      type: object
+    UpdateClinicLocalizationHTTPInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/UpdateClinicLocalizationHTTPInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        confirm_impact:
+          description: Confirmação explícita de ciência do impacto da alternância regional (deve ser true).
+          type: boolean
+        country_code:
+          description: "Código de país ISO 3166-1 alpha-2 (ex.: BR, BO, US)."
+          type: string
+        currency_code:
+          description: "Código de moeda ISO 4217 (ex.: BRL, BOB, USD)."
+          type: string
+        locale:
+          description: "Tag de idioma/região BCP 47 (ex.: pt-BR, es-BO)."
+          type: string
+        timezone:
+          description: "Fuso horário IANA (ex.: America/Sao_Paulo, America/La_Paz)."
+          type: string
+      required:
+        - country_code
+        - locale
+        - currency_code
+        - timezone
+        - confirm_impact
+      type: object
     UpdatePasswordHTTPInputBody:
       additionalProperties: false
       properties:
@@ -1028,6 +1199,44 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
           description: Error
       summary: Consulta bootstrap atualizado da sessão autenticada
+      tags:
+        - Auth
+    patch:
+      description: Permite a qualquer usuário autenticado atualizar users.preferred_locale (tag BCP 47 válida ou null para herdar da clínica/unidade) sem alterar o CountryPack da clínica nem outros usuários, retornando o SessionBootstrap atualizado.
+      operationId: update-auth-me
+      parameters:
+        - description: UUID da sessão ativa em user_sessions.
+          in: header
+          name: X-Session-Id
+          schema:
+            description: UUID da sessão ativa em user_sessions.
+            type: string
+        - description: UUID opcional da unidade de atendimento selecionada.
+          in: header
+          name: X-Unit-Id
+          schema:
+            description: UUID opcional da unidade de atendimento selecionada.
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAuthMeHTTPInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionBootstrap"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      summary: Atualiza a preferência pessoal de idioma da interface do usuário autenticado
       tags:
         - Auth
   /api/v1/auth/password:
@@ -1190,6 +1399,93 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
           description: Error
       summary: Registra aceite versionado de Termos de Uso e DPA
+      tags:
+        - Clinic
+  /api/v1/clinic/localization:
+    get:
+      description: Resolve parâmetros regionais efetivos via coalesce(unit, tenant), expõe data_region somente leitura, pacote ativo (MOD-LOC-<ISO> ou GENERIC), pacotes inclusos em todos os planos, preferência pessoal de idioma, ETag e ClientLocalizationMetadata.
+      operationId: get-clinic-localization
+      parameters:
+        - description: UUID da sessão ativa em user_sessions.
+          in: header
+          name: X-Session-Id
+          schema:
+            description: UUID da sessão ativa em user_sessions.
+            type: string
+        - description: UUID opcional da unidade de atendimento selecionada.
+          in: header
+          name: X-Unit-Id
+          schema:
+            description: UUID opcional da unidade de atendimento selecionada.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClinicLocalizationDTO"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                description: ETag da versão atual da unidade no formato "v<version>" para concorrência otimista.
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      summary: Consulta a localização regional efetiva da clínica/unidade e pacotes disponíveis
+      tags:
+        - Clinic
+    put:
+      description: Valida ISO 3166-1 alpha-2, BCP 47, ISO 4217, fuso IANA, If-Match e confirm_impact=true; atualiza unidade/tenant atomicamente, sincroniza MOD-LOC-<ISO> em tenant_entitlements preservando histórico/data_region e grava diff completo em audit_logs.
+      operationId: update-clinic-localization
+      parameters:
+        - description: UUID da sessão ativa em user_sessions.
+          in: header
+          name: X-Session-Id
+          schema:
+            description: UUID da sessão ativa em user_sessions.
+            type: string
+        - description: UUID opcional da unidade de atendimento selecionada.
+          in: header
+          name: X-Unit-Id
+          schema:
+            description: UUID opcional da unidade de atendimento selecionada.
+            type: string
+        - description: ETag esperado da versão atual da unidade (formato "v<version>"). Obrigatório para evitar lost updates (412 CONCURRENT_MODIFICATION).
+          in: header
+          name: If-Match
+          schema:
+            description: ETag esperado da versão atual da unidade (formato "v<version>"). Obrigatório para evitar lost updates (412 CONCURRENT_MODIFICATION).
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateClinicLocalizationHTTPInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClinicLocalizationDTO"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                description: ETag da versão atual da unidade no formato "v<version>" para concorrência otimista.
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      summary: Alterna a configuração regional da clínica/unidade com confirmação explícita e ETag
       tags:
         - Clinic
   /api/v1/modules:

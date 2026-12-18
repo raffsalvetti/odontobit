@@ -53,6 +53,42 @@ class _AuthClient implements AuthClient {
   }
 
   @override
+  Future<SessionBootstrap> updateAuthMe({
+    required UpdateAuthMeHttpInputBody body,
+    String? xSessionId,
+    String? xUnitId,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{
+      r'X-Session-Id': xSessionId,
+      r'X-Unit-Id': xUnitId,
+    };
+    _headers.removeWhere((k, v) => v == null);
+    final _data = body;
+    final _options = _setStreamType<SessionBootstrap>(
+      Options(method: 'PATCH', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/api/v1/auth/me',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, dynamic>>(_options);
+    late SessionBootstrap _value;
+    try {
+      _value = SessionBootstrap.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
   Future<void> updateAuthPassword({
     required UpdatePasswordHttpInputBody body,
     String? xSessionId,

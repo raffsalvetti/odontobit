@@ -17,6 +17,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
 
+	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/clinicloc"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/entitlements"
 	platformauth "github.com/raffsalvetti/odontobit/services/api/internal/platform/auth"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/idp"
@@ -194,26 +195,28 @@ func mapStatusToCodeAndSlug(status int) (code, slug string) {
 
 // ServerOptions configura o servidor HTTP chi + Huma v2.
 type ServerOptions struct {
-	AppEnv                   string
-	Logger                   *slog.Logger
-	Pinger                   Pinger
-	CORSAllowedOrigins       []string
-	DevStorageHandler        http.Handler
-	LocalizationRegistry     *localization.Registry
-	RateLimiter              ratelimit.Limiter
-	PublicLocalizationLimit  PublicLocalizationRateLimitConfig
-	IDPVerifier              idp.TokenVerifier
-	AccessContextStore       platformauth.AccessContextStore
-	AuthService              platformauth.AuthService
-	LegalService             platformauth.LegalService
-	InternalAuthAudit        platformauth.InternalAuthAuditService
-	ModulesService           entitlements.ModulesReader
-	AdminEntitlementsService entitlements.AdminService
-	InternalTokenVerifier    InternalTokenVerifier
-	SessionThrottleWindow    time.Duration
-	LegalDocuments           platformauth.LegalDocumentsConfig
-	AuthSessionsRateLimit    RateLimitConfig
-	AuthPasswordRateLimit    RateLimitConfig
+	AppEnv                    string
+	Logger                    *slog.Logger
+	Pinger                    Pinger
+	CORSAllowedOrigins        []string
+	DevStorageHandler         http.Handler
+	LocalizationRegistry      *localization.Registry
+	RateLimiter               ratelimit.Limiter
+	PublicLocalizationLimit   PublicLocalizationRateLimitConfig
+	IDPVerifier               idp.TokenVerifier
+	AccessContextStore        platformauth.AccessContextStore
+	AuthService               platformauth.AuthService
+	UserPreferencesService    platformauth.UserPreferencesService
+	LegalService              platformauth.LegalService
+	InternalAuthAudit         platformauth.InternalAuthAuditService
+	ClinicLocalizationService clinicloc.ClinicLocalizationService
+	ModulesService            entitlements.ModulesReader
+	AdminEntitlementsService  entitlements.AdminService
+	InternalTokenVerifier     InternalTokenVerifier
+	SessionThrottleWindow     time.Duration
+	LegalDocuments            platformauth.LegalDocumentsConfig
+	AuthSessionsRateLimit     RateLimitConfig
+	AuthPasswordRateLimit     RateLimitConfig
 }
 
 // Server encapsula o roteador chi e a instância Huma v2.
@@ -280,6 +283,7 @@ func NewServer(opts ServerOptions) *Server {
 	registerPublicLegalDocumentRoutes(api, opts)
 	registerAuthRoutes(api, opts, logger)
 	registerLegalAcceptanceRoutes(api, opts, logger)
+	registerClinicLocalizationRoutes(api, opts, logger)
 	registerEntitlementsRoutes(api, opts, logger)
 	registerInternalAuthAuditRoutes(api, opts, logger)
 

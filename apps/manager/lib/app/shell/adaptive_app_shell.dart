@@ -13,7 +13,10 @@ import 'package:odontobit/core/modules/module_codes.dart';
 import 'package:odontobit/core/session/inactivity_lock_controller.dart';
 import 'package:odontobit/core/session/session_bootstrap_provider.dart';
 import 'package:odontobit/core/session/session_state.dart';
+import 'package:odontobit/features/clinic/localization/clinic_localization_controller.dart';
 import 'package:odontobit/generated/l10n/app_localizations.dart';
+
+enum _UserAvatarMenuAction { systemInfo, localization, logout }
 
 class _ShellNavItem {
   const _ShellNavItem({
@@ -64,7 +67,6 @@ class AdaptiveAppShell extends ConsumerWidget {
     final session = ref.watch(sessionBootstrapProvider).valueOrNull;
     final enabledModules = ref.watch(entitlementsProvider);
     final permissions = ref.watch(permissionsProvider);
-    final localization = ref.watch(localizationProvider);
     final tenantStatus = ref.watch(tenantStatusProvider);
     final lockController = ref.watch(inactivityLockControllerProvider);
 
@@ -166,19 +168,11 @@ class AdaptiveAppShell extends ConsumerWidget {
         ? '$clinicName — $unitName'
         : clinicName;
 
-    final countryCode = session?.bootstrap?.countryCode ?? '';
-    final currencyCode = session?.bootstrap?.currencyCode ?? '';
-    final packLabel =
-        localization == null ||
-            localization.isGenericFallback ||
-            localization.moduleCode.isEmpty
-        ? l10n.genericPackLabel
-        : localization.moduleCode;
-    final regionalLabel = l10n.regionalContextLabel(
-      countryCode,
-      currencyCode,
-      packLabel,
-    );
+    final userDisplayName =
+        session?.bootstrap?.user.displayName ??
+        session?.bootstrap?.user.fullName ??
+        '';
+    final userInitials = _extractUserInitials(userDisplayName);
 
     final width = MediaQuery.sizeOf(context).width;
     final useNavigationRail = width >= navigationRailBreakpoint;
@@ -215,15 +209,91 @@ class AdaptiveAppShell extends ConsumerWidget {
                   child: Text(appBarTitle, overflow: TextOverflow.ellipsis),
                 ),
                 actions: <Widget>[
-                  TextButton.icon(
-                    key: AppWidgetKeys.shellLogoutButton,
-                    onPressed: () {
-                      unawaited(
-                        ref.read(sessionBootstrapProvider.notifier).logout(),
-                      );
-                    },
-                    icon: const Icon(Icons.logout),
-                    label: Text(l10n.logoutButton),
+                  Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.sm),
+                    child: PopupMenuButton<_UserAvatarMenuAction>(
+                      key: AppWidgetKeys.shellUserAvatarButton,
+                      tooltip: l10n.userMenuTooltip,
+                      position: PopupMenuPosition.under,
+                      onSelected: (action) {
+                        switch (action) {
+                          case _UserAvatarMenuAction.systemInfo:
+                            unawaited(_showSystemInfoDialog(context));
+                          case _UserAvatarMenuAction.localization:
+                            context.go(RoutePaths.localizationSettings);
+                          case _UserAvatarMenuAction.logout:
+                            unawaited(
+                              ref
+                                  .read(sessionBootstrapProvider.notifier)
+                                  .logout(),
+                            );
+                        }
+                      },
+                      itemBuilder: (menuContext) =>
+                          <PopupMenuEntry<_UserAvatarMenuAction>>[
+                            PopupMenuItem<_UserAvatarMenuAction>(
+                              key: AppWidgetKeys.shellMenuSystemInfoItem,
+                              value: _UserAvatarMenuAction.systemInfo,
+                              child: Row(
+                                children: <Widget>[
+                                  const Icon(Icons.info_outline, size: 20),
+                                  const SizedBox(width: AppSpacing.md),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.userMenuSystemInfo,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<_UserAvatarMenuAction>(
+                              key: AppWidgetKeys.shellMenuLocalizationItem,
+                              value: _UserAvatarMenuAction.localization,
+                              child: Row(
+                                children: <Widget>[
+                                  const Icon(Icons.language_outlined, size: 20),
+                                  const SizedBox(width: AppSpacing.md),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.userMenuLocalizationSettings,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuDivider(),
+                            PopupMenuItem<_UserAvatarMenuAction>(
+                              key: AppWidgetKeys.shellLogoutButton,
+                              value: _UserAvatarMenuAction.logout,
+                              child: Row(
+                                children: <Widget>[
+                                  const Icon(Icons.logout, size: 20),
+                                  const SizedBox(width: AppSpacing.md),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.logoutButton,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                      child: CircleAvatar(
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.primaryContainer,
+                        foregroundColor: Theme.of(
+                          context,
+                        ).colorScheme.onPrimaryContainer,
+                        child: Text(
+                          userInitials,
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -252,24 +322,6 @@ class AdaptiveAppShell extends ConsumerWidget {
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Material(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      child: KeyedSubtree(
-                        key: AppWidgetKeys.shellRegionalContextHeader,
-                        child: Text(
-                          regionalLabel,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                    ),
-                  ),
                   if (tenantStatus == TenantStatus.readOnly)
                     _StatusBanner(
                       key: AppWidgetKeys.bannerReadOnly,
@@ -338,6 +390,144 @@ class AdaptiveAppShell extends ConsumerWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+String _extractUserInitials(String displayName) {
+  final parts = displayName
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((p) => p.isNotEmpty)
+      .toList();
+  if (parts.isEmpty) {
+    return 'U';
+  }
+  if (parts.length == 1) {
+    return parts.first.substring(0, 1).toUpperCase();
+  }
+  return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
+      .toUpperCase();
+}
+
+Future<void> _showSystemInfoDialog(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      return Consumer(
+        builder: (consumerContext, dialogRef, _) {
+          final l10n = AppLocalizations.of(consumerContext);
+          final session = dialogRef.watch(sessionBootstrapProvider).valueOrNull;
+          final localization = dialogRef.watch(localizationProvider);
+          final bootstrap = session?.bootstrap;
+          final hasClinicView = hasRbacPermission(
+            session?.permissions ?? const <String>{},
+            PermissionCodes.clinicView,
+          );
+          final dataRegion =
+              hasClinicView &&
+                  dialogRef.exists(clinicLocalizationControllerProvider)
+              ? dialogRef
+                    .watch(clinicLocalizationControllerProvider)
+                    .valueOrNull
+                    ?.data
+                    ?.dataRegion
+              : null;
+
+          final countryCode = bootstrap?.countryCode ?? '-';
+          final currencyCode = bootstrap?.currencyCode ?? '-';
+          final timezone = bootstrap?.timezone ?? '-';
+          final packLabel =
+              localization == null ||
+                  localization.isGenericFallback ||
+                  localization.moduleCode.isEmpty
+              ? l10n.genericPackLabel
+              : localization.moduleCode;
+
+          return AlertDialog(
+            key: AppWidgetKeys.shellSystemInfoDialog,
+            title: Text(l10n.systemInfoTitle),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppLayout.dialogMaxWidth,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _SystemInfoRow(
+                    label: l10n.systemInfoCountryLabel,
+                    value: countryCode,
+                  ),
+                  _SystemInfoRow(
+                    label: l10n.systemInfoCurrencyLabel,
+                    value: currencyCode,
+                  ),
+                  _SystemInfoRow(
+                    label: l10n.systemInfoTimezoneLabel,
+                    value: timezone,
+                  ),
+                  if (dataRegion != null && dataRegion.isNotEmpty)
+                    _SystemInfoRow(
+                      label: l10n.systemInfoDataRegionLabel,
+                      value: dataRegion,
+                    ),
+                  _SystemInfoRow(
+                    label: l10n.systemInfoActivePackLabel,
+                    value: packLabel,
+                  ),
+                ],
+              ),
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(l10n.closeButton),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+}
+
+class _SystemInfoRow extends StatelessWidget {
+  const _SystemInfoRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            flex: 2,
+            child: Text(
+              label,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            flex: 3,
+            child: Text(
+              value,
+              style: textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

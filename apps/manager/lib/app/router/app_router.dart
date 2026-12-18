@@ -7,6 +7,7 @@ import 'package:odontobit/app/shell/adaptive_app_shell.dart';
 import 'package:odontobit/core/session/session_bootstrap_provider.dart';
 import 'package:odontobit/core/session/session_state.dart';
 import 'package:odontobit/features/agenda/presentation/agenda_placeholder_screen.dart';
+import 'package:odontobit/features/clinic/localization/clinic_localization_screen.dart';
 import 'package:odontobit/features/clinic/presentation/change_password_screen.dart';
 import 'package:odontobit/features/clinic/presentation/clinic_placeholder_screen.dart';
 import 'package:odontobit/features/clinic/presentation/dashboard_screen.dart';
@@ -120,6 +121,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: RoutePaths.legalExports,
             builder: (context, state) => const LegalExportsScreen(),
+          ),
+          GoRoute(
+            path: RoutePaths.localizationSettings,
+            builder: (context, state) => const ClinicLocalizationScreen(),
           ),
         ],
       ),

@@ -54,6 +54,12 @@ abstract final class AppWidgetKeys {
   static const Key shellRegionalContextHeader = Key(
     'shell-regional-context-header',
   );
+  static const Key shellUserAvatarButton = Key('shell-user-avatar-button');
+  static const Key shellMenuSystemInfoItem = Key('shell-menu-system-info-item');
+  static const Key shellMenuLocalizationItem = Key(
+    'shell-menu-localization-item',
+  );
+  static const Key shellSystemInfoDialog = Key('shell-system-info-dialog');
   static const Key shellLogoutButton = Key('shell-logout-button');
   static const Key bannerReadOnly = Key('banner-read-only');
   static const Key bannerGracePeriod = Key('banner-grace-period');
@@ -105,4 +111,51 @@ abstract final class AppWidgetKeys {
   static const Key legalExportsTriggerButton = Key(
     'legal-exports-trigger-button',
   );
+
+  // Configurações -> Localização e Idioma (US-01-06b)
+  static const Key clinicLocalizationScreen = Key('clinic-localization-screen');
+  static const Key clinicLocalizationRegionalSection = Key(
+    'clinic-localization-regional-section',
+  );
+  static const Key clinicLocalizationCountryField = Key(
+    'clinic-localization-country-field',
+  );
+  static const Key clinicLocalizationLocaleField = Key(
+    'clinic-localization-locale-field',
+  );
+  static const Key clinicLocalizationCurrencyField = Key(
+    'clinic-localization-currency-field',
+  );
+  static const Key clinicLocalizationTimezoneField = Key(
+    'clinic-localization-timezone-field',
+  );
+  static const Key clinicLocalizationSaveButton = Key(
+    'clinic-localization-save-button',
+  );
+  static const Key clinicLocalizationImpactDialog = Key(
+    'clinic-localization-impact-dialog',
+  );
+  static const Key clinicLocalizationImpactConfirmButton = Key(
+    'clinic-localization-impact-confirm-button',
+  );
+  static const Key clinicLocalizationImpactCancelButton = Key(
+    'clinic-localization-impact-cancel-button',
+  );
+  static const Key clinicLocalizationActivePackBadge = Key(
+    'clinic-localization-active-pack-badge',
+  );
+  static const Key clinicLocalizationMetadataSummary = Key(
+    'clinic-localization-metadata-summary',
+  );
+  static const Key clinicLocalizationConflictBanner = Key(
+    'clinic-localization-conflict-banner',
+  );
+  static const Key clinicLocalizationReloadButton = Key(
+    'clinic-localization-reload-button',
+  );
+  static const Key personalLocaleSection = Key('personal-locale-section');
+  static const Key personalLocaleSelector = Key('personal-locale-selector');
+
+  static Key personalLocaleOption(String? localeTag) =>
+      Key('personal-locale-option-${localeTag ?? 'inherit'}');
 }

@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:odontobit/core/auth/auth_token_provider.dart';
 import 'package:odontobit/core/network/api_exceptions.dart';
@@ -41,7 +39,7 @@ class SessionBootstrapNotifier extends AsyncNotifier<SessionState> {
         activeUnitId: bootstrap.unit.id,
       );
     } on Exception catch (error) {
-      final apiError = _unwrapApiException(error);
+      final apiError = unwrapApiException(error);
       sessionIdStorage.clearSessionId();
       if (apiError is SessionRevokedException) {
         ref.read(sessionDraftStorageProvider).clearAll();
@@ -81,7 +79,7 @@ class SessionBootstrapNotifier extends AsyncNotifier<SessionState> {
         ),
       );
     } on Exception catch (error) {
-      final apiError = _unwrapApiException(error);
+      final apiError = unwrapApiException(error);
       sessionIdStorage.clearSessionId();
       if (apiError is EmailNotVerifiedException) {
         state = const AsyncData(
@@ -121,6 +119,20 @@ class SessionBootstrapNotifier extends AsyncNotifier<SessionState> {
         .read(authClientProvider)
         .getAuthMe(xSessionId: sessionId, xUnitId: current?.activeUnitId);
     sessionIdStorage.writeSessionId(bootstrap.sessionId);
+    state = AsyncData(
+      SessionState(
+        isAuthenticated: true,
+        isLocked: current?.isLocked ?? false,
+        bootstrap: bootstrap,
+        activeUnitId: bootstrap.unit.id,
+      ),
+    );
+  }
+
+  /// Aplica diretamente um [SessionBootstrap] atualizado (ex.: retorno de `PATCH /api/v1/auth/me`).
+  void applyBootstrap(SessionBootstrap bootstrap) {
+    final current = state.valueOrNull;
+    ref.read(sessionIdStorageProvider).writeSessionId(bootstrap.sessionId);
     state = AsyncData(
       SessionState(
         isAuthenticated: true,
@@ -391,55 +403,6 @@ class SessionBootstrapNotifier extends AsyncNotifier<SessionState> {
     } else {
       draftStorage.clearAll();
     }
-  }
-
-  ApiException? _unwrapApiException(Object error) {
-    if (error is ApiException) {
-      return error;
-    }
-    if (error is DioException) {
-      if (error.error is ApiException) {
-        return error.error! as ApiException;
-      }
-      final response = error.response;
-      if (response != null) {
-        final data = response.data;
-        Map<String, Object?>? map;
-        if (data is Map<String, Object?>) {
-          map = data;
-        } else if (data is Map) {
-          map = data.map(
-            (key, value) => MapEntry<String, Object?>(key.toString(), value),
-          );
-        } else if (data is String && data.trim().isNotEmpty) {
-          try {
-            final decoded = jsonDecode(data);
-            if (decoded is Map) {
-              map = decoded.map(
-                (key, value) =>
-                    MapEntry<String, Object?>(key.toString(), value),
-              );
-            }
-          } on FormatException {
-            return null;
-          }
-        }
-        if (map != null && map.containsKey('code')) {
-          try {
-            final problem = ProblemDetail.fromJson(map);
-            return mapProblemDetailToException(
-              statusCode: response.statusCode ?? problem.status,
-              problem: problem,
-              retryAfterHeader: response.headers.value('Retry-After'),
-              currentEtag: response.headers.value('ETag'),
-            );
-          } on Exception {
-            return null;
-          }
-        }
-      }
-    }
-    return null;
   }
 }
 
