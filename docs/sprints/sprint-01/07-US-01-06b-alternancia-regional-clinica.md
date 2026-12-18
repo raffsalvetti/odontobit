@@ -31,6 +31,7 @@
     - Atualização reativa de `localizationProvider` / `sessionBootstrapProvider` (Riverpod) após a confirmação sem exigir novo login nem recarregar o aplicativo, refletindo imediatamente a alternância `BR` ↔ `BO`/`GENERIC`.
     - Seletor separado de idioma pessoal da interface (*Meu Idioma da Interface* → `PATCH /api/v1/auth/me`) disponível para **qualquer perfil autenticado** (carregado via `sessionBootstrapProvider` e condicionando a chamada `GET /api/v1/clinic/localization` à permissão `core:clinic:view` para que perfis customizados sem `core:clinic:view` possam usar o seletor pessoal sem receber `403` — atenção: a role padrão `ASSISTANT` no `roles_seed.go` inclui `core:clinic:view`, logo `CA-12` e `CA-20` devem usar fixture RBAC explícita sem `core:clinic:view`), com `localeResolutionCallback` no `MaterialApp` degradando para `pt_BR` no MVP quando `es-BO`/`en-US` forem selecionados.
     - Respeito a RBAC (`core:clinic:configure`), modo `READ_ONLY` e tratamento de `412 CONCURRENT_MODIFICATION`, com 100% das strings externalizadas em `.arb` (`pt_BR`) e resolução de `label_key` + `fallback_label`.
+    - **Consolidação dos indicadores regionais no menu do avatar (`AdaptiveAppShell`):** remover a faixa horizontal fixa de contexto regional abaixo da `AppBar` (ganhando espaço vertical na área operacional) e mover os indicadores de país/região, moeda (`ISO 4217`), fuso horário IANA, região de dados (`data_region`) e pacote de localização ativo (`MOD-LOC-<ISO>` ou `GENERIC`) para um item dedicado **"Informações do Sistema"** dentro do **menu do avatar do usuário na `AppBar`** (junto com atalho para *Localização e Idioma* e *Sair*, preservando acessibilidade/keys), atualizando o teste `CA-22` de `06-US-01-03a` em `modular_degradation_and_shell_test.dart` para abrir o menu do avatar → *"Informações do Sistema"* e validar os mesmos indicadores dinâmicos sem hardcode de país.
 - **Não entra nesta fatia:**
   - Novas tabelas ou migrations PostgreSQL (reutiliza integralmente `units.version` e `tenants.version` consolidados em `00002_core_multi_tenant_foundation.sql` na `03-US-01-01a`).
   - Motor núcleo `CountryPack`, `GENERIC`, `MOD-LOC-BR` base e `GET /public/v1/localization/countries` (já entregues na `02-US-01-06a`).
@@ -74,7 +75,7 @@ Permitir que o Administrador da Clínica consulte e alterne de forma segura, aud
 10. **Ciclo de assinatura `READ_ONLY` vs. `SUSPENDED`/`PENDING_PAYMENT` (`ADR-0007` item 4):** `READ_ONLY` libera `GET /api/v1/clinic/localization` (`200`) e bloqueia `PUT`/`PATCH` (`403 TENANT_READ_ONLY`); `SUSPENDED` e `PENDING_PAYMENT` bloqueiam tudo (`403 TENANT_SUSPENDED`) → `CA-13`.
 11. **Isolamento multi-tenant via `X-Unit-Id` (`ADR-0007` item 5):** Tenant A informando `X-Unit-Id` do Tenant B recebe `403`/`404` sem vazamento nem mutação → `CA-14`.
 12. **Concorrência otimista (`If-Match` divergente ou ausente — `ADR-0007` item 6):** retorna `412 CONCURRENT_MODIFICATION` preservando a versão vigente → `CA-15`.
-13. **Reatividade da UI Flutter (`BR` ↔ `BO`/`GENERIC`), cancelamento do modal, seletor pessoal (inclusive para perfis sem `core:clinic:view`), RBAC/`READ_ONLY` e conflito `412`:** cobertos por `CA-16` a `CA-21`.
+13. **Reatividade da UI Flutter (`BR` ↔ `BO`/`GENERIC`), cancelamento do modal, seletor pessoal (inclusive para perfis sem `core:clinic:view`), RBAC/`READ_ONLY`, conflito `412` e indicadores regionais em "Informações do Sistema" no menu do avatar:** cobertos por `CA-16` a `CA-22`.
 14. **Isolamento estático (`depguard`), OpenAPI 3.1 sem *drift*, cliente Dart gerado e zero hardcode de país na UI (checks estáticos no DoD):** `golangci-lint run`, `cmd/openapi-gen --check`, `flutter analyze --fatal-infos` e auditoria de strings em `.arb` → verificados no DoD (Seção 5).
 
 ---
@@ -322,6 +323,13 @@ Funcionalidade: Alternância regional autenticada da clínica, preferência pess
       Dado a tela "Configurações → Localização e Idioma" carregada na version 1 com o cliente OpenAPI configurado para responder 412 "CONCURRENT_MODIFICATION" no PUT
       Quando o Administrador confirma a alteração regional no modal de impacto
       Então a tela deve exibir uma mensagem de conflito de edição concorrente externalizada via .arb e oferecer ação explícita para recarregar os dados atualizados
+
+    @widget @modular
+    Cenário: CA-22 — Menu do avatar do usuário na AppBar concentra "Informações do Sistema" com região, moeda e pacote ativo sem faixa fixa abaixo da AppBar
+      Dado o shell autenticado no Manager para uma clínica em "BO" ("BOB", "America/La_Paz", "GENERIC")
+      Quando o shell é renderizado e o usuário clica no avatar de usuário na AppBar selecionando "Informações do Sistema"
+      Então nenhuma faixa fixa de contexto regional deve ocupar altura permanente abaixo da AppBar
+      E o painel "Informações do Sistema" deve exibir dinamicamente país/região "BO", moeda "BOB", fuso "America/La_Paz" e pacote "GENERIC" (atualizando reativamente após alternância regional e sem literais fixos de país)
 ```
 
 ---
@@ -329,19 +337,19 @@ Funcionalidade: Alternância regional autenticada da clínica, preferência pess
 ## 5. Definition of Done (DoD) e Evidência do Agente
 
 ### Verificação Automatizada
-- [ ] Todos os cenários `CA-01..CA-21` implementados 1-para-1 como testes automatizados (ciclo *Contract → Red → Green* sem `t.Skip`, `skip: true` nem enfraquecimento de asserções).
+- [ ] Todos os cenários `CA-01..CA-22` implementados 1-para-1 como testes automatizados (ciclo *Contract → Red → Green* sem `t.Skip`, `skip: true` nem enfraquecimento de asserções).
 - [ ] Backend Go (`services/api/`):
   - `GET /api/v1/clinic/localization`, `PUT /api/v1/clinic/localization`, `PATCH /api/v1/auth/me` e `localization.ValidateDocumentOnChange` implementados (reutilizando `units.version` e `tenants.version` da `00002_core_multi_tenant_foundation.sql`, zero novas migrations) com `WithTenantTx`, RLS, concorrência otimista (`If-Match`/`ETag` via `units.version`), `UPSERT` seguro de `MOD-LOC-<ISO>`, auditoria *append-only* e matriz de segurança HTTP (`ADR-0007`).
   - `sqlc generate && sqlc vet`, `golangci-lint run` (incluindo `depguard` bloqueando imports de `internal/modules/loc/...` fora de `cmd/api`), `go test -race ./...` (com `testcontainers-go` real) e `go run ./cmd/openapi-gen --check` passam com saída `0`.
 - [ ] Frontend Flutter (`apps/manager/`):
   - Cliente Dart regenerado em `lib/generated/` via `dart run swagger_parser && dart run build_runner build --delete-conflicting-outputs` a partir de `docs/api/openapi.yaml` (sem edição manual em `lib/generated/`).
-  - Tela *Configurações → Localização e Idioma* e atualização reativa de `localizationProvider` implementadas com 100% das strings em `.arb` (`pt_BR`) e zero literais hardcoded de país/moeda/documento (`BR`, `BRL`, `R$`, `CPF`, `CNPJ`, `CRO`, `CEP`).
+  - Tela *Configurações → Localização e Idioma*, menu do avatar do usuário na `AppBar` com item **"Informações do Sistema"** (substituindo a faixa fixa de contexto regional abaixo da `AppBar`) e atualização reativa de `localizationProvider` implementadas com 100% das strings em `.arb` (`pt_BR`) e zero literais hardcoded de país/moeda/documento (`BR`, `BRL`, `R$`, `CPF`, `CNPJ`, `CRO`, `CEP`).
   - `flutter gen-l10n`, `dart format --output=none --set-exit-if-changed .`, `flutter analyze --fatal-infos` e `flutter test` passam com saída `0`.
 - [ ] `python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict` passa com saída `0`.
 
 ### Evidência Obrigatória no Resumo do PR
 - [ ] Resumo do diff de contrato (`docs/api/openapi.yaml` com `GET/PUT /api/v1/clinic/localization` e `PATCH /api/v1/auth/me`, e arquivos regenerados em `apps/manager/lib/generated/`).
-- [ ] Tabela `CA-01..CA-21` → arquivo e nome exato do teste automatizado (confirmando *Red* antes da lógica e *Green* ao final).
+- [ ] Tabela `CA-01..CA-22` → arquivo e nome exato do teste automatizado (confirmando *Red* antes da lógica e *Green* ao final).
 - [ ] Log resumido dos comandos do DoD (`services/api/`, `apps/manager/` e `docs/`) com saída `0`.
 - [ ] **Guia de Revisão Go (HITL)** conforme Seção 6 de [services/api/AGENTS.md](../../../services/api/AGENTS.md) (ordem sugerida de leitura, mapa de fluxo/pontos críticos de RLS/RBAC/`If-Match`/auditoria, explicação de idiomas Go com paralelos em Java/C# e separação entre código gerado e escrito à mão).
 
@@ -351,6 +359,6 @@ Funcionalidade: Alternância regional autenticada da clínica, preferência pess
 
 - [ ] Conferir no diff do PR que **nenhum** arquivo fora do recorte **Entra nesta fatia** foi criado ou alterado (ex.: sem telas de `landing-page`, sem formulário institucional completo da `08-US-02-01a`, sem capacidades ISP de Sprints futuras).
 - [ ] Revisar o diff de `docs/api/openapi.yaml` confirmando tipagem forte de `GET/PUT /api/v1/clinic/localization` (`ETag`/`If-Match`, `confirm_impact`, `available_packages`, `ClientLocalizationMetadata`) e `PATCH /api/v1/auth/me` (`preferred_locale`).
-- [ ] Com o ambiente local rodando, abrir `apps/manager/` em *Configurações → Localização e Idioma*, alternar `BR` (`MOD-LOC-BR`) → `BO` (`GENERIC`), verificar o modal de impacto e a atualização imediata sem refazer login, e reverter para `BR`; em seguida alterar o seletor pessoal *Meu Idioma da Interface* confirmando que o `CountryPack` da clínica não muda.
+- [ ] Com o ambiente local rodando, abrir `apps/manager/` em *Configurações → Localização e Idioma*, alternar `BR` (`MOD-LOC-BR`) → `BO` (`GENERIC`), verificar o modal de impacto e a atualização imediata sem refazer login, e reverter para `BR`; confirmar também que a faixa fixa regional abaixo da `AppBar` foi removida e que clicar no avatar do usuário na `AppBar` → **"Informações do Sistema"** exibe país/região, moeda e pacote ativo atualizados; em seguida alterar o seletor pessoal *Meu Idioma da Interface* confirmando que o `CountryPack` da clínica não muda.
 - [ ] Consultar `audit_logs` no PostgreSQL local e confirmar que as duas trocas regionais registraram `before_state_json` e `after_state_json` completos sem alterar `tenants.data_region` nem `clinic_profiles.country_metadata_json`.
-- [ ] Conferir na tabela do PR que todos os cenários `CA-01..CA-21` possuem teste correspondente sem `t.Skip`, `skip: true` ou asserções frouxas.
+- [ ] Conferir na tabela do PR que todos os cenários `CA-01..CA-22` possuem teste correspondente sem `t.Skip`, `skip: true` ou asserções frouxas.

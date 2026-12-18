@@ -44,7 +44,7 @@ Baseado em `ColorScheme.fromSeed(seedColor: brandSeedColor, brightness: Brightne
 | `surfaceContainerLowest` | `#FFFFFF` | Fundo de cards, inputs, painéis laterais (*Side Sheets*), diálogos e áreas de leitura clínica. |
 | `surfaceContainerLow` | `#F1F5F9` | `NavigationRail`, faixas auxiliares, fundos de cabeçalho de seção e células alternadas sutis. |
 | `surfaceContainer` | `#E8EEF4` | Hover sutil de linhas/itens, fundos de badges neutros. |
-| `surfaceContainerHighest` | `#DCE4EE` | Faixa de contexto regional, cabeçalhos de tabela e estados desabilitados estruturais. |
+| `surfaceContainerHighest` | `#DCE4EE` | Cabeçalhos de tabela, badges neutros de apoio e estados desabilitados estruturais. |
 | `onSurface` | `#0F172A` | Texto principal (Slate 900 — alto contraste `17.8:1` sobre `#FFFFFF`, menos cansativo que preto puro). |
 | `onSurfaceVariant` | `#475569` | Textos secundários, rótulos de campo, metadados e ícones neutros (`7.5:1` sobre `#FFFFFF`). |
 | `outline` | `#64748B` | Bordas de controles interativos (inputs, checkboxes, selects — `> 3:1` WCAG 1.4.11). |

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:odontobit/app/keys/widget_keys.dart';
 import 'package:odontobit/app/router/route_paths.dart';
+import 'package:odontobit/app/theme/app_semantic_colors.dart';
+import 'package:odontobit/app/theme/app_tokens.dart';
 import 'package:odontobit/core/auth/permission_codes.dart';
 import 'package:odontobit/core/modules/module_codes.dart';
 import 'package:odontobit/core/session/inactivity_lock_controller.dart';
@@ -51,7 +53,7 @@ class AdaptiveAppShell extends ConsumerWidget {
     super.key,
   });
 
-  static const double navigationRailBreakpoint = 600;
+  static const double navigationRailBreakpoint = AppBreakpoints.compactMax;
 
   final String currentLocation;
   final Widget child;
@@ -283,12 +285,12 @@ class AdaptiveAppShell extends ConsumerWidget {
                   if (tenantStatus == TenantStatus.gracePeriod)
                     _StatusBanner(
                       key: AppWidgetKeys.bannerGracePeriod,
-                      backgroundColor: Theme.of(
+                      backgroundColor: AppSemanticColors.of(
                         context,
-                      ).colorScheme.tertiaryContainer,
-                      foregroundColor: Theme.of(
+                      ).warning.container,
+                      foregroundColor: AppSemanticColors.of(
                         context,
-                      ).colorScheme.onTertiaryContainer,
+                      ).warning.onContainer,
                       icon: Icons.warning_amber_outlined,
                       message: l10n.gracePeriodBannerMessage,
                     ),

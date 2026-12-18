@@ -10,9 +10,9 @@ Use `LayoutBuilder` (baseado na largura disponível ao componente, nunca em dime
 
 | Classe | Largura | Navegação Padrão | Disposição de Conteúdo |
 | :--- | :--- | :--- | :--- |
-| **Compact** (Mobile / janela estreita) | `< 600px` (piso `360px`) | `Drawer` ou `NavigationBar` | 1 coluna, formulários empilhados, listas em **cards**, painéis contextuais em `ModalBottomSheet` |
-| **Medium** (Tablet / Web reduzido) | `600px .. 1023px` | `NavigationRail` compacto | 2 colunas em formulários/cards, *master-detail* opcional ou *Side/Bottom Sheet* |
-| **Expanded** (Desktop / Web widescreen) | `>= 1024px` | `NavigationRail` estendido ou `NavigationDrawer` permanente | Largura máxima controlada (`ConstrainedBox(maxWidth: 1200..1440)`), tabelas densas e `AppSideSheet` (`440–560px`) para ações contextuais |
+| **Compact** (Mobile / janela estreita) | `< 600px` (piso `360px`) | `Drawer` modal ou `NavigationBar` | 1 coluna, formulários empilhados, listas em **cards**, painéis contextuais em `ModalBottomSheet` |
+| **Medium** (Tablet / Web reduzido) | `600px .. 1023px` | `NavigationRail` colapsável (inicia recolhido só com ícones + `Tooltip`, expandível com labels) | 2 colunas em formulários/cards, *master-detail* opcional ou *Side/Bottom Sheet* |
+| **Expanded** (Desktop / Web widescreen) | `>= 1024px` | `NavigationRail` colapsável com toggle explícito (recolhido só com ícones + `Tooltip` ↔ expandido com ícones + labels para maximizar área de Agenda e Odontograma) | Largura máxima controlada (`ConstrainedBox(maxWidth: 1200..1440)`), tabelas densas e `AppSideSheet` (`440–560px`) para ações contextuais |
 
 **Regras anti-quebra de layout:**
 - **Zero `RenderFlex overflow`:** use `Expanded`/`Flexible` em textos variáveis dentro de `Row`, `Wrap` para grupos de chips/botões que podem quebrar linha e containers roláveis (`SingleChildScrollView` / `CustomScrollView`) em áreas de altura dinâmica.

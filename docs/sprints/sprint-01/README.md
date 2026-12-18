@@ -50,7 +50,7 @@ Mapeamento obrigatório de **100% dos critérios de aceite (`AC-1..AC-K`)** das 
 | `US-01-06` | `AC-2` | `PARCIAL` | `02-US-01-06a` (`CA-01`, `CA-06`, `CA-09`, `CA-10`, `CA-12`) | Capacidades ISP faseadas em Sprint 2 (`US-02-03`), Sprint 3 (`US-02-01b`), Sprint 6 (`EP-06`/`EP-07`) e Sprint 7 (`EP-08`) |
 | `US-01-06` | `AC-3` | `COBERTO` | `05-US-01-02a` (`CA-05`); `07-US-01-06b` (`CA-03`, `CA-04`, `CA-05`, `CA-06`, `CA-16`, `CA-17`, `CA-18`, `CA-19`) | — |
 | `US-01-06` | `AC-4` | `PARCIAL` | `02-US-01-06a` (`CA-01`, `CA-02`, `CA-03`, `CA-04`, `CA-05`); `07-US-01-06b` (`CA-03`, `CA-04`) | Extensões BR faseadas em Sprint 3 (`EP-05`), Sprint 6 (`EP-07`) e Sprint 7 (`EP-07`, `EP-08`) |
-| `US-01-06` | `AC-5` | `PARCIAL` | `02-US-01-06a` (`CA-07`, `CA-08`, `CA-11`); `04-US-02-04a` (`CA-01`, `CA-04`); `06-US-01-03a` (`CA-22`) | Cadastro de pacientes consumindo `PASSPORT`/`FOREIGN_ID` entra na Sprint 3 (`US-03-01`) |
+| `US-01-06` | `AC-5` | `PARCIAL` | `02-US-01-06a` (`CA-07`, `CA-08`, `CA-11`); `04-US-02-04a` (`CA-01`, `CA-04`); `06-US-01-03a` (`CA-22`); `07-US-01-06b` (`CA-22`) | Cadastro de pacientes consumindo `PASSPORT`/`FOREIGN_ID` entra na Sprint 3 (`US-03-01`) |
 | `US-02-01` | `AC-1` | `COBERTO` | `08-US-02-01a` (`CA-01`, `CA-02`, `CA-03`, `CA-04`, `CA-19`) | — |
 | `US-02-01` | `AC-2` | `PARCIAL` | `08-US-02-01a` (`CA-08`, `CA-09`, `CA-10`, `CA-11`, `CA-12`, `CA-18`, `CA-20`, `CA-23`) | Diferido: `US-02-01b` (Sprint 3 — recorte/crop e redimensionamento automático de logomarca) |
 | `US-02-01` | `AC-3` | `PARCIAL` | `08-US-02-01a` (`CA-02`, `CA-03`, `CA-05`) | Diferido: `US-02-01b` (Sprint 3 — `PostalLookupProvider` e `GET /api/v1/localization/postal-lookup`) |
