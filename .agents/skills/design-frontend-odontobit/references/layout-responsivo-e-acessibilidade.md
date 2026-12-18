@@ -10,9 +10,9 @@ Use `LayoutBuilder` (baseado na largura disponível ao componente, nunca em dime
 
 | Classe | Largura | Navegação Padrão | Disposição de Conteúdo |
 | :--- | :--- | :--- | :--- |
-| **Compact** (Mobile / janela estreita) | `< 600px` (piso `360px`) | `Drawer` ou `NavigationBar` | 1 coluna, formulários empilhados, listas em **cards** |
-| **Medium** (Tablet / Web reduzido) | `600px .. 1023px` | `NavigationRail` compacto | 2 colunas em formulários/cards, *master-detail* opcional |
-| **Expanded** (Desktop / Web widescreen) | `>= 1024px` | `NavigationRail` estendido ou `NavigationDrawer` permanente | Largura máxima controlada (`ConstrainedBox(maxWidth: 1200..1440)`), tabelas densas com ações claras |
+| **Compact** (Mobile / janela estreita) | `< 600px` (piso `360px`) | `Drawer` ou `NavigationBar` | 1 coluna, formulários empilhados, listas em **cards**, painéis contextuais em `ModalBottomSheet` |
+| **Medium** (Tablet / Web reduzido) | `600px .. 1023px` | `NavigationRail` compacto | 2 colunas em formulários/cards, *master-detail* opcional ou *Side/Bottom Sheet* |
+| **Expanded** (Desktop / Web widescreen) | `>= 1024px` | `NavigationRail` estendido ou `NavigationDrawer` permanente | Largura máxima controlada (`ConstrainedBox(maxWidth: 1200..1440)`), tabelas densas e `AppSideSheet` (`440–560px`) para ações contextuais |
 
 **Regras anti-quebra de layout:**
 - **Zero `RenderFlex overflow`:** use `Expanded`/`Flexible` em textos variáveis dentro de `Row`, `Wrap` para grupos de chips/botões que podem quebrar linha e containers roláveis (`SingleChildScrollView` / `CustomScrollView`) em áreas de altura dinâmica.
@@ -25,7 +25,7 @@ Use `LayoutBuilder` (baseado na largura disponível ao componente, nunca em dime
 
 - **Mouse e teclado (Web/Desktop):**
   - Envolva o conteúdo principal em `SelectionArea` para cópia rápida de documentos, telefones e códigos na recepção (`RNF-USA-002`).
-  - Mantenha `Shortcuts` + `Actions` (`Ctrl+K` busca, `Esc` fechar modal/painel) e ordem lógica de `Tab`/`Shift+Tab` com `FocusTraversalGroup`.
+  - Mantenha `Shortcuts` + `Actions` (`Ctrl+K` abrindo busca rápida global / *Command Palette*, `Esc` fechando modal ou *Side Sheet*) e ordem lógica de `Tab`/`Shift+Tab` com `FocusTraversalGroup`.
   - Prefira componentes Material 3 (`FilledButton`, `OutlinedButton`, `TextButton`, `IconButton`, `InkWell`) que já oferecem estados de *hover*, *focus* e *pressed* consistentes; evite `GestureDetector` cru para ações clicáveis.
 - **Toque e portabilidade Mobile:**
   - Preserve área mínima de toque **`48x48dp`** (`kMinInteractiveDimension`) em ações interativas.
@@ -61,7 +61,7 @@ Nenhuma tela está pronta sem desenho explícito dos 5 estados:
 
 | Dimensão | `apps/manager` (Workspace Clínico) | `apps/landing-page` / `apps/landingpage` |
 | :--- | :--- | :--- |
-| **Densidade** | Média/alta para velocidade operacional na recepção e consultório | Respirada, editorial, orientada a escaneabilidade e conversão |
+| **Densidade** | Confortável-compacta (`Inter`) para velocidade operacional na recepção e consultório | Respirada, editorial (`Plus Jakarta Sans` + `Inter`), orientada a escaneabilidade e conversão |
 | **Navegação** | `AdaptiveAppShell` (`NavigationRail` / `Drawer`), `Ctrl+K` / `Esc` | Header responsivo (menu compacto em `< 600px`), âncoras claras e CTA de assinatura |
 | **Localização visual** | `SessionBootstrap.localization` + atualização imediata pós-troca regional | Detecção do idioma do navegador + seletor manual de país/moeda (`GET /public/v1/localization/countries`) |
 | **Foco visual** | Clareza de dados clínicos, alertas de segurança e formulários sem fadiga | Proposta de valor, comparativo de planos/módulos e funil de pré-cadastro sem fricção |
