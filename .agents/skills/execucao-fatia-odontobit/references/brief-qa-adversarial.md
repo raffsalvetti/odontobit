@@ -50,7 +50,7 @@ Para confirmar que a suíte de testes **realmente detecta bugs** (e não passa p
 ### Passo 4 — Verificação Funcional / Exploratória Real
 Execute de forma independente a bateria completa da camada alterada:
 - Go (`services/api/`): `sqlc generate && sqlc vet`, `golangci-lint run`, `go test -race ./...`, `go run ./cmd/openapi-gen --check` (e `goose up/down/up` se houver novas migrations).
-- Flutter (`apps/manager/`): `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, `flutter test`.
+- Flutter (cada app alterado em `apps/*`, ex.: `apps/manager/`): `dart format --output=none --set-exit-if-changed .`, `flutter analyze --fatal-infos`, `flutter test` e `python3 .agents/skills/engenharia-flutter-odontobit/scripts/auditar_flutter.py --all --strict` (conforme guardrails de `engenharia-flutter-odontobit` e `design-frontend-odontobit`).
 - Docs: `python3 .agents/skills/especificacao-odontobit/scripts/validar_especificacao.py --strict`.
 - Se encontrar um cenário de borda real da fatia que quebra a implementação, documente os passos exatos de reprodução.
 

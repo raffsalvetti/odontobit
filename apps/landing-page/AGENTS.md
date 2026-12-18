@@ -11,6 +11,8 @@ Antes de criar páginas comerciais, fluxos de pré-cadastro ou Cloud Functions d
 - [ADR-0008 — Arquitetura Global-Ready e Módulos de Localização (`MOD-LOC-<ISO>`)](../../docs/adr/0008-arquitetura-global-ready-e-modulos-de-localizacao.md)
 - [Visão Geral e Arquitetura Modular](../../docs/especificacao-funcional/01-visao-geral-e-arquitetura-modular.md)
 - [Contratos de API REST (MVP)](../../docs/arquitetura/contratos-api-mvp.md)
+- [Skill de Engenharia Flutter (`apps/*`)](../../.agents/skills/engenharia-flutter-odontobit/SKILL.md) — arquitetura Dart 3, portabilidade, testes e `auditar_flutter.py` para toda interface Flutter neste app.
+- [Skill de Design Frontend (`apps/*`)](../../.agents/skills/design-frontend-odontobit/SKILL.md) — identidade visual, tokens Material 3, responsividade, acessibilidade e padrões visuais da landing page.
 
 ## 2. Fronteira de Responsabilidades (`ADR-0001`)
 
@@ -46,4 +48,4 @@ Antes de concluir qualquer alteração em Cloud Functions ou código da `apps/la
    - rejeição de webhook com assinatura criptográfica inválida ou ausente;
    - idempotência no reenvio do mesmo `event_id` (sem duplicar enfileiramento no Cloud Tasks);
    - geração correta de payload + `Idempotency-Key` para `POST /internal/v1/tenants/provision` e `PUT /internal/v1/tenants/{tenantId}/entitlements` (incluindo transição para `GRACE_PERIOD`, `READ_ONLY` e `SUSPENDED`).
-2. **Qualidade:** execute lint, build e testes automatizados configurados no projeto assim que o scaffolding inicial de `apps/landing-page/` for criado.
+2. **Qualidade:** execute lint, build e testes automatizados configurados no projeto assim que o scaffolding inicial de `apps/landing-page/` for criado. Quando houver código Flutter no diretório, execute também `dart format --output=none --set-exit-if-changed .`, `flutter analyze --fatal-infos`, `flutter test` e `python3 .agents/skills/engenharia-flutter-odontobit/scripts/auditar_flutter.py --all --strict` na raiz do repositório.

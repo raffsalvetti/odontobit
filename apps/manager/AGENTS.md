@@ -13,6 +13,8 @@ Antes de criar telas, providers ou integrações com a API, consulte:
 - [Guia e Template de Módulos de Localização (`MOD-LOC-<ISO>`)](../../docs/arquitetura/guia-modulos-localizacao.md)
 - [Contratos de API REST (MVP)](../../docs/arquitetura/contratos-api-mvp.md)
 - [Backlog MVP](../../docs/mvp/01-escopo-e-roadmap-mvp.md)
+- [Skill de Engenharia Flutter (`apps/*`)](../../.agents/skills/engenharia-flutter-odontobit/SKILL.md) — arquitetura Dart 3, Riverpod/GoRouter, testes, portabilidade Web → Desktop → Mobile e `auditar_flutter.py`.
+- [Skill de Design Frontend (`apps/*`)](../../.agents/skills/design-frontend-odontobit/SKILL.md) — identidade visual, tokens Material 3, catálogo de componentes, responsividade, acessibilidade e padrões visuais clínicos (odontograma, agenda, prontuário).
 
 ## 2. Alvo do MVP e Remodelagem do Protótipo Legado
 
@@ -71,4 +73,10 @@ Execute a partir de `apps/manager/` sempre que alterar código Dart:
 dart format --output=none --set-exit-if-changed .
 flutter analyze --fatal-infos
 flutter test
+```
+
+E a partir da raiz do monorepo, valide os guardrails estáticos de portabilidade, isolamento modular e tema:
+
+```bash
+python3 .agents/skills/engenharia-flutter-odontobit/scripts/auditar_flutter.py --app apps/manager --strict
 ```

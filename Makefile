@@ -92,5 +92,6 @@ skills-check: ## Valida todas as skills em .agents/skills/ e executa seus testes
 	python3 -B -m unittest discover -s .agents/skills/criador-skills-odontobit/tests -p "test_*.py" -v
 	python3 -B -m unittest discover -s .agents/skills/fatiamento-sprint-odontobit/tests -p "test_*.py" -v
 	python3 -B -m unittest discover -s .agents/skills/execucao-fatia-odontobit/tests -p "test_*.py" -v
+	python3 -B -m unittest discover -s .agents/skills/engenharia-flutter-odontobit/tests -p "test_*.py" -v
 
 verify: docs-check skills-check sqlc lint test openapi-check ## Executa bateria completa de verificação local (docs, skills e backend Go)

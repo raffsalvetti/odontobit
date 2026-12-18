@@ -10,7 +10,7 @@ Seu objetivo é criar **contratos públicos e testes automatizados confiáveis**
 
 ## Fontes de Verdade Obrigatórias (Leitura Sob Demanda)
 1. Leia integralmente `<CAMINHO_DA_FATIA>` (especialmente **Entra vs. Não entra**, `## 2`, `## 3` e `## 4 Gherkin`).
-2. Leia o `AGENTS.md` da stack tocada: `services/api/AGENTS.md` (Go/SQL) e/ou `apps/manager/AGENTS.md` (Flutter). *(O `AGENTS.md` raiz já está carregado nas regras globais.)*
+2. Leia o `AGENTS.md` da stack tocada: `services/api/AGENTS.md` (Go/SQL) e/ou o `AGENTS.md` do app alvo em `apps/*` (ex.: `apps/manager/AGENTS.md`, `apps/landing-page/AGENTS.md`). Se a fatia criar ou alterar testes de UI Flutter em `apps/*`, consulte também `.agents/skills/engenharia-flutter-odontobit/references/testes-ui-flutter.md`. *(O `AGENTS.md` raiz já está carregado nas regras globais.)*
 3. Consulte `docs/adr/0007-estrategia-testes-tdd-e-isolamento.md` e os documentos listados no cabeçalho da fatia **sob demanda** (apenas as seções, tabelas ou rotas tocadas pela fatia — evite ler documentos extensos inteiros quando o contrato exato já estiver detalhado na fatia).
 
 ## Regras de Execução (*Contract → Red*)
