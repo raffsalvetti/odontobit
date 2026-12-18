@@ -204,7 +204,7 @@ func (s *Service) ProvisionTenant(ctx context.Context, op OperatorContext, idemp
 		return ProvisionTenantResult{}, ErrIdempotencyKeyConflict
 	}
 
-	// 4. Etapa pós-commit: grava Custom Claims enxutos {"tid","uid"} no IdP, dispara convite (se aplicável) e promove DB_PROVISIONED -> COMPLETED.
+	// 4. Etapa pós-commit: grava Custom Claims enxutos {"tid","usr"} no IdP, dispara convite (se aplicável) e promove DB_PROVISIONED -> COMPLETED.
 	if err := s.finalizeProvisioning(ctx, key, state); err != nil {
 		return ProvisionTenantResult{}, err
 	}

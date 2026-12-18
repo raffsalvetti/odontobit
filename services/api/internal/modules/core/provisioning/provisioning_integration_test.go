@@ -456,7 +456,7 @@ func TestProvisioningInternalEndpointsIntegration(t *testing.T) {
 			t.Fatalf("dentist_profiles esperado=1 (is_dentist=true), obteve=%d err=%v", dentistCount, err)
 		}
 
-		// Verifica Custom Claims enxutos {"tid","uid"} (< 200 bytes) no fake IdP.
+		// Verifica Custom Claims enxutos {"tid","usr"} (< 200 bytes) no fake IdP.
 		claims, ok := fakeIDP.getClaims("fb_uid_br_001")
 		if !ok {
 			t.Fatal("fake IdP não recebeu Custom Claims para fb_uid_br_001")
@@ -473,7 +473,7 @@ func TestProvisioningInternalEndpointsIntegration(t *testing.T) {
 		}
 		var claimsMap map[string]any
 		if err := json.Unmarshal(claimsJSON, &claimsMap); err != nil || len(claimsMap) != 2 {
-			t.Fatalf("Custom Claims devem conter exclusivamente tid e uid, obteve: %s", string(claimsJSON))
+			t.Fatalf("Custom Claims devem conter exclusivamente tid e usr, obteve: %s", string(claimsJSON))
 		}
 
 		// Verifica provisioning_requests = COMPLETED e platform_admin_audit_logs = TENANT_PROVISION.

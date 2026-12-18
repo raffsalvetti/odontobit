@@ -14,16 +14,17 @@ var (
 )
 
 // CustomClaims representa os claims enxutos gravados no Identity Platform (< 200 bytes — ADR-0003).
+// Usa a chave "usr" (em vez de "uid", que é descartada como claim padrão pelo firebase-admin-go VerifyIDToken).
 type CustomClaims struct {
 	TenantID string `json:"tid"`
-	UserID   string `json:"uid"`
+	UserID   string `json:"usr"`
 }
 
 // ToMap converte os claims para o formato de mapa esperado pelo Firebase Admin SDK.
 func (c CustomClaims) ToMap() map[string]any {
 	return map[string]any{
 		"tid": c.TenantID,
-		"uid": c.UserID,
+		"usr": c.UserID,
 	}
 }
 

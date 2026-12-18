@@ -98,7 +98,7 @@ func (f *FirebaseAdminClient) EnsureUser(ctx context.Context, input EnsureUserIn
 	return toUserRecord(created), nil
 }
 
-// SetCustomClaims grava exclusivamente os Custom Claims enxutos {"tid","uid"} (< 200 bytes — ADR-0003).
+// SetCustomClaims grava exclusivamente os Custom Claims enxutos {"tid","usr"} (< 200 bytes — ADR-0003).
 func (f *FirebaseAdminClient) SetCustomClaims(ctx context.Context, firebaseUID string, claims CustomClaims) error {
 	if err := f.client.SetCustomUserClaims(ctx, strings.TrimSpace(firebaseUID), claims.ToMap()); err != nil {
 		return fmt.Errorf("idp: falha ao definir Custom Claims: %w", err)
@@ -155,7 +155,7 @@ func (f *FirebaseAdminClient) VerifyIDToken(ctx context.Context, rawIDToken stri
 	email := stringClaim(verified.Claims, "email")
 	emailVerified := boolClaim(verified.Claims, "email_verified")
 	tenantID := stringClaim(verified.Claims, "tid")
-	userID := stringClaim(verified.Claims, "uid")
+	userID := stringClaim(verified.Claims, "usr")
 	authTime := unixTimeClaim(verified.Claims, "auth_time")
 
 	return VerifiedIDToken{
