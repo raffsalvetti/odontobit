@@ -151,5 +151,15 @@
   "personalLocaleSectionDescription": "Personalize o idioma de exibição da sua interface sem alterar o pacote regional da clínica.",
   "personalLocaleInheritOption": "Herdar idioma da clínica",
   "personalLocaleUpdatedMessage": "Preferência pessoal de idioma atualizada.",
-  "localizationUpdatedMessage": "Configuração regional atualizada com sucesso."
+  "localizationUpdatedMessage": "Configuração regional atualizada com sucesso.",
+  "clinicProfileTitle": "Dados da Clínica e Identidade Visual",
+  "clinicProfileSaveButton": "Salvar alterações",
+  "clinicProfileUploadPrimaryLogoButton": "Enviar logomarca",
+  "clinicProfileUploadMonoLogoButton": "Enviar logomarca monocromática",
+  "clinicProfileInvalidLogoFileError": "Selecione uma imagem PNG ou JPEG de até 2 MiB.",
+  "clinicProfileSavedMessage": "Perfil institucional atualizado com sucesso.",
+  "clinicProfileLogoUpdatedMessage": "Logomarca atualizada com sucesso.",
+  "locGenericDocTaxId": "Identificador Fiscal",
+  "locGenericAddressPostalCode": "Código Postal",
+  "locGenericAddressState": "Estado / Província"
 }

@@ -15,4 +15,5 @@ abstract final class RoutePaths {
   static const String reports = '/relatorios';
   static const String legalExports = '/exports/legal';
   static const String localizationSettings = '/settings/localization';
+  static const String clinicProfileSettings = '/settings/clinic-profile';
 }

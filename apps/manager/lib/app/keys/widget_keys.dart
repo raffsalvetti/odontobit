@@ -158,4 +158,54 @@ abstract final class AppWidgetKeys {
 
   static Key personalLocaleOption(String? localeTag) =>
       Key('personal-locale-option-${localeTag ?? 'inherit'}');
+
+  // Configurações -> Dados da Clínica e Identidade Visual (US-02-01a)
+  static const Key clinicProfileScreen = Key('clinic-profile-screen');
+  static const Key clinicProfileEntityTypeSelector = Key(
+    'clinic-profile-entity-type-selector',
+  );
+  static const Key clinicProfileLegalNameField = Key(
+    'clinic-profile-legal-name-field',
+  );
+  static const Key clinicProfileTradeNameField = Key(
+    'clinic-profile-trade-name-field',
+  );
+  static const Key clinicProfileTaxIdField = Key('clinic-profile-tax-id-field');
+  static const Key clinicProfilePostalCodeField = Key(
+    'clinic-profile-postal-code-field',
+  );
+  static const Key clinicProfileSanitaryLicenseExpiresField = Key(
+    'clinic-profile-sanitary-license-expires-field',
+  );
+  static const Key clinicProfilePrimaryColorField = Key(
+    'clinic-profile-primary-color-field',
+  );
+  static const Key clinicProfileFooterTextField = Key(
+    'clinic-profile-footer-text-field',
+  );
+  static const Key clinicProfileTechnicalDirectorDropdown = Key(
+    'clinic-profile-technical-director-dropdown',
+  );
+  static const Key clinicProfileClinicalDocsWarning = Key(
+    'clinic-profile-clinical-docs-warning',
+  );
+  static const Key clinicProfileSaveButton = Key('clinic-profile-save-button');
+  static const Key clinicProfileUploadPrimaryLogoButton = Key(
+    'clinic-profile-upload-primary-logo-button',
+  );
+  static const Key clinicProfileUploadMonoLogoButton = Key(
+    'clinic-profile-upload-mono-logo-button',
+  );
+  static const Key clinicProfilePrimaryLogoPreview = Key(
+    'clinic-profile-primary-logo-preview',
+  );
+  static const Key clinicProfileMonoLogoPreview = Key(
+    'clinic-profile-mono-logo-preview',
+  );
+  static const Key clinicProfileFeedbackBanner = Key(
+    'clinic-profile-feedback-banner',
+  );
+
+  static Key clinicProfileExtraField(String key) =>
+      Key('clinic-profile-extra-field-$key');
 }

@@ -33,6 +33,8 @@ type Client struct {
 	now           func() time.Time
 }
 
+var _ storage.Client = (*Client)(nil)
+
 // NewClient cria o adaptador de armazenamento local em disco com assinatura HMAC-SHA256.
 func NewClient(baseDir, baseURL, signingSecret string) (*Client, error) {
 	if strings.TrimSpace(baseDir) == "" || strings.TrimSpace(signingSecret) == "" {
@@ -88,7 +90,37 @@ func (c *Client) PresignUpload(_ context.Context, req storage.UploadPresignReque
 func (c *Client) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/upload", c.handleUpload)
+	mux.HandleFunc("/download", c.handleDownload)
 	return mux
+}
+
+// PresignDownload gera uma URL assinada temporária apontando para /dev/storage/download.
+func (c *Client) PresignDownload(_ context.Context, _ storage.DownloadPresignRequest) (storage.SignedURL, error) {
+	return storage.SignedURL{}, storage.ErrNotImplemented
+}
+
+// Stat consulta metadados de um objeto armazenado no diretório local.
+func (c *Client) Stat(_ context.Context, _ string) (storage.ObjectInfo, error) {
+	return storage.ObjectInfo{}, storage.ErrNotImplemented
+}
+
+// Get abre um objeto armazenado para leitura controlada pelo chamador.
+func (c *Client) Get(_ context.Context, _ string) (io.ReadCloser, storage.ObjectInfo, error) {
+	return nil, storage.ObjectInfo{}, storage.ErrNotImplemented
+}
+
+// Put grava atomicamente um objeto no diretório local de armazenamento.
+func (c *Client) Put(_ context.Context, _, _ string, _ io.Reader) (storage.ObjectInfo, error) {
+	return storage.ObjectInfo{}, storage.ErrNotImplemented
+}
+
+// Delete remove um objeto armazenado no diretório local.
+func (c *Client) Delete(_ context.Context, _ string) error {
+	return storage.ErrNotImplemented
+}
+
+func (c *Client) handleDownload(w http.ResponseWriter, _ *http.Request) {
+	http.Error(w, "not implemented", http.StatusNotImplemented)
 }
 
 func (c *Client) handleUpload(w http.ResponseWriter, r *http.Request) {

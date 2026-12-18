@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/clinicloc"
+	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/clinicprofile"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/entitlements"
 	platformauth "github.com/raffsalvetti/odontobit/services/api/internal/platform/auth"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/idp"
@@ -210,6 +211,7 @@ type ServerOptions struct {
 	LegalService              platformauth.LegalService
 	InternalAuthAudit         platformauth.InternalAuthAuditService
 	ClinicLocalizationService clinicloc.ClinicLocalizationService
+	ClinicProfileService      clinicprofile.ClinicProfileService
 	ModulesService            entitlements.ModulesReader
 	AdminEntitlementsService  entitlements.AdminService
 	InternalTokenVerifier     InternalTokenVerifier
@@ -284,6 +286,7 @@ func NewServer(opts ServerOptions) *Server {
 	registerAuthRoutes(api, opts, logger)
 	registerLegalAcceptanceRoutes(api, opts, logger)
 	registerClinicLocalizationRoutes(api, opts, logger)
+	registerClinicProfileRoutes(api, opts, logger)
 	registerEntitlementsRoutes(api, opts, logger)
 	registerInternalAuthAuditRoutes(api, opts, logger)
 

@@ -748,6 +748,66 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Configuração regional atualizada com sucesso.'**
   String get localizationUpdatedMessage;
+
+  /// No description provided for @clinicProfileTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dados da Clínica e Identidade Visual'**
+  String get clinicProfileTitle;
+
+  /// No description provided for @clinicProfileSaveButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Salvar alterações'**
+  String get clinicProfileSaveButton;
+
+  /// No description provided for @clinicProfileUploadPrimaryLogoButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Enviar logomarca'**
+  String get clinicProfileUploadPrimaryLogoButton;
+
+  /// No description provided for @clinicProfileUploadMonoLogoButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Enviar logomarca monocromática'**
+  String get clinicProfileUploadMonoLogoButton;
+
+  /// No description provided for @clinicProfileInvalidLogoFileError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Selecione uma imagem PNG ou JPEG de até 2 MiB.'**
+  String get clinicProfileInvalidLogoFileError;
+
+  /// No description provided for @clinicProfileSavedMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Perfil institucional atualizado com sucesso.'**
+  String get clinicProfileSavedMessage;
+
+  /// No description provided for @clinicProfileLogoUpdatedMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Logomarca atualizada com sucesso.'**
+  String get clinicProfileLogoUpdatedMessage;
+
+  /// No description provided for @locGenericDocTaxId.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Identificador Fiscal'**
+  String get locGenericDocTaxId;
+
+  /// No description provided for @locGenericAddressPostalCode.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Código Postal'**
+  String get locGenericAddressPostalCode;
+
+  /// No description provided for @locGenericAddressState.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Estado / Província'**
+  String get locGenericAddressState;
 }
 
 class _AppLocalizationsDelegate

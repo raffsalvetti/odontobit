@@ -375,6 +375,40 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get localizationUpdatedMessage =>
       'Configuração regional atualizada com sucesso.';
+
+  @override
+  String get clinicProfileTitle => 'Dados da Clínica e Identidade Visual';
+
+  @override
+  String get clinicProfileSaveButton => 'Salvar alterações';
+
+  @override
+  String get clinicProfileUploadPrimaryLogoButton => 'Enviar logomarca';
+
+  @override
+  String get clinicProfileUploadMonoLogoButton =>
+      'Enviar logomarca monocromática';
+
+  @override
+  String get clinicProfileInvalidLogoFileError =>
+      'Selecione uma imagem PNG ou JPEG de até 2 MiB.';
+
+  @override
+  String get clinicProfileSavedMessage =>
+      'Perfil institucional atualizado com sucesso.';
+
+  @override
+  String get clinicProfileLogoUpdatedMessage =>
+      'Logomarca atualizada com sucesso.';
+
+  @override
+  String get locGenericDocTaxId => 'Identificador Fiscal';
+
+  @override
+  String get locGenericAddressPostalCode => 'Código Postal';
+
+  @override
+  String get locGenericAddressState => 'Estado / Província';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -748,4 +782,38 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get localizationUpdatedMessage =>
       'Configuração regional atualizada com sucesso.';
+
+  @override
+  String get clinicProfileTitle => 'Dados da Clínica e Identidade Visual';
+
+  @override
+  String get clinicProfileSaveButton => 'Salvar alterações';
+
+  @override
+  String get clinicProfileUploadPrimaryLogoButton => 'Enviar logomarca';
+
+  @override
+  String get clinicProfileUploadMonoLogoButton =>
+      'Enviar logomarca monocromática';
+
+  @override
+  String get clinicProfileInvalidLogoFileError =>
+      'Selecione uma imagem PNG ou JPEG de até 2 MiB.';
+
+  @override
+  String get clinicProfileSavedMessage =>
+      'Perfil institucional atualizado com sucesso.';
+
+  @override
+  String get clinicProfileLogoUpdatedMessage =>
+      'Logomarca atualizada com sucesso.';
+
+  @override
+  String get locGenericDocTaxId => 'Identificador Fiscal';
+
+  @override
+  String get locGenericAddressPostalCode => 'Código Postal';
+
+  @override
+  String get locGenericAddressState => 'Estado / Província';
 }

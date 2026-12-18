@@ -1,6 +1,7 @@
 /// Códigos canônicos de permissões RBAC avaliados pela interface (`ADR-0003`, `contratos-api-mvp.md`).
 abstract final class PermissionCodes {
   static const String clinicView = 'core:clinic:view';
+  static const String clinicEdit = 'core:clinic:edit';
   static const String clinicConfigure = 'core:clinic:configure';
   static const String patientsView = 'patients:records:view';
   static const String patientsCreate = 'patients:records:create';
