@@ -56,6 +56,9 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
       ClinicProfileDtoEntityType.organization;
   String? _selectedTechnicalDirectorId;
   String? _syncedSignature;
+  String? _syncedUnitId;
+  int? _syncedVersion;
+  String _initialTaxIdText = '';
 
   @override
   void initState() {
@@ -102,7 +105,8 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
     return _extraTextControllers.putIfAbsent(key, TextEditingController.new);
   }
 
-  void _syncFromProfileIfChanged(ClinicProfileDto? profile) {
+  void _syncFromProfileIfChanged(ClinicProfileUiState uiState) {
+    final profile = uiState.profile;
     if (profile == null) {
       return;
     }
@@ -112,14 +116,28 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
     if (_syncedSignature == signature) {
       return;
     }
+
+    // Após upload de logomarca, apenas version e URLs de branding mudam; preserva edições locais não salvas.
+    if (uiState.feedbackKind == ClinicProfileFeedbackKind.logoUpdated &&
+        _syncedUnitId == profile.unitId &&
+        _syncedVersion != null) {
+      _syncedSignature = signature;
+      _syncedVersion = profile.version;
+      return;
+    }
+
     _syncedSignature = signature;
+    _syncedUnitId = profile.unitId;
+    _syncedVersion = profile.version;
 
     _entityType = profile.entityType;
     _selectedTechnicalDirectorId = profile.technicalDirectorUserId;
     _legalNameController.text = profile.legalName;
     _tradeNameController.text = profile.tradeName;
-    _taxIdController.text =
-        profile.taxIdFormatted ?? profile.taxIdNormalized ?? '';
+    final initialTaxId =
+        (profile.taxIdFormatted ?? profile.taxIdNormalized ?? '').trim();
+    _initialTaxIdText = initialTaxId;
+    _taxIdController.text = initialTaxId;
     _healthFacilityRegController.text = profile.healthFacilityReg ?? '';
     _sanitaryLicenseNumController.text = profile.sanitaryLicenseNum ?? '';
     _sanitaryLicenseExpiresController.text =
@@ -170,7 +188,7 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
         !uiState.isSaving &&
         !uiState.isUploadingLogo;
 
-    _syncFromProfileIfChanged(uiState.profile);
+    _syncFromProfileIfChanged(uiState);
 
     final entityTypeApi = _entityType == ClinicProfileDtoEntityType.individual
         ? 'INDIVIDUAL'
@@ -945,13 +963,26 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
   }
 
   Future<void> _saveProfile(ClinicTaxIdTypeSpec? taxIdSpec) async {
+    final currentProfile = ref
+        .read(clinicProfileControllerProvider)
+        .valueOrNull
+        ?.profile;
     final metadata = ref.read(localizationProvider);
     final entityTypeApi = _entityType == ClinicProfileDtoEntityType.individual
         ? 'INDIVIDUAL'
         : 'ORGANIZATION';
     final visibleExtra = _resolveVisibleExtraFields(metadata, entityTypeApi);
+    final visibleKeys = visibleExtra.map((spec) => spec.key).toSet();
 
+    // RN-LOC-004: preserva chaves legadas não expostas pelo CountryPack atual quando entity_type não mudou.
     final countryMeta = <String, dynamic>{};
+    if (currentProfile != null && _entityType == currentProfile.entityType) {
+      for (final entry in currentProfile.countryMetadata.entries) {
+        if (!visibleKeys.contains(entry.key) && entry.value != null) {
+          countryMeta[entry.key] = entry.value;
+        }
+      }
+    }
     for (final spec in visibleExtra) {
       if (spec.type.toLowerCase() == 'enum') {
         final v = _extraEnumValues[spec.key]?.trim();
@@ -967,6 +998,14 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
     }
 
     final rawTaxId = _taxIdController.text.trim();
+    final taxIdUnchanged =
+        currentProfile != null &&
+        _entityType == currentProfile.entityType &&
+        rawTaxId == _initialTaxIdText;
+    final String? effectiveTaxIdType = rawTaxId.isEmpty
+        ? null
+        : (taxIdUnchanged ? currentProfile.taxIdType : taxIdSpec?.code);
+
     final body = UpdateClinicProfileHttpInputBody(
       address: Address(
         city: _nullableTrim(_cityController.text),
@@ -981,6 +1020,7 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
       contacts: ClinicContacts(
         email: _nullableTrim(_emailController.text),
         phone: _nullableTrim(_phoneController.text),
+        socialLinks: currentProfile?.contacts.socialLinks,
         website: _nullableTrim(_websiteController.text),
         whatsapp: _nullableTrim(_whatsappController.text),
       ),
@@ -997,7 +1037,7 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
       ),
       sanitaryLicenseNum: _nullableTrim(_sanitaryLicenseNumController.text),
       taxId: rawTaxId.isEmpty ? null : rawTaxId,
-      taxIdType: rawTaxId.isEmpty ? null : taxIdSpec?.code,
+      taxIdType: effectiveTaxIdType,
       technicalDirectorUserId: _selectedTechnicalDirectorId,
       tradeName: _tradeNameController.text.trim(),
     );

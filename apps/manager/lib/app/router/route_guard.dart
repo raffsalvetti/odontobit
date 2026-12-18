@@ -72,6 +72,7 @@ const Map<String, RouteMetadata> appRouteMetadata = <String, RouteMetadata>{
   RoutePaths.clinicProfileSettings: RouteMetadata(
     path: RoutePaths.clinicProfileSettings,
     requiredModule: ModuleCodes.core,
+    requiredPermission: PermissionCodes.clinicView,
   ),
 };
 
