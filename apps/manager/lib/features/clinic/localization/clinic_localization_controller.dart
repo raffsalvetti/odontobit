@@ -53,12 +53,29 @@ class ClinicLocalizationController
     extends AsyncNotifier<ClinicLocalizationUiState> {
   @override
   FutureOr<ClinicLocalizationUiState> build() async {
-    final session = ref.read(sessionBootstrapProvider).valueOrNull;
-    final permissions = session?.permissions ?? const <String>{};
-    if (!hasRbacPermission(permissions, PermissionCodes.clinicView)) {
+    final scope = ref.watch(
+      sessionBootstrapProvider.select((asyncState) {
+        final session = asyncState.valueOrNull;
+        final bootstrap = session?.bootstrap;
+        final permissions = session?.permissions ?? const <String>{};
+        return (
+          isAuthenticated: session?.isAuthenticated ?? false,
+          tenantId: bootstrap?.tenantId,
+          userId: bootstrap?.user.id,
+          activeUnitId: session?.activeUnitId,
+          hasClinicView: hasRbacPermission(
+            permissions,
+            PermissionCodes.clinicView,
+          ),
+        );
+      }),
+    );
+
+    if (!scope.isAuthenticated || !scope.hasClinicView) {
       return const ClinicLocalizationUiState();
     }
 
+    final session = ref.read(sessionBootstrapProvider).valueOrNull;
     try {
       final dto = await _fetchClinicLocalization(session);
       return ClinicLocalizationUiState(data: dto);
@@ -130,7 +147,12 @@ class ClinicLocalizationController
           );
 
       state = AsyncData(ClinicLocalizationUiState(data: updatedDto));
-      await ref.read(sessionBootstrapProvider.notifier).refreshSession();
+      try {
+        await ref.read(sessionBootstrapProvider.notifier).refreshSession();
+      } on Exception {
+        // Falha transitória ao recarregar /auth/me não deve regredir `state`
+        // (que já reflete `updatedDto` persistido pelo PUT 200).
+      }
       return true;
     } on Exception catch (error) {
       final apiError = unwrapApiException(error);

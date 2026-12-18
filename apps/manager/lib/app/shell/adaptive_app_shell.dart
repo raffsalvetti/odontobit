@@ -218,7 +218,7 @@ class AdaptiveAppShell extends ConsumerWidget {
                       onSelected: (action) {
                         switch (action) {
                           case _UserAvatarMenuAction.systemInfo:
-                            unawaited(_showSystemInfoDialog(context, ref));
+                            unawaited(_showSystemInfoDialog(context));
                           case _UserAvatarMenuAction.localization:
                             context.go(RoutePaths.localizationSettings);
                           case _UserAvatarMenuAction.logout:
@@ -411,15 +411,7 @@ String _extractUserInitials(String displayName) {
       .toUpperCase();
 }
 
-Future<void> _showSystemInfoDialog(BuildContext context, WidgetRef ref) {
-  final dataRegion = ref.exists(clinicLocalizationControllerProvider)
-      ? ref
-            .read(clinicLocalizationControllerProvider)
-            .valueOrNull
-            ?.data
-            ?.dataRegion
-      : null;
-
+Future<void> _showSystemInfoDialog(BuildContext context) {
   return showDialog<void>(
     context: context,
     builder: (dialogContext) {
@@ -429,6 +421,19 @@ Future<void> _showSystemInfoDialog(BuildContext context, WidgetRef ref) {
           final session = dialogRef.watch(sessionBootstrapProvider).valueOrNull;
           final localization = dialogRef.watch(localizationProvider);
           final bootstrap = session?.bootstrap;
+          final hasClinicView = hasRbacPermission(
+            session?.permissions ?? const <String>{},
+            PermissionCodes.clinicView,
+          );
+          final dataRegion =
+              hasClinicView &&
+                  dialogRef.exists(clinicLocalizationControllerProvider)
+              ? dialogRef
+                    .watch(clinicLocalizationControllerProvider)
+                    .valueOrNull
+                    ?.data
+                    ?.dataRegion
+              : null;
 
           final countryCode = bootstrap?.countryCode ?? '-';
           final currencyCode = bootstrap?.currencyCode ?? '-';

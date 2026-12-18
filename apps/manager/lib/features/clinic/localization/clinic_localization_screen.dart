@@ -6,6 +6,7 @@ import 'package:odontobit/app/keys/widget_keys.dart';
 import 'package:odontobit/app/theme/app_semantic_colors.dart';
 import 'package:odontobit/app/theme/app_tokens.dart';
 import 'package:odontobit/core/auth/permission_codes.dart';
+import 'package:odontobit/core/localization/supported_ui_locales.dart';
 import 'package:odontobit/core/session/session_bootstrap_provider.dart';
 import 'package:odontobit/core/session/session_state.dart';
 import 'package:odontobit/features/clinic/localization/clinic_localization_controller.dart';
@@ -544,9 +545,7 @@ class _ClinicLocalizationScreenState
     final ordered = <String>{
       ...?metadata?.supportedLocales,
       for (final pkg in availablePackages) ...pkg.supportedLocales,
-      'pt-BR',
-      'en-US',
-      'es-BO',
+      ...availableUiLocaleTags,
       if (currentPreferredLocale != null &&
           currentPreferredLocale.trim().isNotEmpty)
         currentPreferredLocale.trim(),

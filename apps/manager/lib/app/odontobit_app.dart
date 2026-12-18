@@ -76,7 +76,10 @@ Locale resolveUiLocaleWithFallback(
 ) {
   final list = supportedLocales.toList(growable: false);
   if (list.isEmpty) {
-    return const Locale('pt', 'BR');
+    return AppLocalizations.supportedLocales.firstWhere(
+      (supported) => supported.countryCode?.isNotEmpty ?? false,
+      orElse: () => AppLocalizations.supportedLocales.first,
+    );
   }
 
   if (locale != null) {
