@@ -254,6 +254,127 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get errorPermissionDenied =>
       'Você não tem permissão para realizar esta ação.';
+
+  @override
+  String get userMenuTooltip => 'Menu da conta';
+
+  @override
+  String get userMenuSystemInfo => 'Informações do Sistema';
+
+  @override
+  String get userMenuLocalizationSettings => 'Localização e Idioma';
+
+  @override
+  String get systemInfoTitle => 'Informações do Sistema';
+
+  @override
+  String get systemInfoCountryLabel => 'País / Região';
+
+  @override
+  String get systemInfoCurrencyLabel => 'Moeda';
+
+  @override
+  String get systemInfoTimezoneLabel => 'Fuso horário';
+
+  @override
+  String get systemInfoDataRegionLabel => 'Região de dados';
+
+  @override
+  String get systemInfoActivePackLabel => 'Pacote de localização ativo';
+
+  @override
+  String get closeButton => 'Fechar';
+
+  @override
+  String get localizationSettingsTitle => 'Localização e Idioma';
+
+  @override
+  String get localizationRegionalSectionTitle =>
+      'Configuração regional da clínica';
+
+  @override
+  String get localizationCountryCodeLabel => 'Código do país (ISO 3166-1)';
+
+  @override
+  String get localizationLocaleLabel => 'Idioma regional padrão (BCP 47)';
+
+  @override
+  String get localizationCurrencyCodeLabel => 'Moeda (ISO 4217)';
+
+  @override
+  String get localizationTimezoneLabel => 'Fuso horário (IANA)';
+
+  @override
+  String get localizationDataRegionLabel => 'Região de residência de dados';
+
+  @override
+  String get localizationActivePackLabel => 'Pacote ativo';
+
+  @override
+  String get localizationAvailablePackagesLabel =>
+      'Pacotes disponíveis (inclusos no plano)';
+
+  @override
+  String get localizationSaveButton => 'Salvar localização';
+
+  @override
+  String get localizationReadOnlyNotice =>
+      'Visualização somente leitura. Apenas administradores podem alterar a configuração regional da clínica.';
+
+  @override
+  String get localizationImpactDialogTitle => 'Confirmar alteração regional';
+
+  @override
+  String get localizationImpactValidationWarning =>
+      'Regras de validação, documentos e máscaras passarão a seguir o novo pacote regional.';
+
+  @override
+  String get localizationImpactCurrencyWarning =>
+      'A nova moeda será aplicada apenas a novos lançamentos financeiros.';
+
+  @override
+  String get localizationImpactHistoryWarning =>
+      'Todo o histórico clínico, fiscal e documentos anteriores serão preservados integralmente.';
+
+  @override
+  String get localizationImpactDataRegionWarning =>
+      'A região de residência de dados da clínica permanecerá inalterada.';
+
+  @override
+  String get localizationImpactConfirmButton => 'Confirmar alteração';
+
+  @override
+  String get localizationImpactCancelButton => 'Cancelar';
+
+  @override
+  String get localizationReloadButton => 'Recarregar dados atualizados';
+
+  @override
+  String get localizationMetadataDocumentsLabel => 'Documentos aceitos';
+
+  @override
+  String get localizationMetadataLicenseLabel => 'Conselho profissional';
+
+  @override
+  String get localizationMetadataPaymentsLabel => 'Meios de pagamento';
+
+  @override
+  String get personalLocaleSectionTitle => 'Meu Idioma da Interface';
+
+  @override
+  String get personalLocaleSectionDescription =>
+      'Personalize o idioma de exibição da sua interface sem alterar o pacote regional da clínica.';
+
+  @override
+  String get personalLocaleInheritOption => 'Herdar idioma da clínica';
+
+  @override
+  String get personalLocaleUpdatedMessage =>
+      'Preferência pessoal de idioma atualizada.';
+
+  @override
+  String get localizationUpdatedMessage =>
+      'Configuração regional atualizada com sucesso.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -506,4 +627,125 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get errorPermissionDenied =>
       'Você não tem permissão para realizar esta ação.';
+
+  @override
+  String get userMenuTooltip => 'Menu da conta';
+
+  @override
+  String get userMenuSystemInfo => 'Informações do Sistema';
+
+  @override
+  String get userMenuLocalizationSettings => 'Localização e Idioma';
+
+  @override
+  String get systemInfoTitle => 'Informações do Sistema';
+
+  @override
+  String get systemInfoCountryLabel => 'País / Região';
+
+  @override
+  String get systemInfoCurrencyLabel => 'Moeda';
+
+  @override
+  String get systemInfoTimezoneLabel => 'Fuso horário';
+
+  @override
+  String get systemInfoDataRegionLabel => 'Região de dados';
+
+  @override
+  String get systemInfoActivePackLabel => 'Pacote de localização ativo';
+
+  @override
+  String get closeButton => 'Fechar';
+
+  @override
+  String get localizationSettingsTitle => 'Localização e Idioma';
+
+  @override
+  String get localizationRegionalSectionTitle =>
+      'Configuração regional da clínica';
+
+  @override
+  String get localizationCountryCodeLabel => 'Código do país (ISO 3166-1)';
+
+  @override
+  String get localizationLocaleLabel => 'Idioma regional padrão (BCP 47)';
+
+  @override
+  String get localizationCurrencyCodeLabel => 'Moeda (ISO 4217)';
+
+  @override
+  String get localizationTimezoneLabel => 'Fuso horário (IANA)';
+
+  @override
+  String get localizationDataRegionLabel => 'Região de residência de dados';
+
+  @override
+  String get localizationActivePackLabel => 'Pacote ativo';
+
+  @override
+  String get localizationAvailablePackagesLabel =>
+      'Pacotes disponíveis (inclusos no plano)';
+
+  @override
+  String get localizationSaveButton => 'Salvar localização';
+
+  @override
+  String get localizationReadOnlyNotice =>
+      'Visualização somente leitura. Apenas administradores podem alterar a configuração regional da clínica.';
+
+  @override
+  String get localizationImpactDialogTitle => 'Confirmar alteração regional';
+
+  @override
+  String get localizationImpactValidationWarning =>
+      'Regras de validação, documentos e máscaras passarão a seguir o novo pacote regional.';
+
+  @override
+  String get localizationImpactCurrencyWarning =>
+      'A nova moeda será aplicada apenas a novos lançamentos financeiros.';
+
+  @override
+  String get localizationImpactHistoryWarning =>
+      'Todo o histórico clínico, fiscal e documentos anteriores serão preservados integralmente.';
+
+  @override
+  String get localizationImpactDataRegionWarning =>
+      'A região de residência de dados da clínica permanecerá inalterada.';
+
+  @override
+  String get localizationImpactConfirmButton => 'Confirmar alteração';
+
+  @override
+  String get localizationImpactCancelButton => 'Cancelar';
+
+  @override
+  String get localizationReloadButton => 'Recarregar dados atualizados';
+
+  @override
+  String get localizationMetadataDocumentsLabel => 'Documentos aceitos';
+
+  @override
+  String get localizationMetadataLicenseLabel => 'Conselho profissional';
+
+  @override
+  String get localizationMetadataPaymentsLabel => 'Meios de pagamento';
+
+  @override
+  String get personalLocaleSectionTitle => 'Meu Idioma da Interface';
+
+  @override
+  String get personalLocaleSectionDescription =>
+      'Personalize o idioma de exibição da sua interface sem alterar o pacote regional da clínica.';
+
+  @override
+  String get personalLocaleInheritOption => 'Herdar idioma da clínica';
+
+  @override
+  String get personalLocaleUpdatedMessage =>
+      'Preferência pessoal de idioma atualizada.';
+
+  @override
+  String get localizationUpdatedMessage =>
+      'Configuração regional atualizada com sucesso.';
 }

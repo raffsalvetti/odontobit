@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
 import '../models/session_bootstrap.dart';
+import '../models/update_auth_me_http_input_body.dart';
 import '../models/update_password_http_input_body.dart';
 
 part 'auth_client.g.dart';
@@ -23,6 +24,20 @@ abstract class AuthClient {
   /// [xUnitId] - UUID opcional da unidade de atendimento selecionada.
   @GET('/api/v1/auth/me')
   Future<SessionBootstrap> getAuthMe({
+    @Header('X-Session-Id') String? xSessionId,
+    @Header('X-Unit-Id') String? xUnitId,
+  });
+
+  /// Atualiza a preferência pessoal de idioma da interface do usuário autenticado.
+  ///
+  /// Permite a qualquer usuário autenticado atualizar users.preferred_locale (tag BCP 47 válida ou null para herdar da clínica/unidade) sem alterar o CountryPack da clínica nem outros usuários, retornando o SessionBootstrap atualizado.
+  ///
+  /// [xSessionId] - UUID da sessão ativa em user_sessions.
+  ///
+  /// [xUnitId] - UUID opcional da unidade de atendimento selecionada.
+  @PATCH('/api/v1/auth/me')
+  Future<SessionBootstrap> updateAuthMe({
+    @Body() required UpdateAuthMeHttpInputBody body,
     @Header('X-Session-Id') String? xSessionId,
     @Header('X-Unit-Id') String? xUnitId,
   });

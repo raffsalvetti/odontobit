@@ -39,6 +39,7 @@ type Service struct {
 
 var (
 	_ platformauth.AuthService              = (*Service)(nil)
+	_ platformauth.UserPreferencesService   = (*Service)(nil)
 	_ platformauth.LegalService             = (*Service)(nil)
 	_ platformauth.InternalAuthAuditService = (*Service)(nil)
 )
@@ -653,6 +654,11 @@ func (s *Service) buildSessionBootstrap(access platformauth.AccessContext) platf
 			InactivityTimeoutMin: access.InactivityTimeoutMin,
 		},
 	}
+}
+
+// UpdatePreferredLocale atualiza users.preferred_locale (ou restaura herança com nil) e retorna SessionBootstrap atualizado.
+func (s *Service) UpdatePreferredLocale(_ context.Context, _ platformauth.AccessContext, _ *string) (platformauth.SessionBootstrap, error) {
+	return platformauth.SessionBootstrap{}, platformauth.ErrNotImplemented
 }
 
 func nullableString(val string) *string {

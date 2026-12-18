@@ -282,7 +282,7 @@ void main() {
   );
 
   testWidgets(
-    'CA-22 — Shell externaliza 100% dos textos via l10n (.arb) e aplica contexto regional do DTO localization sem hardcode de país',
+    'CA-22 — Menu do avatar do usuário na AppBar concentra "Informações do Sistema" com região, moeda e pacote ativo sem faixa fixa abaixo da AppBar',
     (tester) async {
       final boliviaGenericBootstrap = buildSessionBootstrap(
         countryCode: 'BO',
@@ -292,10 +292,15 @@ void main() {
         localizationModuleCode: '',
         clinicName: 'Clínica Andina',
       );
+      final brazilBootstrap = buildSessionBootstrap(
+        clinicName: 'Clínica Andina',
+      );
 
-      await pumpTestOdontoBitApp(
+      final authClient = MockAuthClient();
+      final harness = await pumpTestOdontoBitApp(
         tester,
         initialAuthenticatedBootstrap: boliviaGenericBootstrap,
+        authClient: authClient,
       );
 
       final l10n = AppLocalizations.of(
@@ -306,21 +311,54 @@ void main() {
       expect(find.text(l10n.dashboardTitle), findsOneWidget);
       expect(find.text(l10n.navPatients), findsWidgets);
 
-      // Cabeçalho regional reflete BOB e GENERIC
-      final regionalHeader = find.byKey(
-        AppWidgetKeys.shellRegionalContextHeader,
+      // Nenhuma faixa horizontal fixa de contexto regional abaixo da AppBar
+      expect(
+        find.byKey(AppWidgetKeys.shellRegionalContextHeader),
+        findsNothing,
       );
-      expect(regionalHeader, findsOneWidget);
+
+      // Abre o menu do avatar do usuário na AppBar -> "Informações do Sistema"
+      expect(find.byKey(AppWidgetKeys.shellUserAvatarButton), findsOneWidget);
+      await tester.tap(find.byKey(AppWidgetKeys.shellUserAvatarButton));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(AppWidgetKeys.shellMenuSystemInfoItem), findsOneWidget);
+      expect(
+        find.byKey(AppWidgetKeys.shellMenuLocalizationItem),
+        findsOneWidget,
+      );
+      expect(find.byKey(AppWidgetKeys.shellLogoutButton), findsOneWidget);
+
+      await tester.tap(find.byKey(AppWidgetKeys.shellMenuSystemInfoItem));
+      await tester.pumpAndSettle();
+
+      // Painel "Informações do Sistema" reflete dinamicamente BO, BOB, America/La_Paz e GENERIC
+      final systemInfoDialog = find.byKey(AppWidgetKeys.shellSystemInfoDialog);
+      expect(systemInfoDialog, findsOneWidget);
       expect(
         find.descendant(
-          of: regionalHeader,
+          of: systemInfoDialog,
+          matching: find.textContaining('BO'),
+        ),
+        findsWidgets,
+      );
+      expect(
+        find.descendant(
+          of: systemInfoDialog,
           matching: find.textContaining('BOB'),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
-          of: regionalHeader,
+          of: systemInfoDialog,
+          matching: find.textContaining('America/La_Paz'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: systemInfoDialog,
           matching: find.textContaining(l10n.genericPackLabel),
         ),
         findsOneWidget,
@@ -341,6 +379,41 @@ void main() {
           );
         }
       }
+
+      // Fecha painel, simula atualização reativa do bootstrap para BR e reabre confirmando reatividade
+      await tester.tap(find.text(l10n.closeButton));
+      await tester.pumpAndSettle();
+
+      when(
+        () => authClient.getAuthMe(
+          xSessionId: any(named: 'xSessionId'),
+          xUnitId: any(named: 'xUnitId'),
+        ),
+      ).thenAnswer((_) async => brazilBootstrap);
+      await harness.container
+          .read(sessionBootstrapProvider.notifier)
+          .refreshSession();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(AppWidgetKeys.shellUserAvatarButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AppWidgetKeys.shellMenuSystemInfoItem));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(AppWidgetKeys.shellSystemInfoDialog),
+          matching: find.textContaining('MOD-LOC-BR'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(AppWidgetKeys.shellSystemInfoDialog),
+          matching: find.textContaining('BRL'),
+        ),
+        findsOneWidget,
+      );
     },
   );
 }

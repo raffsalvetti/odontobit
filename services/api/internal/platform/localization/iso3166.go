@@ -39,7 +39,12 @@ var iso3166Alpha2 = map[string]struct{}{
 	"ZW": {},
 }
 
-func isValidISO3166Alpha2(code string) bool {
+// IsValidISO3166Alpha2 verifica se o código informado pertence à norma oficial ISO 3166-1 alpha-2.
+func IsValidISO3166Alpha2(code string) bool {
 	_, ok := iso3166Alpha2[strings.ToUpper(strings.TrimSpace(code))]
 	return ok
+}
+
+func isValidISO3166Alpha2(code string) bool {
+	return IsValidISO3166Alpha2(code)
 }

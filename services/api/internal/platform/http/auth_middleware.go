@@ -408,7 +408,7 @@ func mapAuthError(ctx context.Context, err error) *ProblemDetail {
 
 	var valErr *platformauth.ValidationError
 	if errors.As(err, &valErr) {
-		return NewProblem(
+		problem := NewProblem(
 			http.StatusUnprocessableEntity,
 			"VALIDATION_ERROR",
 			"validation-error",
@@ -419,6 +419,8 @@ func mapAuthError(ctx context.Context, err error) *ProblemDetail {
 				Message:  valErr.Message,
 			},
 		)
+		problem.Field = valErr.Field
+		return problem
 	}
 
 	var modErr *platformauth.ModuleDisabledError

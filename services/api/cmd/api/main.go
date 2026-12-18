@@ -14,6 +14,7 @@ import (
 	"time"
 
 	coreauth "github.com/raffsalvetti/odontobit/services/api/internal/modules/core/auth"
+	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/clinicloc"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/entitlements"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/provisioning"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/loc/br"
@@ -143,24 +144,31 @@ func run(logger *slog.Logger) error {
 		LocalizationRegistry: locRegistry,
 		Logger:               logger,
 	})
+	clinicLocService := clinicloc.NewService(clinicloc.ServiceDeps{
+		AppPool:              pool,
+		LocalizationRegistry: locRegistry,
+		Logger:               logger,
+	})
 
 	srv := platformhttp.NewServer(platformhttp.ServerOptions{
-		AppEnv:                   cfg.AppEnv,
-		Logger:                   logger,
-		Pinger:                   pool,
-		CORSAllowedOrigins:       cfg.CORSAllowedOrigins,
-		DevStorageHandler:        devStorageHandler,
-		LocalizationRegistry:     locRegistry,
-		RateLimiter:              rateLimiter,
-		IDPVerifier:              idpClient,
-		AccessContextStore:       accessStore,
-		AuthService:              authService,
-		LegalService:             authService,
-		InternalAuthAudit:        authService,
-		ModulesService:           entitlementsService,
-		AdminEntitlementsService: entitlementsService,
-		InternalTokenVerifier:    internalVerifier,
-		LegalDocuments:           legalDocs,
+		AppEnv:                    cfg.AppEnv,
+		Logger:                    logger,
+		Pinger:                    pool,
+		CORSAllowedOrigins:        cfg.CORSAllowedOrigins,
+		DevStorageHandler:         devStorageHandler,
+		LocalizationRegistry:      locRegistry,
+		RateLimiter:               rateLimiter,
+		IDPVerifier:               idpClient,
+		AccessContextStore:        accessStore,
+		AuthService:               authService,
+		UserPreferencesService:    authService,
+		LegalService:              authService,
+		InternalAuthAudit:         authService,
+		ClinicLocalizationService: clinicLocService,
+		ModulesService:            entitlementsService,
+		AdminEntitlementsService:  entitlementsService,
+		InternalTokenVerifier:     internalVerifier,
+		LegalDocuments:            legalDocs,
 	})
 
 	provisioning.RegisterInternalRoutes(

@@ -333,6 +333,11 @@ type AuthService interface {
 	UpdatePassword(ctx context.Context, access AccessContext, newPassword string) error
 }
 
+// UserPreferencesService define os casos de uso self-service de preferências do usuário autenticado (PATCH /api/v1/auth/me).
+type UserPreferencesService interface {
+	UpdatePreferredLocale(ctx context.Context, access AccessContext, preferredLocale *string) (SessionBootstrap, error)
+}
+
 // LegalService define os casos de uso de consulta e aceite append-only de Termos de Uso e DPA.
 type LegalService interface {
 	GetLegalAcceptances(ctx context.Context, access AccessContext) (LegalAcceptancesView, error)

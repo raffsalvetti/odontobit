@@ -65,6 +65,10 @@ const Map<String, RouteMetadata> appRouteMetadata = <String, RouteMetadata>{
     requiredModule: ModuleCodes.core,
     allowDuringLegalAcceptanceInReadOnly: true,
   ),
+  RoutePaths.localizationSettings: RouteMetadata(
+    path: RoutePaths.localizationSettings,
+    requiredModule: ModuleCodes.core,
+  ),
 };
 
 /// Entrada pura para avaliação determinística do resolvedor de redirecionamento do `GoRouter` (`CA-04`).

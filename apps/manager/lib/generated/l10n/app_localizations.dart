@@ -526,6 +526,228 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Você não tem permissão para realizar esta ação.'**
   String get errorPermissionDenied;
+
+  /// No description provided for @userMenuTooltip.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Menu da conta'**
+  String get userMenuTooltip;
+
+  /// No description provided for @userMenuSystemInfo.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informações do Sistema'**
+  String get userMenuSystemInfo;
+
+  /// No description provided for @userMenuLocalizationSettings.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Localização e Idioma'**
+  String get userMenuLocalizationSettings;
+
+  /// No description provided for @systemInfoTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informações do Sistema'**
+  String get systemInfoTitle;
+
+  /// No description provided for @systemInfoCountryLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'País / Região'**
+  String get systemInfoCountryLabel;
+
+  /// No description provided for @systemInfoCurrencyLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Moeda'**
+  String get systemInfoCurrencyLabel;
+
+  /// No description provided for @systemInfoTimezoneLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Fuso horário'**
+  String get systemInfoTimezoneLabel;
+
+  /// No description provided for @systemInfoDataRegionLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Região de dados'**
+  String get systemInfoDataRegionLabel;
+
+  /// No description provided for @systemInfoActivePackLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pacote de localização ativo'**
+  String get systemInfoActivePackLabel;
+
+  /// No description provided for @closeButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Fechar'**
+  String get closeButton;
+
+  /// No description provided for @localizationSettingsTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Localização e Idioma'**
+  String get localizationSettingsTitle;
+
+  /// No description provided for @localizationRegionalSectionTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Configuração regional da clínica'**
+  String get localizationRegionalSectionTitle;
+
+  /// No description provided for @localizationCountryCodeLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Código do país (ISO 3166-1)'**
+  String get localizationCountryCodeLabel;
+
+  /// No description provided for @localizationLocaleLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Idioma regional padrão (BCP 47)'**
+  String get localizationLocaleLabel;
+
+  /// No description provided for @localizationCurrencyCodeLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Moeda (ISO 4217)'**
+  String get localizationCurrencyCodeLabel;
+
+  /// No description provided for @localizationTimezoneLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Fuso horário (IANA)'**
+  String get localizationTimezoneLabel;
+
+  /// No description provided for @localizationDataRegionLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Região de residência de dados'**
+  String get localizationDataRegionLabel;
+
+  /// No description provided for @localizationActivePackLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pacote ativo'**
+  String get localizationActivePackLabel;
+
+  /// No description provided for @localizationAvailablePackagesLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pacotes disponíveis (inclusos no plano)'**
+  String get localizationAvailablePackagesLabel;
+
+  /// No description provided for @localizationSaveButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Salvar localização'**
+  String get localizationSaveButton;
+
+  /// No description provided for @localizationReadOnlyNotice.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Visualização somente leitura. Apenas administradores podem alterar a configuração regional da clínica.'**
+  String get localizationReadOnlyNotice;
+
+  /// No description provided for @localizationImpactDialogTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Confirmar alteração regional'**
+  String get localizationImpactDialogTitle;
+
+  /// No description provided for @localizationImpactValidationWarning.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Regras de validação, documentos e máscaras passarão a seguir o novo pacote regional.'**
+  String get localizationImpactValidationWarning;
+
+  /// No description provided for @localizationImpactCurrencyWarning.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A nova moeda será aplicada apenas a novos lançamentos financeiros.'**
+  String get localizationImpactCurrencyWarning;
+
+  /// No description provided for @localizationImpactHistoryWarning.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Todo o histórico clínico, fiscal e documentos anteriores serão preservados integralmente.'**
+  String get localizationImpactHistoryWarning;
+
+  /// No description provided for @localizationImpactDataRegionWarning.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A região de residência de dados da clínica permanecerá inalterada.'**
+  String get localizationImpactDataRegionWarning;
+
+  /// No description provided for @localizationImpactConfirmButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Confirmar alteração'**
+  String get localizationImpactConfirmButton;
+
+  /// No description provided for @localizationImpactCancelButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Cancelar'**
+  String get localizationImpactCancelButton;
+
+  /// No description provided for @localizationReloadButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Recarregar dados atualizados'**
+  String get localizationReloadButton;
+
+  /// No description provided for @localizationMetadataDocumentsLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Documentos aceitos'**
+  String get localizationMetadataDocumentsLabel;
+
+  /// No description provided for @localizationMetadataLicenseLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Conselho profissional'**
+  String get localizationMetadataLicenseLabel;
+
+  /// No description provided for @localizationMetadataPaymentsLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meios de pagamento'**
+  String get localizationMetadataPaymentsLabel;
+
+  /// No description provided for @personalLocaleSectionTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meu Idioma da Interface'**
+  String get personalLocaleSectionTitle;
+
+  /// No description provided for @personalLocaleSectionDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Personalize o idioma de exibição da sua interface sem alterar o pacote regional da clínica.'**
+  String get personalLocaleSectionDescription;
+
+  /// No description provided for @personalLocaleInheritOption.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Herdar idioma da clínica'**
+  String get personalLocaleInheritOption;
+
+  /// No description provided for @personalLocaleUpdatedMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Preferência pessoal de idioma atualizada.'**
+  String get personalLocaleUpdatedMessage;
+
+  /// No description provided for @localizationUpdatedMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Configuração regional atualizada com sucesso.'**
+  String get localizationUpdatedMessage;
 }
 
 class _AppLocalizationsDelegate
