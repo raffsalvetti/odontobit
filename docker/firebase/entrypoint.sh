@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-DATA_DIR="/emulator/data"
+DATA_DIR="/emulator/data/export"
 mkdir -p "${DATA_DIR}"
 
 if [ -f "${DATA_DIR}/firebase-export-metadata.json" ]; then

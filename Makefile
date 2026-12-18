@@ -11,7 +11,7 @@ help: ## Lista os alvos disponíveis do Makefile
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
 up: ## Sobe PostgreSQL 16, Firebase Auth Emulator e Mailpit localmente
-	docker compose --env-file $(ENV_FILE) up -d postgres firebase-auth-emulator mailpit
+	docker compose --env-file $(ENV_FILE) up -d --build postgres firebase-auth-emulator mailpit
 
 down: ## Derruba os containers locais preservando volumes
 	docker compose --env-file $(ENV_FILE) down

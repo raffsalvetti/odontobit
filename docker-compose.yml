@@ -22,6 +22,9 @@ services:
       context: ./docker/firebase
       dockerfile: Dockerfile
     container_name: odontobit-firebase-auth
+    init: true
+    stop_signal: SIGINT
+    stop_grace_period: 30s
     ports:
       - "9099:9099"
     volumes:
