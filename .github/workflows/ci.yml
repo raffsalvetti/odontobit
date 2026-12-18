@@ -107,6 +107,9 @@ jobs:
       - name: Instalar dependências Dart/Flutter
         run: flutter pub get
 
+      - name: Gerar arquivos de localização (l10n)
+        run: flutter gen-l10n
+
       - name: Verificar formatação Dart
         run: dart format --output=none --set-exit-if-changed .
 

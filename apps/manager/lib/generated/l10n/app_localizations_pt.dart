@@ -1,0 +1,509 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Portuguese (`pt`).
+class AppLocalizationsPt extends AppLocalizations {
+  AppLocalizationsPt([String locale = 'pt']) : super(locale);
+
+  @override
+  String get appTitle => 'OdontoBit';
+
+  @override
+  String get loginTitle => 'Acesso ao OdontoBit';
+
+  @override
+  String get loginSubtitle => 'Entre com suas credenciais corporativas';
+
+  @override
+  String get emailLabel => 'E-mail';
+
+  @override
+  String get passwordLabel => 'Senha';
+
+  @override
+  String get loginSubmitButton => 'Entrar';
+
+  @override
+  String get loginLoading => 'Autenticando...';
+
+  @override
+  String get errorEmailNotVerified =>
+      'Verifique seu endereço de e-mail antes de acessar o sistema.';
+
+  @override
+  String get errorSessionRevoked =>
+      'Sua sessão foi encerrada. Faça login novamente.';
+
+  @override
+  String get errorAuthTokenInvalid =>
+      'Sua autenticação expirou. Faça login novamente.';
+
+  @override
+  String get errorInvalidCredentials =>
+      'Credenciais inválidas. Verifique e tente novamente.';
+
+  @override
+  String get errorGeneric =>
+      'Não foi possível concluir a operação. Tente novamente.';
+
+  @override
+  String get changePasswordTitle => 'Troca obrigatória de senha';
+
+  @override
+  String get changePasswordDescription =>
+      'Sua senha expirou conforme a política de segurança da clínica. Defina uma nova senha para continuar.';
+
+  @override
+  String get newPasswordLabel => 'Nova senha';
+
+  @override
+  String get confirmPasswordLabel => 'Confirmar nova senha';
+
+  @override
+  String get changePasswordSubmitButton => 'Atualizar senha';
+
+  @override
+  String get passwordMismatchError => 'As senhas informadas não coincidem.';
+
+  @override
+  String get passwordRequiredError => 'Informe uma nova senha válida.';
+
+  @override
+  String get legalAcceptanceTitle => 'Aceite de Termos e DPA';
+
+  @override
+  String get legalAcceptanceAdminDescription =>
+      'Revise os documentos legais vigentes e registre o aceite da clínica para liberar o acesso.';
+
+  @override
+  String get legalAcceptanceNonAdminNotice =>
+      'Há documentos legais pendentes de aceite. Solicite ao Administrador da Clínica que conclua a aceitação dos Termos de Uso e DPA.';
+
+  @override
+  String get legalAcceptanceCheckboxLabel =>
+      'Li e concordo com os documentos legais vigentes em nome da clínica.';
+
+  @override
+  String get legalAcceptanceSubmitButton => 'Confirmar aceite';
+
+  @override
+  String get legalDocumentTermsTitle => 'Termos de Uso';
+
+  @override
+  String get legalDocumentDpaTitle => 'Acordo de Processamento de Dados (DPA)';
+
+  @override
+  String legalVersionLabel(String version) {
+    return 'Versão $version';
+  }
+
+  @override
+  String get suspendedTitle => 'Acesso temporariamente suspenso';
+
+  @override
+  String get suspendedDescription =>
+      'A assinatura da clínica encontra-se suspensa. Entre em contato com a administração para regularização.';
+
+  @override
+  String get pendingPaymentTitle => 'Assinatura aguardando ativação';
+
+  @override
+  String get pendingPaymentDescription =>
+      'A ativação da assinatura da clínica ainda está pendente de confirmação.';
+
+  @override
+  String get lockedTitle => 'Sessão bloqueada por inatividade';
+
+  @override
+  String get lockedDescription =>
+      'Por segurança, sua sessão foi bloqueada após o período de inatividade. Reautentique-se para continuar.';
+
+  @override
+  String get lockedReauthenticateButton => 'Desbloquear sessão';
+
+  @override
+  String get logoutButton => 'Sair';
+
+  @override
+  String get retryButton => 'Tentar novamente';
+
+  @override
+  String get accessDeniedTitle => 'Acesso restrito';
+
+  @override
+  String get accessDeniedDescription =>
+      'Seu perfil não possui permissão para acessar este recurso.';
+
+  @override
+  String get readOnlyBannerMessage =>
+      'Modo somente leitura ativo: alterações estão bloqueadas, mas consultas e exportações legais permanecem disponíveis.';
+
+  @override
+  String get gracePeriodBannerMessage =>
+      'Período de carência da assinatura ativo: regularize o pagamento para evitar restrições. A operação permanece liberada.';
+
+  @override
+  String get readOnlyActionTooltip =>
+      'Ação indisponível no modo somente leitura.';
+
+  @override
+  String get navDashboard => 'Painel';
+
+  @override
+  String get navClinic => 'Clínica';
+
+  @override
+  String get navPatients => 'Pacientes';
+
+  @override
+  String get navAgenda => 'Agenda';
+
+  @override
+  String get navServices => 'Serviços';
+
+  @override
+  String get navClinical => 'Prontuário';
+
+  @override
+  String get navFinancial => 'Financeiro';
+
+  @override
+  String get navReports => 'Relatórios';
+
+  @override
+  String get navLegalExports => 'Exportações Legais';
+
+  @override
+  String get dashboardTitle => 'Painel inicial';
+
+  @override
+  String get dashboardClinicCardTitle => 'Gestão da clínica';
+
+  @override
+  String get dashboardPatientsCardTitle => 'Pacientes';
+
+  @override
+  String get dashboardAgendaCardTitle => 'Agenda';
+
+  @override
+  String get dashboardServicesCardTitle => 'Catálogo de serviços';
+
+  @override
+  String get dashboardClinicalCardTitle => 'Prontuário clínico';
+
+  @override
+  String get dashboardFinancialCardTitle => 'Financeiro';
+
+  @override
+  String get dashboardReportsCardTitle => 'Relatórios';
+
+  @override
+  String regionalContextLabel(
+    String countryCode,
+    String currencyCode,
+    String packLabel,
+  ) {
+    return 'Região: $countryCode • Moeda: $currencyCode • Pacote: $packLabel';
+  }
+
+  @override
+  String get genericPackLabel => 'GENERIC';
+
+  @override
+  String get legalExportsTitle => 'Central de Exportações Legais';
+
+  @override
+  String get legalExportsDescription =>
+      'Exporte prontuários e documentos obrigatórios mesmo em modo somente leitura.';
+
+  @override
+  String get legalExportsTriggerButton => 'Exportar prontuário';
+
+  @override
+  String get actionCreateRecord => 'Novo registro';
+
+  @override
+  String get actionViewDetails => 'Visualizar detalhes';
+
+  @override
+  String placeholderModuleDescription(String moduleName) {
+    return 'Módulo $moduleName habilitado para esta unidade.';
+  }
+
+  @override
+  String errorPlanLimitExceeded(int currentUsage, int maxAllowed) {
+    return 'Limite do plano atingido ($currentUsage/$maxAllowed).';
+  }
+
+  @override
+  String get errorConcurrentModification =>
+      'Este registro foi modificado por outro usuário. Recarregue antes de salvar novamente.';
+
+  @override
+  String errorRateLimitExceeded(int retryAfterSeconds) {
+    return 'Muitas solicitações em sequência. Aguarde ${retryAfterSeconds}s e tente novamente.';
+  }
+
+  @override
+  String get errorModuleDisabled =>
+      'Este módulo não está habilitado para a clínica.';
+
+  @override
+  String get errorPermissionDenied =>
+      'Você não tem permissão para realizar esta ação.';
+}
+
+/// The translations for Portuguese, as used in Brazil (`pt_BR`).
+class AppLocalizationsPtBr extends AppLocalizationsPt {
+  AppLocalizationsPtBr() : super('pt_BR');
+
+  @override
+  String get appTitle => 'OdontoBit';
+
+  @override
+  String get loginTitle => 'Acesso ao OdontoBit';
+
+  @override
+  String get loginSubtitle => 'Entre com suas credenciais corporativas';
+
+  @override
+  String get emailLabel => 'E-mail';
+
+  @override
+  String get passwordLabel => 'Senha';
+
+  @override
+  String get loginSubmitButton => 'Entrar';
+
+  @override
+  String get loginLoading => 'Autenticando...';
+
+  @override
+  String get errorEmailNotVerified =>
+      'Verifique seu endereço de e-mail antes de acessar o sistema.';
+
+  @override
+  String get errorSessionRevoked =>
+      'Sua sessão foi encerrada. Faça login novamente.';
+
+  @override
+  String get errorAuthTokenInvalid =>
+      'Sua autenticação expirou. Faça login novamente.';
+
+  @override
+  String get errorInvalidCredentials =>
+      'Credenciais inválidas. Verifique e tente novamente.';
+
+  @override
+  String get errorGeneric =>
+      'Não foi possível concluir a operação. Tente novamente.';
+
+  @override
+  String get changePasswordTitle => 'Troca obrigatória de senha';
+
+  @override
+  String get changePasswordDescription =>
+      'Sua senha expirou conforme a política de segurança da clínica. Defina uma nova senha para continuar.';
+
+  @override
+  String get newPasswordLabel => 'Nova senha';
+
+  @override
+  String get confirmPasswordLabel => 'Confirmar nova senha';
+
+  @override
+  String get changePasswordSubmitButton => 'Atualizar senha';
+
+  @override
+  String get passwordMismatchError => 'As senhas informadas não coincidem.';
+
+  @override
+  String get passwordRequiredError => 'Informe uma nova senha válida.';
+
+  @override
+  String get legalAcceptanceTitle => 'Aceite de Termos e DPA';
+
+  @override
+  String get legalAcceptanceAdminDescription =>
+      'Revise os documentos legais vigentes e registre o aceite da clínica para liberar o acesso.';
+
+  @override
+  String get legalAcceptanceNonAdminNotice =>
+      'Há documentos legais pendentes de aceite. Solicite ao Administrador da Clínica que conclua a aceitação dos Termos de Uso e DPA.';
+
+  @override
+  String get legalAcceptanceCheckboxLabel =>
+      'Li e concordo com os documentos legais vigentes em nome da clínica.';
+
+  @override
+  String get legalAcceptanceSubmitButton => 'Confirmar aceite';
+
+  @override
+  String get legalDocumentTermsTitle => 'Termos de Uso';
+
+  @override
+  String get legalDocumentDpaTitle => 'Acordo de Processamento de Dados (DPA)';
+
+  @override
+  String legalVersionLabel(String version) {
+    return 'Versão $version';
+  }
+
+  @override
+  String get suspendedTitle => 'Acesso temporariamente suspenso';
+
+  @override
+  String get suspendedDescription =>
+      'A assinatura da clínica encontra-se suspensa. Entre em contato com a administração para regularização.';
+
+  @override
+  String get pendingPaymentTitle => 'Assinatura aguardando ativação';
+
+  @override
+  String get pendingPaymentDescription =>
+      'A ativação da assinatura da clínica ainda está pendente de confirmação.';
+
+  @override
+  String get lockedTitle => 'Sessão bloqueada por inatividade';
+
+  @override
+  String get lockedDescription =>
+      'Por segurança, sua sessão foi bloqueada após o período de inatividade. Reautentique-se para continuar.';
+
+  @override
+  String get lockedReauthenticateButton => 'Desbloquear sessão';
+
+  @override
+  String get logoutButton => 'Sair';
+
+  @override
+  String get retryButton => 'Tentar novamente';
+
+  @override
+  String get accessDeniedTitle => 'Acesso restrito';
+
+  @override
+  String get accessDeniedDescription =>
+      'Seu perfil não possui permissão para acessar este recurso.';
+
+  @override
+  String get readOnlyBannerMessage =>
+      'Modo somente leitura ativo: alterações estão bloqueadas, mas consultas e exportações legais permanecem disponíveis.';
+
+  @override
+  String get gracePeriodBannerMessage =>
+      'Período de carência da assinatura ativo: regularize o pagamento para evitar restrições. A operação permanece liberada.';
+
+  @override
+  String get readOnlyActionTooltip =>
+      'Ação indisponível no modo somente leitura.';
+
+  @override
+  String get navDashboard => 'Painel';
+
+  @override
+  String get navClinic => 'Clínica';
+
+  @override
+  String get navPatients => 'Pacientes';
+
+  @override
+  String get navAgenda => 'Agenda';
+
+  @override
+  String get navServices => 'Serviços';
+
+  @override
+  String get navClinical => 'Prontuário';
+
+  @override
+  String get navFinancial => 'Financeiro';
+
+  @override
+  String get navReports => 'Relatórios';
+
+  @override
+  String get navLegalExports => 'Exportações Legais';
+
+  @override
+  String get dashboardTitle => 'Painel inicial';
+
+  @override
+  String get dashboardClinicCardTitle => 'Gestão da clínica';
+
+  @override
+  String get dashboardPatientsCardTitle => 'Pacientes';
+
+  @override
+  String get dashboardAgendaCardTitle => 'Agenda';
+
+  @override
+  String get dashboardServicesCardTitle => 'Catálogo de serviços';
+
+  @override
+  String get dashboardClinicalCardTitle => 'Prontuário clínico';
+
+  @override
+  String get dashboardFinancialCardTitle => 'Financeiro';
+
+  @override
+  String get dashboardReportsCardTitle => 'Relatórios';
+
+  @override
+  String regionalContextLabel(
+    String countryCode,
+    String currencyCode,
+    String packLabel,
+  ) {
+    return 'Região: $countryCode • Moeda: $currencyCode • Pacote: $packLabel';
+  }
+
+  @override
+  String get genericPackLabel => 'GENERIC';
+
+  @override
+  String get legalExportsTitle => 'Central de Exportações Legais';
+
+  @override
+  String get legalExportsDescription =>
+      'Exporte prontuários e documentos obrigatórios mesmo em modo somente leitura.';
+
+  @override
+  String get legalExportsTriggerButton => 'Exportar prontuário';
+
+  @override
+  String get actionCreateRecord => 'Novo registro';
+
+  @override
+  String get actionViewDetails => 'Visualizar detalhes';
+
+  @override
+  String placeholderModuleDescription(String moduleName) {
+    return 'Módulo $moduleName habilitado para esta unidade.';
+  }
+
+  @override
+  String errorPlanLimitExceeded(int currentUsage, int maxAllowed) {
+    return 'Limite do plano atingido ($currentUsage/$maxAllowed).';
+  }
+
+  @override
+  String get errorConcurrentModification =>
+      'Este registro foi modificado por outro usuário. Recarregue antes de salvar novamente.';
+
+  @override
+  String errorRateLimitExceeded(int retryAfterSeconds) {
+    return 'Muitas solicitações em sequência. Aguarde ${retryAfterSeconds}s e tente novamente.';
+  }
+
+  @override
+  String get errorModuleDisabled =>
+      'Este módulo não está habilitado para a clínica.';
+
+  @override
+  String get errorPermissionDenied =>
+      'Você não tem permissão para realizar esta ação.';
+}

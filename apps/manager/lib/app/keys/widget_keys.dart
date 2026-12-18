@@ -1,0 +1,108 @@
+import 'package:flutter/widgets.dart';
+
+/// Chaves semânticas estáveis de widgets para testes automatizados (`ADR-0007`).
+abstract final class AppWidgetKeys {
+  // Login
+  static const Key loginScreen = Key('login-screen');
+  static const Key loginEmailField = Key('login-email-field');
+  static const Key loginPasswordField = Key('login-password-field');
+  static const Key loginSubmitButton = Key('login-submit-button');
+  static const Key loginErrorBanner = Key('login-error-banner');
+
+  // Change Password
+  static const Key changePasswordScreen = Key('change-password-screen');
+  static const Key changePasswordNewField = Key('change-password-new-field');
+  static const Key changePasswordConfirmField = Key(
+    'change-password-confirm-field',
+  );
+  static const Key changePasswordSubmitButton = Key(
+    'change-password-submit-button',
+  );
+  static const Key changePasswordLogoutButton = Key(
+    'change-password-logout-button',
+  );
+
+  // Legal Acceptance
+  static const Key legalAcceptanceScreen = Key('legal-acceptance-screen');
+  static const Key legalAcceptanceForm = Key('legal-acceptance-form');
+  static const Key legalAcceptanceCheckbox = Key('legal-acceptance-checkbox');
+  static const Key legalAcceptanceSubmitButton = Key(
+    'legal-acceptance-submit-button',
+  );
+  static const Key legalAcceptanceNonAdminNotice = Key(
+    'legal-acceptance-non-admin-notice',
+  );
+  static const Key legalAcceptanceLogoutButton = Key(
+    'legal-acceptance-logout-button',
+  );
+  static const Key legalDocumentContent = Key('legal-document-content');
+
+  // Suspended / Pending Payment
+  static const Key suspendedScreen = Key('suspended-screen');
+  static const Key suspendedLogoutButton = Key('suspended-logout-button');
+
+  // Locked
+  static const Key lockedScreen = Key('locked-screen');
+  static const Key lockedEmailField = Key('locked-email-field');
+  static const Key lockedPasswordField = Key('locked-password-field');
+  static const Key lockedReauthButton = Key('locked-reauth-button');
+  static const Key lockedLogoutButton = Key('locked-logout-button');
+
+  // Adaptive Shell & Banners
+  static const Key appShell = Key('odontobit-app-shell');
+  static const Key shellAppBarClinicTitle = Key('shell-appbar-clinic-title');
+  static const Key shellRegionalContextHeader = Key(
+    'shell-regional-context-header',
+  );
+  static const Key shellLogoutButton = Key('shell-logout-button');
+  static const Key bannerReadOnly = Key('banner-read-only');
+  static const Key bannerGracePeriod = Key('banner-grace-period');
+
+  // Navigation items
+  static const Key navItemDashboard = Key('nav-item-dashboard');
+  static const Key navItemClinic = Key('nav-item-clinic');
+  static const Key navItemPatients = Key('nav-item-patients');
+  static const Key navItemAgenda = Key('nav-item-agenda');
+  static const Key navItemServices = Key('nav-item-services');
+  static const Key navItemClinical = Key('nav-item-clinical');
+  static const Key navItemFinancial = Key('nav-item-financial');
+  static const Key navItemReports = Key('nav-item-reports');
+  static const Key navItemLegalExports = Key('nav-item-legal-exports');
+
+  // Dashboard & Module Cards
+  static const Key dashboardScreen = Key('dashboard-screen');
+  static const Key dashboardCardClinic = Key('dashboard-card-clinic');
+  static const Key dashboardCardPatients = Key('dashboard-card-patients');
+  static const Key dashboardCardAgenda = Key('dashboard-card-agenda');
+  static const Key dashboardCardServices = Key('dashboard-card-services');
+  static const Key dashboardCardClinical = Key('dashboard-card-clinical');
+  static const Key dashboardCardFinancial = Key('dashboard-card-financial');
+  static const Key dashboardCardReports = Key('dashboard-card-reports');
+
+  // Dashboard actions protected by ReadOnlyActionGuard / PermissionGate
+  static const Key dashboardReadActionButton = Key(
+    'dashboard-read-action-button',
+  );
+  static const Key dashboardMutateActionButton = Key(
+    'dashboard-mutate-action-button',
+  );
+  static const Key dashboardLegalExportActionButton = Key(
+    'dashboard-legal-export-action-button',
+  );
+  static const Key dashboardClinicalActionButton = Key(
+    'dashboard-clinical-action-button',
+  );
+
+  // Module placeholder screens
+  static const Key clinicScreen = Key('clinic-placeholder-screen');
+  static const Key patientsScreen = Key('patients-placeholder-screen');
+  static const Key agendaScreen = Key('agenda-placeholder-screen');
+  static const Key servicesScreen = Key('services-placeholder-screen');
+  static const Key clinicalScreen = Key('clinical-placeholder-screen');
+  static const Key financialScreen = Key('financial-placeholder-screen');
+  static const Key reportsScreen = Key('reports-placeholder-screen');
+  static const Key legalExportsScreen = Key('legal-exports-screen');
+  static const Key legalExportsTriggerButton = Key(
+    'legal-exports-trigger-button',
+  );
+}

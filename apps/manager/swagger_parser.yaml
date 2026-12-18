@@ -1,0 +1,14 @@
+swagger_parser:
+  schema_path: ../../docs/api/openapi.yaml
+  output_directory: lib/generated/api
+  name: odontobit_api
+  json_serializer: freezed
+  use_freezed3: true
+  root_client: true
+  root_client_name: OdontoBitApiClient
+  export_file: true
+  put_clients_in_folder: true
+  use_x_nullable: false
+  enums_parent_prefix: true
+  unknown_enum_value: true
+  mark_files_as_generated: true

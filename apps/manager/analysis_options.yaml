@@ -10,10 +10,6 @@ analyzer:
     strict-inference: true
     strict-raw-types: true
 
-  # Descomente ao adicionar riverpod_lint + custom_lint na Sprint 1 (ADR-0006):
-  # plugins:
-  #   - custom_lint
-
   exclude:
     - "lib/generated/**"
     - "**/*.g.dart"

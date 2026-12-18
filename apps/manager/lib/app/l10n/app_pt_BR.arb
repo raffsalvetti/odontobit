@@ -1,0 +1,118 @@
+{
+  "@@locale": "pt_BR",
+  "appTitle": "OdontoBit",
+  "loginTitle": "Acesso ao OdontoBit",
+  "loginSubtitle": "Entre com suas credenciais corporativas",
+  "emailLabel": "E-mail",
+  "passwordLabel": "Senha",
+  "loginSubmitButton": "Entrar",
+  "loginLoading": "Autenticando...",
+  "errorEmailNotVerified": "Verifique seu endereço de e-mail antes de acessar o sistema.",
+  "errorSessionRevoked": "Sua sessão foi encerrada. Faça login novamente.",
+  "errorAuthTokenInvalid": "Sua autenticação expirou. Faça login novamente.",
+  "errorInvalidCredentials": "Credenciais inválidas. Verifique e tente novamente.",
+  "errorGeneric": "Não foi possível concluir a operação. Tente novamente.",
+  "changePasswordTitle": "Troca obrigatória de senha",
+  "changePasswordDescription": "Sua senha expirou conforme a política de segurança da clínica. Defina uma nova senha para continuar.",
+  "newPasswordLabel": "Nova senha",
+  "confirmPasswordLabel": "Confirmar nova senha",
+  "changePasswordSubmitButton": "Atualizar senha",
+  "passwordMismatchError": "As senhas informadas não coincidem.",
+  "passwordRequiredError": "Informe uma nova senha válida.",
+  "legalAcceptanceTitle": "Aceite de Termos e DPA",
+  "legalAcceptanceAdminDescription": "Revise os documentos legais vigentes e registre o aceite da clínica para liberar o acesso.",
+  "legalAcceptanceNonAdminNotice": "Há documentos legais pendentes de aceite. Solicite ao Administrador da Clínica que conclua a aceitação dos Termos de Uso e DPA.",
+  "legalAcceptanceCheckboxLabel": "Li e concordo com os documentos legais vigentes em nome da clínica.",
+  "legalAcceptanceSubmitButton": "Confirmar aceite",
+  "legalDocumentTermsTitle": "Termos de Uso",
+  "legalDocumentDpaTitle": "Acordo de Processamento de Dados (DPA)",
+  "legalVersionLabel": "Versão {version}",
+  "@legalVersionLabel": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "suspendedTitle": "Acesso temporariamente suspenso",
+  "suspendedDescription": "A assinatura da clínica encontra-se suspensa. Entre em contato com a administração para regularização.",
+  "pendingPaymentTitle": "Assinatura aguardando ativação",
+  "pendingPaymentDescription": "A ativação da assinatura da clínica ainda está pendente de confirmação.",
+  "lockedTitle": "Sessão bloqueada por inatividade",
+  "lockedDescription": "Por segurança, sua sessão foi bloqueada após o período de inatividade. Reautentique-se para continuar.",
+  "lockedReauthenticateButton": "Desbloquear sessão",
+  "logoutButton": "Sair",
+  "retryButton": "Tentar novamente",
+  "accessDeniedTitle": "Acesso restrito",
+  "accessDeniedDescription": "Seu perfil não possui permissão para acessar este recurso.",
+  "readOnlyBannerMessage": "Modo somente leitura ativo: alterações estão bloqueadas, mas consultas e exportações legais permanecem disponíveis.",
+  "gracePeriodBannerMessage": "Período de carência da assinatura ativo: regularize o pagamento para evitar restrições. A operação permanece liberada.",
+  "readOnlyActionTooltip": "Ação indisponível no modo somente leitura.",
+  "navDashboard": "Painel",
+  "navClinic": "Clínica",
+  "navPatients": "Pacientes",
+  "navAgenda": "Agenda",
+  "navServices": "Serviços",
+  "navClinical": "Prontuário",
+  "navFinancial": "Financeiro",
+  "navReports": "Relatórios",
+  "navLegalExports": "Exportações Legais",
+  "dashboardTitle": "Painel inicial",
+  "dashboardClinicCardTitle": "Gestão da clínica",
+  "dashboardPatientsCardTitle": "Pacientes",
+  "dashboardAgendaCardTitle": "Agenda",
+  "dashboardServicesCardTitle": "Catálogo de serviços",
+  "dashboardClinicalCardTitle": "Prontuário clínico",
+  "dashboardFinancialCardTitle": "Financeiro",
+  "dashboardReportsCardTitle": "Relatórios",
+  "regionalContextLabel": "Região: {countryCode} • Moeda: {currencyCode} • Pacote: {packLabel}",
+  "@regionalContextLabel": {
+    "placeholders": {
+      "countryCode": {
+        "type": "String"
+      },
+      "currencyCode": {
+        "type": "String"
+      },
+      "packLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "genericPackLabel": "GENERIC",
+  "legalExportsTitle": "Central de Exportações Legais",
+  "legalExportsDescription": "Exporte prontuários e documentos obrigatórios mesmo em modo somente leitura.",
+  "legalExportsTriggerButton": "Exportar prontuário",
+  "actionCreateRecord": "Novo registro",
+  "actionViewDetails": "Visualizar detalhes",
+  "placeholderModuleDescription": "Módulo {moduleName} habilitado para esta unidade.",
+  "@placeholderModuleDescription": {
+    "placeholders": {
+      "moduleName": {
+        "type": "String"
+      }
+    }
+  },
+  "errorPlanLimitExceeded": "Limite do plano atingido ({currentUsage}/{maxAllowed}).",
+  "@errorPlanLimitExceeded": {
+    "placeholders": {
+      "currentUsage": {
+        "type": "int"
+      },
+      "maxAllowed": {
+        "type": "int"
+      }
+    }
+  },
+  "errorConcurrentModification": "Este registro foi modificado por outro usuário. Recarregue antes de salvar novamente.",
+  "errorRateLimitExceeded": "Muitas solicitações em sequência. Aguarde {retryAfterSeconds}s e tente novamente.",
+  "@errorRateLimitExceeded": {
+    "placeholders": {
+      "retryAfterSeconds": {
+        "type": "int"
+      }
+    }
+  },
+  "errorModuleDisabled": "Este módulo não está habilitado para a clínica.",
+  "errorPermissionDenied": "Você não tem permissão para realizar esta ação."
+}

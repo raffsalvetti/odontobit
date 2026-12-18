@@ -1,60 +1,94 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:odontobit/app/router/app_router.dart';
+import 'package:odontobit/app/theme/app_theme.dart';
 import 'package:odontobit/core/config/app_config.dart';
+import 'package:odontobit/core/session/session_bootstrap_provider.dart';
+import 'package:odontobit/generated/l10n/app_localizations.dart';
 
-/// Raiz da aplicação OdontoBit Manager (esqueleto modular pós-Onda 0).
-class OdontoBitApp extends StatelessWidget {
+/// Resolve um identificador BCP 47 (ex.: `pt-BR`, `es-AR`) contra [supportedLocales]
+/// sem literais fixos de país ou idioma no núcleo (`ADR-0008`).
+Locale? resolveSupportedUiLocale(
+  String? bcp47Locale, {
+  List<Locale> supportedLocales = AppLocalizations.supportedLocales,
+}) {
+  if (bcp47Locale == null || bcp47Locale.trim().isEmpty) {
+    return null;
+  }
+  final parts = bcp47Locale
+      .trim()
+      .split(RegExp('[-_]'))
+      .where((part) => part.isNotEmpty)
+      .toList();
+  if (parts.isEmpty) {
+    return null;
+  }
+
+  final languageCode = parts.first.toLowerCase();
+  String? countryCode;
+  if (parts.length >= 2) {
+    final candidate = parts[1].length == 4 && parts.length >= 3
+        ? parts[2]
+        : parts[1];
+    if (candidate.length == 2 || candidate.length == 3) {
+      countryCode = candidate.toUpperCase();
+    }
+  }
+
+  for (final supported in supportedLocales) {
+    if (supported.languageCode.toLowerCase() == languageCode &&
+        (supported.countryCode ?? '').toUpperCase() == (countryCode ?? '')) {
+      return supported;
+    }
+  }
+  for (final supported in supportedLocales) {
+    if (supported.languageCode.toLowerCase() == languageCode &&
+        (supported.countryCode == null || supported.countryCode!.isEmpty)) {
+      return supported;
+    }
+  }
+  for (final supported in supportedLocales) {
+    if (supported.languageCode.toLowerCase() == languageCode) {
+      return supported;
+    }
+  }
+  return null;
+}
+
+/// Raiz modular da aplicação OdontoBit Manager (`ADR-0006`).
+class OdontoBitApp extends ConsumerWidget {
   const OdontoBitApp({super.key, this.config});
 
   final AppConfig? config;
 
-  static const Color _brandSeedColor = Color(0xFF0B6E99);
-
   @override
-  Widget build(BuildContext context) {
-    final effectiveConfig = config ?? AppConfig.fromEnvironment();
-    return MaterialApp(
-      title: 'OdontoBit',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: _brandSeedColor),
-      ),
-      home: _BootstrapScreen(config: effectiveConfig),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sessionAsync = ref.watch(sessionBootstrapProvider);
+    final resolvedLocale = resolveSupportedUiLocale(
+      sessionAsync.valueOrNull?.bootstrap?.effectiveUiLocale,
     );
-  }
-}
 
-class _BootstrapScreen extends StatelessWidget {
-  const _BootstrapScreen({required this.config});
+    if (!sessionAsync.hasValue && !sessionAsync.hasError) {
+      return MaterialApp(
+        onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        locale: resolvedLocale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: const Scaffold(body: Center(child: CircularProgressIndicator())),
+      );
+    }
 
-  final AppConfig config;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SelectionArea(
-      child: Scaffold(
-        key: const Key('odontobit-bootstrap'),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('OdontoBit', style: theme.textTheme.headlineMedium),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Ambiente configurado para ${config.apiBaseUrl}',
-                    style: theme.textTheme.bodyMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    final router = ref.watch(appRouterProvider);
+    return MaterialApp.router(
+      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(),
+      locale: resolvedLocale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      routerConfig: router,
     );
   }
 }
