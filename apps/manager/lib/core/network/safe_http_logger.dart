@@ -20,9 +20,28 @@ class RedactingHttpLogger implements SafeHttpLogger {
 
   void Function(String line)? get sink => _sink;
 
+  static final RegExp _bearerPattern = RegExp(
+    r'Bearer\s+[A-Za-z0-9\-._~+/]+=*',
+    caseSensitive: false,
+  );
+  static final RegExp _jwtPattern = RegExp(
+    r'eyJ[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+',
+  );
+  static const Set<String> _sensitiveKeys = <String>{
+    'authorization',
+    'token',
+    'id_token',
+    'access_token',
+    'refresh_token',
+    'password',
+    'secret',
+  };
+
   /// Sanitiza qualquer texto removendo credenciais Bearer/JWT antes de emitir registro.
   static String redactSensitive(String input) {
-    throw UnimplementedError('RedactingHttpLogger.redactSensitive');
+    return input
+        .replaceAll(_bearerPattern, 'Bearer [REDACTED]')
+        .replaceAll(_jwtPattern, '[REDACTED_JWT]');
   }
 
   @override
@@ -34,7 +53,26 @@ class RedactingHttpLogger implements SafeHttpLogger {
     required String? requestId,
     Map<String, Object?> metadata = const <String, Object?>{},
   }) {
-    throw UnimplementedError('RedactingHttpLogger.logError');
+    final sanitizedMetadata = <String, Object?>{};
+    for (final entry in metadata.entries) {
+      if (_sensitiveKeys.contains(entry.key.toLowerCase())) {
+        sanitizedMetadata[entry.key] = '[REDACTED]';
+      } else if (entry.value is String) {
+        sanitizedMetadata[entry.key] = redactSensitive(entry.value! as String);
+      } else {
+        sanitizedMetadata[entry.key] = entry.value;
+      }
+    }
+    final sanitizedPath = redactSensitive(path);
+    final sanitizedCode = errorCode != null ? redactSensitive(errorCode) : null;
+    final sanitizedRequestId = requestId != null
+        ? redactSensitive(requestId)
+        : null;
+    _sink?.call(
+      'HTTP_ERROR method=$method path=$sanitizedPath status=${statusCode ?? '-'} '
+      'code=${sanitizedCode ?? '-'} requestId=${sanitizedRequestId ?? '-'} '
+      'meta=$sanitizedMetadata',
+    );
   }
 }
 

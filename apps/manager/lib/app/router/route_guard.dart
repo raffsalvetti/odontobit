@@ -115,7 +115,86 @@ class RouteGuardInput {
 /// Retorna o novo destino de redirecionamento ou `null` quando a rota [RouteGuardInput.targetLocation]
 /// deve ser mantida (sem loop).
 String? resolveRouteRedirect(RouteGuardInput input) {
-  throw UnimplementedError('resolveRouteRedirect');
+  final target = input.targetLocation;
+
+  // 1. Não autenticado -> /login
+  if (!input.isAuthenticated) {
+    return target == RoutePaths.login ? null : RoutePaths.login;
+  }
+
+  // 2. Tela bloqueada por inatividade -> /locked
+  if (input.isLocked) {
+    return target == RoutePaths.locked ? null : RoutePaths.locked;
+  }
+
+  // 3. Tenant PENDING_PAYMENT / SUSPENDED -> /suspended
+  if (input.tenantStatus == TenantStatus.suspended ||
+      input.tenantStatus == TenantStatus.pendingPayment) {
+    return target == RoutePaths.suspended ? null : RoutePaths.suspended;
+  }
+
+  // 4. PASSWORD_EXPIRED -> /auth/change-password
+  if (input.passwordExpired) {
+    return target == RoutePaths.changePassword
+        ? null
+        : RoutePaths.changePassword;
+  }
+
+  // 5. LEGAL_ACCEPTANCE_REQUIRED -> /legal-acceptance
+  // (preservando acesso a rotas de exportação legal quando também estiver em READ_ONLY)
+  final metadata = appRouteMetadata[target];
+  if (input.legalAcceptancePending) {
+    final allowExportInReadOnly =
+        input.tenantStatus == TenantStatus.readOnly &&
+        (metadata?.allowDuringLegalAcceptanceInReadOnly ?? false);
+    if (!allowExportInReadOnly) {
+      return target == RoutePaths.legalAcceptance
+          ? null
+          : RoutePaths.legalAcceptance;
+    }
+  }
+
+  // Rotas exclusivas de gates redirecionam para o shell quando nenhum gate bloqueia
+  if (target == RoutePaths.login ||
+      target == RoutePaths.locked ||
+      target == RoutePaths.suspended ||
+      target == RoutePaths.changePassword ||
+      target == RoutePaths.legalAcceptance) {
+    return RoutePaths.dashboard;
+  }
+
+  if (metadata == null) {
+    return RoutePaths.dashboard;
+  }
+
+  // 6. Módulo da rota desativado -> rota segura (/dashboard)
+  final requiredModule = metadata.requiredModule;
+  if (requiredModule != null &&
+      !input.enabledModules.contains(requiredModule)) {
+    return target == RoutePaths.dashboard ? null : RoutePaths.dashboard;
+  }
+
+  // 7. Sigilo clínico e permissão RBAC -> rota segura (/dashboard)
+  if (metadata.requiresClinicalAccess &&
+      !hasClinicalSecrecyAccess(
+        canViewClinicalData: input.canViewClinicalData,
+        permissions: input.permissions,
+      )) {
+    return target == RoutePaths.dashboard ? null : RoutePaths.dashboard;
+  }
+
+  final requiredPermission = metadata.requiredPermission;
+  if (requiredPermission != null &&
+      !hasRbacPermission(input.permissions, requiredPermission)) {
+    return target == RoutePaths.dashboard ? null : RoutePaths.dashboard;
+  }
+
+  if (!metadata.allowInReadOnly &&
+      input.tenantStatus == TenantStatus.readOnly) {
+    return target == RoutePaths.dashboard ? null : RoutePaths.dashboard;
+  }
+
+  return null;
 }
 
 /// Resolve o destino efetivo final (útil para asserções de tabela `CA-04`: `redirect ?? targetLocation`).

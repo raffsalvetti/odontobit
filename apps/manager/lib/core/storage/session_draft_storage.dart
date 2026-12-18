@@ -49,33 +49,53 @@ class ScopedSessionDraftStorage implements SessionDraftStorage {
 
   KeyValueSessionStorage get storage => _storage;
 
+  String _scopePrefix(DraftScope scope) =>
+      '$keyPrefix:${Uri.encodeComponent(scope.tenantId)}:${Uri.encodeComponent(scope.userId)}:';
+
+  String _buildKey(DraftScope scope, String draftKey) =>
+      '${_scopePrefix(scope)}${Uri.encodeComponent(draftKey)}';
+
   @override
   void saveDraft({
     required DraftScope scope,
     required String draftKey,
     required String payload,
   }) {
-    throw UnimplementedError('ScopedSessionDraftStorage.saveDraft');
+    _storage.write(_buildKey(scope, draftKey), payload);
   }
 
   @override
   String? readDraft({required DraftScope scope, required String draftKey}) {
-    throw UnimplementedError('ScopedSessionDraftStorage.readDraft');
+    return _storage.read(_buildKey(scope, draftKey));
   }
 
   @override
   void deleteDraft({required DraftScope scope, required String draftKey}) {
-    throw UnimplementedError('ScopedSessionDraftStorage.deleteDraft');
+    _storage.remove(_buildKey(scope, draftKey));
   }
 
   @override
   void clearForScope(DraftScope scope) {
-    throw UnimplementedError('ScopedSessionDraftStorage.clearForScope');
+    final prefix = _scopePrefix(scope);
+    final keysToRemove = _storage
+        .keys()
+        .where((key) => key.startsWith(prefix))
+        .toList();
+    for (final key in keysToRemove) {
+      _storage.remove(key);
+    }
   }
 
   @override
   void clearAll() {
-    throw UnimplementedError('ScopedSessionDraftStorage.clearAll');
+    const prefix = '$keyPrefix:';
+    final keysToRemove = _storage
+        .keys()
+        .where((key) => key.startsWith(prefix))
+        .toList();
+    for (final key in keysToRemove) {
+      _storage.remove(key);
+    }
   }
 }
 

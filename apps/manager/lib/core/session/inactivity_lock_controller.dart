@@ -24,6 +24,7 @@ class InactivityLockController {
 
   DateTime _lastInteractionUtc;
   bool _isLocked = false;
+  Timer? _timer;
 
   DateTime get lastInteractionUtc => _lastInteractionUtc;
   bool get isLocked => _isLocked;
@@ -31,33 +32,59 @@ class InactivityLockController {
 
   /// Inicia o monitoramento periódico de inatividade.
   void start() {
-    throw UnimplementedError('InactivityLockController.start');
+    _timer?.cancel();
+    _timer = null;
+    if (!isEnabled || _isLocked) {
+      return;
+    }
+    _timer = Timer.periodic(checkInterval, (_) {
+      unawaited(checkInactivity());
+    });
   }
 
   /// Registra interação de ponteiro ou teclado reiniciando o contador (`CA-15`).
   void registerInteraction() {
-    throw UnimplementedError('InactivityLockController.registerInteraction');
+    if (!isEnabled || _isLocked) {
+      return;
+    }
+    _lastInteractionUtc = clock.nowUtc();
   }
 
   /// Reavalia o tempo decorrido quando a visibilidade da aba muda (`visibilitychange`).
-  Future<void> onVisibilityChanged({required bool isVisible}) {
-    throw UnimplementedError('InactivityLockController.onVisibilityChanged');
+  Future<void> onVisibilityChanged({required bool isVisible}) async {
+    if (!isVisible) {
+      return;
+    }
+    await checkInactivity();
   }
 
   /// Avalia se o tempo decorrido atingiu [timeoutMinutes] e dispara [onLockTriggered] uma única vez.
-  Future<bool> checkInactivity() {
-    throw UnimplementedError('InactivityLockController.checkInactivity');
+  Future<bool> checkInactivity() async {
+    if (!isEnabled || _isLocked) {
+      return false;
+    }
+    final elapsed = clock.nowUtc().difference(_lastInteractionUtc);
+    if (elapsed >= Duration(minutes: timeoutMinutes)) {
+      _isLocked = true;
+      _timer?.cancel();
+      _timer = null;
+      await onLockTriggered();
+      return true;
+    }
+    return false;
   }
 
   /// Reativa o controlador após reautenticação em `/locked`.
   void resetAfterUnlock() {
     _isLocked = false;
     _lastInteractionUtc = clock.nowUtc();
+    start();
   }
 
   /// Libera timers e listeners associados.
   void dispose() {
-    // Stub no Red; implementação cancelará timers ativos.
+    _timer?.cancel();
+    _timer = null;
   }
 }
 

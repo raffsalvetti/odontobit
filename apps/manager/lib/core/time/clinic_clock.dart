@@ -22,13 +22,18 @@ class ClinicClock {
   }
 
   /// Retorna o instante atual convertido para o fuso IANA da unidade.
-  tz.TZDateTime now() {
-    throw UnimplementedError('ClinicClock.now not implemented yet');
-  }
+  tz.TZDateTime now() => fromUtc(clock.nowUtc());
 
   /// Converte um instante UTC para o fuso IANA da unidade.
   tz.TZDateTime fromUtc(DateTime utcDateTime) {
-    throw UnimplementedError('ClinicClock.fromUtc not implemented yet');
+    ensureTimeZonesInitialized();
+    tz.Location location;
+    try {
+      location = tz.getLocation(ianaTimezone);
+    } on tz.LocationNotFoundException {
+      location = tz.UTC;
+    }
+    return tz.TZDateTime.from(utcDateTime.toUtc(), location);
   }
 }
 

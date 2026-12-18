@@ -47,35 +47,50 @@ class FirebaseAuthTokenProvider implements AuthTokenProvider {
   String? get currentUserEmail => _auth.currentUser?.email;
 
   @override
-  Future<void> configureSessionPersistence() {
-    throw UnimplementedError(
-      'FirebaseAuthTokenProvider.configureSessionPersistence',
-    );
+  Future<void> configureSessionPersistence() async {
+    if (kIsWeb) {
+      await _auth.setPersistence(Persistence.SESSION);
+    }
   }
 
   @override
-  Future<AuthTokenSnapshot?> getTokenSnapshot() {
-    throw UnimplementedError('FirebaseAuthTokenProvider.getTokenSnapshot');
+  Future<AuthTokenSnapshot?> getTokenSnapshot() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      return null;
+    }
+    final result = await user.getIdTokenResult();
+    final token = result.token;
+    if (token == null || token.isEmpty) {
+      return null;
+    }
+    final expiresAtUtc =
+        result.expirationTime?.toUtc() ??
+        DateTime.now().toUtc().add(const Duration(minutes: 55));
+    return AuthTokenSnapshot(token: token, expiresAtUtc: expiresAtUtc);
   }
 
   @override
-  Future<String?> getIdToken({bool forceRefresh = false}) {
-    throw UnimplementedError('FirebaseAuthTokenProvider.getIdToken');
+  Future<String?> getIdToken({bool forceRefresh = false}) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      return null;
+    }
+    return user.getIdToken(forceRefresh);
   }
 
   @override
   Future<void> signInWithEmailAndPassword({
     required String email,
     required String password,
-  }) {
-    throw UnimplementedError(
-      'FirebaseAuthTokenProvider.signInWithEmailAndPassword',
-    );
+  }) async {
+    await configureSessionPersistence();
+    await _auth.signInWithEmailAndPassword(email: email, password: password);
   }
 
   @override
-  Future<void> signOut() {
-    throw UnimplementedError('FirebaseAuthTokenProvider.signOut');
+  Future<void> signOut() async {
+    await _auth.signOut();
   }
 }
 

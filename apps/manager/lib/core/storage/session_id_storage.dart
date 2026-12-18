@@ -18,17 +18,21 @@ class BrowserSessionIdStorage implements SessionIdStorage {
 
   @override
   String? readSessionId() {
-    throw UnimplementedError('BrowserSessionIdStorage.readSessionId');
+    final value = _storage.read(storageKey);
+    if (value == null || value.isEmpty) {
+      return null;
+    }
+    return value;
   }
 
   @override
   void writeSessionId(String sessionId) {
-    throw UnimplementedError('BrowserSessionIdStorage.writeSessionId');
+    _storage.write(storageKey, sessionId);
   }
 
   @override
   void clearSessionId() {
-    throw UnimplementedError('BrowserSessionIdStorage.clearSessionId');
+    _storage.remove(storageKey);
   }
 
   // Referência explícita para evitar lint de campo não utilizado no stub Red.

@@ -15,7 +15,18 @@ abstract final class PermissionCodes {
 
 /// Verifica se o conjunto de permissões atende à permissão solicitada (suportando wildcard `domain:*`).
 bool hasRbacPermission(Set<String> permissions, String requiredPermission) {
-  throw UnimplementedError('hasRbacPermission');
+  if (permissions.contains('*') || permissions.contains(requiredPermission)) {
+    return true;
+  }
+  for (final granted in permissions) {
+    if (granted.endsWith(':*')) {
+      final prefix = granted.substring(0, granted.length - 1);
+      if (requiredPermission.startsWith(prefix)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /// Verifica sigilo clínico (`RF-PER-005`): exige flag `canViewClinicalData` e permissão `clinical:*`.
@@ -23,5 +34,9 @@ bool hasClinicalSecrecyAccess({
   required bool canViewClinicalData,
   required Set<String> permissions,
 }) {
-  throw UnimplementedError('hasClinicalSecrecyAccess');
+  if (!canViewClinicalData) {
+    return false;
+  }
+  return permissions.contains('*') ||
+      permissions.any((p) => p.startsWith(PermissionCodes.clinicalPrefix));
 }

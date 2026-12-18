@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:odontobit/core/session/session_bootstrap_provider.dart';
 
 /// Renderiza [child] somente quando [moduleCode] está ativo em `entitlementsProvider` (`RF-MOD-003`).
 class ModuleGate extends ConsumerWidget {
@@ -16,6 +17,10 @@ class ModuleGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    throw UnimplementedError('ModuleGate.build');
+    final enabledModules = ref.watch(entitlementsProvider);
+    if (enabledModules.contains(moduleCode)) {
+      return child;
+    }
+    return fallback;
   }
 }

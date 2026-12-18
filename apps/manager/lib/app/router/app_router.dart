@@ -1,7 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:odontobit/app/router/route_guard.dart';
 import 'package:odontobit/app/router/route_paths.dart';
 import 'package:odontobit/app/shell/adaptive_app_shell.dart';
+import 'package:odontobit/core/session/session_bootstrap_provider.dart';
+import 'package:odontobit/core/session/session_state.dart';
 import 'package:odontobit/features/agenda/presentation/agenda_placeholder_screen.dart';
 import 'package:odontobit/features/clinic/presentation/change_password_screen.dart';
 import 'package:odontobit/features/clinic/presentation/clinic_placeholder_screen.dart';
@@ -17,6 +21,12 @@ import 'package:odontobit/features/patients/presentation/patients_placeholder_sc
 import 'package:odontobit/features/reports/presentation/reports_placeholder_screen.dart';
 import 'package:odontobit/features/services/presentation/services_placeholder_screen.dart';
 
+class _RouterRefreshNotifier extends ChangeNotifier {
+  void notify() {
+    notifyListeners();
+  }
+}
+
 /// Provider da localização inicial do `GoRouter` (sobrescrevível em testes de deep link).
 final initialRouteLocationProvider = Provider<String>(
   (ref) => RoutePaths.dashboard,
@@ -25,10 +35,30 @@ final initialRouteLocationProvider = Provider<String>(
 /// Constrói o `GoRouter` modular com guards declarativos de sessão, assinatura, módulo e RBAC.
 final appRouterProvider = Provider<GoRouter>((ref) {
   final initialLocation = ref.watch(initialRouteLocationProvider);
-  return GoRouter(
+  final refreshNotifier = _RouterRefreshNotifier();
+
+  ref.listen<AsyncValue<SessionState>>(
+    sessionBootstrapProvider,
+    (_, _) => refreshNotifier.notify(),
+  );
+  ref.onDispose(refreshNotifier.dispose);
+
+  final router = GoRouter(
     initialLocation: initialLocation,
+    refreshListenable: refreshNotifier,
     redirect: (context, state) {
-      throw UnimplementedError('appRouterProvider.redirect');
+      final sessionAsync = ref.read(sessionBootstrapProvider);
+      if (sessionAsync.isLoading && !sessionAsync.hasValue) {
+        return null;
+      }
+      final session =
+          sessionAsync.valueOrNull ?? const SessionState.unauthenticated();
+      return resolveRouteRedirect(
+        RouteGuardInput.fromSessionState(
+          session: session,
+          targetLocation: state.uri.path,
+        ),
+      );
     },
     routes: <RouteBase>[
       GoRoute(
@@ -95,4 +125,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  ref.onDispose(router.dispose);
+  return router;
 });

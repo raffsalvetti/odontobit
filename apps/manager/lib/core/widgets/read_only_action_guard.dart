@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:odontobit/core/session/session_bootstrap_provider.dart';
+import 'package:odontobit/core/session/session_state.dart';
 
 /// Construtor de controle sensível ao modo `READ_ONLY` (`RN-MOD-004`, `RF-PAC-009`).
 typedef ReadOnlyActionBuilder =
@@ -19,6 +21,8 @@ class ReadOnlyActionGuard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    throw UnimplementedError('ReadOnlyActionGuard.build');
+    final tenantStatus = ref.watch(tenantStatusProvider);
+    final isEnabled = allowInReadOnly || tenantStatus != TenantStatus.readOnly;
+    return builder(context, isEnabled: isEnabled);
   }
 }
