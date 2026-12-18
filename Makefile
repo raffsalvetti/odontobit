@@ -5,13 +5,16 @@ ENV_FILE := $(if $(wildcard .env.local),.env.local,.env.example)
 API_DIR := services/api
 MIGRATIONS_DIR := $(API_DIR)/migrations
 
-.PHONY: help up down reset db-migrate db-migrate-down api-run web-run dev-seed sqlc lint test openapi-gen openapi-check docs-check skills-check verify
+.PHONY: help up build down reset db-migrate db-migrate-down api-run web-run dev-seed sqlc lint test openapi-gen openapi-check docs-check skills-check verify
 
 help: ## Lista os alvos disponíveis do Makefile
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
 up: ## Sobe PostgreSQL 16, Firebase Auth Emulator e Mailpit localmente
-	docker compose --env-file $(ENV_FILE) up -d --build postgres firebase-auth-emulator mailpit
+	docker compose --env-file $(ENV_FILE) up -d postgres firebase-auth-emulator mailpit
+
+build: ## Reconstrói as imagens Docker locais (ex.: após alterar docker/firebase/)
+	docker compose --env-file $(ENV_FILE) build firebase-auth-emulator
 
 down: ## Derruba os containers locais preservando volumes
 	docker compose --env-file $(ENV_FILE) down
