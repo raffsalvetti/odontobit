@@ -1,60 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:odontobit/app/router/app_router.dart';
+import 'package:odontobit/app/theme/app_theme.dart';
 import 'package:odontobit/core/config/app_config.dart';
+import 'package:odontobit/generated/l10n/app_localizations.dart';
 
-/// Raiz da aplicação OdontoBit Manager (esqueleto modular pós-Onda 0).
-class OdontoBitApp extends StatelessWidget {
+/// Raiz modular da aplicação OdontoBit Manager (`ADR-0006`).
+class OdontoBitApp extends ConsumerWidget {
   const OdontoBitApp({super.key, this.config});
 
   final AppConfig? config;
 
-  static const Color _brandSeedColor = Color(0xFF0B6E99);
-
   @override
-  Widget build(BuildContext context) {
-    final effectiveConfig = config ?? AppConfig.fromEnvironment();
-    return MaterialApp(
-      title: 'OdontoBit',
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(appRouterProvider);
+    return MaterialApp.router(
+      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: _brandSeedColor),
-      ),
-      home: _BootstrapScreen(config: effectiveConfig),
-    );
-  }
-}
-
-class _BootstrapScreen extends StatelessWidget {
-  const _BootstrapScreen({required this.config});
-
-  final AppConfig config;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SelectionArea(
-      child: Scaffold(
-        key: const Key('odontobit-bootstrap'),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('OdontoBit', style: theme.textTheme.headlineMedium),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Ambiente configurado para ${config.apiBaseUrl}',
-                    style: theme.textTheme.bodyMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+      theme: AppTheme.light(),
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      routerConfig: router,
     );
   }
 }

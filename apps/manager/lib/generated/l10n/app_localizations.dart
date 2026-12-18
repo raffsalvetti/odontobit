@@ -1,0 +1,573 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_pt.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'l10n/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('pt'),
+    Locale('pt', 'BR'),
+  ];
+
+  /// No description provided for @appTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'OdontoBit'**
+  String get appTitle;
+
+  /// No description provided for @loginTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Acesso ao OdontoBit'**
+  String get loginTitle;
+
+  /// No description provided for @loginSubtitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Entre com suas credenciais corporativas'**
+  String get loginSubtitle;
+
+  /// No description provided for @emailLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'E-mail'**
+  String get emailLabel;
+
+  /// No description provided for @passwordLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Senha'**
+  String get passwordLabel;
+
+  /// No description provided for @loginSubmitButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Entrar'**
+  String get loginSubmitButton;
+
+  /// No description provided for @loginLoading.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Autenticando...'**
+  String get loginLoading;
+
+  /// No description provided for @errorEmailNotVerified.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Verifique seu endereço de e-mail antes de acessar o sistema.'**
+  String get errorEmailNotVerified;
+
+  /// No description provided for @errorSessionRevoked.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua sessão foi encerrada. Faça login novamente.'**
+  String get errorSessionRevoked;
+
+  /// No description provided for @errorAuthTokenInvalid.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua autenticação expirou. Faça login novamente.'**
+  String get errorAuthTokenInvalid;
+
+  /// No description provided for @errorInvalidCredentials.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Credenciais inválidas. Verifique e tente novamente.'**
+  String get errorInvalidCredentials;
+
+  /// No description provided for @errorGeneric.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível concluir a operação. Tente novamente.'**
+  String get errorGeneric;
+
+  /// No description provided for @changePasswordTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Troca obrigatória de senha'**
+  String get changePasswordTitle;
+
+  /// No description provided for @changePasswordDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua senha expirou conforme a política de segurança da clínica. Defina uma nova senha para continuar.'**
+  String get changePasswordDescription;
+
+  /// No description provided for @newPasswordLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nova senha'**
+  String get newPasswordLabel;
+
+  /// No description provided for @confirmPasswordLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Confirmar nova senha'**
+  String get confirmPasswordLabel;
+
+  /// No description provided for @changePasswordSubmitButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Atualizar senha'**
+  String get changePasswordSubmitButton;
+
+  /// No description provided for @passwordMismatchError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'As senhas informadas não coincidem.'**
+  String get passwordMismatchError;
+
+  /// No description provided for @passwordRequiredError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informe uma nova senha válida.'**
+  String get passwordRequiredError;
+
+  /// No description provided for @legalAcceptanceTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Aceite de Termos e DPA'**
+  String get legalAcceptanceTitle;
+
+  /// No description provided for @legalAcceptanceAdminDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Revise os documentos legais vigentes e registre o aceite da clínica para liberar o acesso.'**
+  String get legalAcceptanceAdminDescription;
+
+  /// No description provided for @legalAcceptanceNonAdminNotice.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Há documentos legais pendentes de aceite. Solicite ao Administrador da Clínica que conclua a aceitação dos Termos de Uso e DPA.'**
+  String get legalAcceptanceNonAdminNotice;
+
+  /// No description provided for @legalAcceptanceCheckboxLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Li e concordo com os documentos legais vigentes em nome da clínica.'**
+  String get legalAcceptanceCheckboxLabel;
+
+  /// No description provided for @legalAcceptanceSubmitButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Confirmar aceite'**
+  String get legalAcceptanceSubmitButton;
+
+  /// No description provided for @legalDocumentTermsTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Termos de Uso'**
+  String get legalDocumentTermsTitle;
+
+  /// No description provided for @legalDocumentDpaTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Acordo de Processamento de Dados (DPA)'**
+  String get legalDocumentDpaTitle;
+
+  /// No description provided for @legalVersionLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Versão {version}'**
+  String legalVersionLabel(String version);
+
+  /// No description provided for @suspendedTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Acesso temporariamente suspenso'**
+  String get suspendedTitle;
+
+  /// No description provided for @suspendedDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A assinatura da clínica encontra-se suspensa. Entre em contato com a administração para regularização.'**
+  String get suspendedDescription;
+
+  /// No description provided for @pendingPaymentTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Assinatura aguardando ativação'**
+  String get pendingPaymentTitle;
+
+  /// No description provided for @pendingPaymentDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A ativação da assinatura da clínica ainda está pendente de confirmação.'**
+  String get pendingPaymentDescription;
+
+  /// No description provided for @lockedTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sessão bloqueada por inatividade'**
+  String get lockedTitle;
+
+  /// No description provided for @lockedDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Por segurança, sua sessão foi bloqueada após o período de inatividade. Reautentique-se para continuar.'**
+  String get lockedDescription;
+
+  /// No description provided for @lockedReauthenticateButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Desbloquear sessão'**
+  String get lockedReauthenticateButton;
+
+  /// No description provided for @logoutButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sair'**
+  String get logoutButton;
+
+  /// No description provided for @retryButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tentar novamente'**
+  String get retryButton;
+
+  /// No description provided for @accessDeniedTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Acesso restrito'**
+  String get accessDeniedTitle;
+
+  /// No description provided for @accessDeniedDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seu perfil não possui permissão para acessar este recurso.'**
+  String get accessDeniedDescription;
+
+  /// No description provided for @readOnlyBannerMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Modo somente leitura ativo: alterações estão bloqueadas, mas consultas e exportações legais permanecem disponíveis.'**
+  String get readOnlyBannerMessage;
+
+  /// No description provided for @gracePeriodBannerMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Período de carência da assinatura ativo: regularize o pagamento para evitar restrições. A operação permanece liberada.'**
+  String get gracePeriodBannerMessage;
+
+  /// No description provided for @readOnlyActionTooltip.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ação indisponível no modo somente leitura.'**
+  String get readOnlyActionTooltip;
+
+  /// No description provided for @navDashboard.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Painel'**
+  String get navDashboard;
+
+  /// No description provided for @navClinic.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Clínica'**
+  String get navClinic;
+
+  /// No description provided for @navPatients.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pacientes'**
+  String get navPatients;
+
+  /// No description provided for @navAgenda.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Agenda'**
+  String get navAgenda;
+
+  /// No description provided for @navServices.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Serviços'**
+  String get navServices;
+
+  /// No description provided for @navClinical.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Prontuário'**
+  String get navClinical;
+
+  /// No description provided for @navFinancial.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Financeiro'**
+  String get navFinancial;
+
+  /// No description provided for @navReports.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Relatórios'**
+  String get navReports;
+
+  /// No description provided for @navLegalExports.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Exportações Legais'**
+  String get navLegalExports;
+
+  /// No description provided for @dashboardTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Painel inicial'**
+  String get dashboardTitle;
+
+  /// No description provided for @dashboardClinicCardTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Gestão da clínica'**
+  String get dashboardClinicCardTitle;
+
+  /// No description provided for @dashboardPatientsCardTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pacientes'**
+  String get dashboardPatientsCardTitle;
+
+  /// No description provided for @dashboardAgendaCardTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Agenda'**
+  String get dashboardAgendaCardTitle;
+
+  /// No description provided for @dashboardServicesCardTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Catálogo de serviços'**
+  String get dashboardServicesCardTitle;
+
+  /// No description provided for @dashboardClinicalCardTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Prontuário clínico'**
+  String get dashboardClinicalCardTitle;
+
+  /// No description provided for @dashboardFinancialCardTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Financeiro'**
+  String get dashboardFinancialCardTitle;
+
+  /// No description provided for @dashboardReportsCardTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Relatórios'**
+  String get dashboardReportsCardTitle;
+
+  /// No description provided for @regionalContextLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Região: {countryCode} • Moeda: {currencyCode} • Pacote: {packLabel}'**
+  String regionalContextLabel(
+    String countryCode,
+    String currencyCode,
+    String packLabel,
+  );
+
+  /// No description provided for @genericPackLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'GENERIC'**
+  String get genericPackLabel;
+
+  /// No description provided for @legalExportsTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Central de Exportações Legais'**
+  String get legalExportsTitle;
+
+  /// No description provided for @legalExportsDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Exporte prontuários e documentos obrigatórios mesmo em modo somente leitura.'**
+  String get legalExportsDescription;
+
+  /// No description provided for @legalExportsTriggerButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Exportar prontuário'**
+  String get legalExportsTriggerButton;
+
+  /// No description provided for @actionCreateRecord.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Novo registro'**
+  String get actionCreateRecord;
+
+  /// No description provided for @actionViewDetails.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Visualizar detalhes'**
+  String get actionViewDetails;
+
+  /// No description provided for @placeholderModuleDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Módulo {moduleName} habilitado para esta unidade.'**
+  String placeholderModuleDescription(String moduleName);
+
+  /// No description provided for @errorPlanLimitExceeded.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Limite do plano atingido ({currentUsage}/{maxAllowed}).'**
+  String errorPlanLimitExceeded(int currentUsage, int maxAllowed);
+
+  /// No description provided for @errorConcurrentModification.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Este registro foi modificado por outro usuário. Recarregue antes de salvar novamente.'**
+  String get errorConcurrentModification;
+
+  /// No description provided for @errorRateLimitExceeded.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Muitas solicitações em sequência. Aguarde {retryAfterSeconds}s e tente novamente.'**
+  String errorRateLimitExceeded(int retryAfterSeconds);
+
+  /// No description provided for @errorModuleDisabled.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Este módulo não está habilitado para a clínica.'**
+  String get errorModuleDisabled;
+
+  /// No description provided for @errorPermissionDenied.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Você não tem permissão para realizar esta ação.'**
+  String get errorPermissionDenied;
+}
+
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['pt'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when language+country codes are specified.
+  switch (locale.languageCode) {
+    case 'pt':
+      {
+        switch (locale.countryCode) {
+          case 'BR':
+            return AppLocalizationsPtBr();
+        }
+        break;
+      }
+  }
+
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'pt':
+      return AppLocalizationsPt();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

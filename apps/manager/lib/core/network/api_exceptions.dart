@@ -1,0 +1,212 @@
+import 'package:odontobit/generated/api/export.dart';
+
+/// Códigos canônicos de erro RFC 9457 emitidos pelo `services/api/` (`contratos-api-mvp.md` §2.3).
+abstract final class ApiErrorCodes {
+  static const String authTokenInvalid = 'AUTH_TOKEN_INVALID';
+  static const String sessionRevoked = 'SESSION_REVOKED';
+  static const String emailNotVerified = 'EMAIL_NOT_VERIFIED';
+  static const String passwordExpired = 'PASSWORD_EXPIRED';
+  static const String legalAcceptanceRequired = 'LEGAL_ACCEPTANCE_REQUIRED';
+  static const String tenantSuspended = 'TENANT_SUSPENDED';
+  static const String tenantReadOnly = 'TENANT_READ_ONLY';
+  static const String moduleDisabled = 'MODULE_DISABLED';
+  static const String permissionDenied = 'PERMISSION_DENIED';
+  static const String planLimitExceeded = 'PLAN_LIMIT_EXCEEDED';
+  static const String concurrentModification = 'CONCURRENT_MODIFICATION';
+  static const String rateLimitExceeded = 'RATE_LIMIT_EXCEEDED';
+}
+
+/// Exceção tipada base mapeada a partir de respostas RFC 9457 (`application/problem+json`).
+sealed class ApiException implements Exception {
+  const ApiException({
+    required this.statusCode,
+    required this.code,
+    required this.title,
+    required this.detail,
+    required this.requestId,
+    this.problemDetail,
+  });
+
+  final int statusCode;
+  final String code;
+  final String title;
+  final String detail;
+  final String requestId;
+  final ProblemDetail? problemDetail;
+
+  @override
+  String toString() =>
+      'ApiException(statusCode: $statusCode, code: $code, requestId: $requestId)';
+}
+
+final class AuthTokenInvalidException extends ApiException {
+  const AuthTokenInvalidException({
+    required super.statusCode,
+    required super.code,
+    required super.title,
+    required super.detail,
+    required super.requestId,
+    super.problemDetail,
+  });
+}
+
+final class SessionRevokedException extends ApiException {
+  const SessionRevokedException({
+    required super.statusCode,
+    required super.code,
+    required super.title,
+    required super.detail,
+    required super.requestId,
+    super.problemDetail,
+  });
+}
+
+final class EmailNotVerifiedException extends ApiException {
+  const EmailNotVerifiedException({
+    required super.statusCode,
+    required super.code,
+    required super.title,
+    required super.detail,
+    required super.requestId,
+    super.problemDetail,
+  });
+}
+
+final class PasswordExpiredException extends ApiException {
+  const PasswordExpiredException({
+    required super.statusCode,
+    required super.code,
+    required super.title,
+    required super.detail,
+    required super.requestId,
+    super.problemDetail,
+  });
+}
+
+final class LegalAcceptanceRequiredException extends ApiException {
+  const LegalAcceptanceRequiredException({
+    required super.statusCode,
+    required super.code,
+    required super.title,
+    required super.detail,
+    required super.requestId,
+    super.problemDetail,
+  });
+}
+
+final class TenantSuspendedException extends ApiException {
+  const TenantSuspendedException({
+    required super.statusCode,
+    required super.code,
+    required super.title,
+    required super.detail,
+    required super.requestId,
+    super.problemDetail,
+  });
+}
+
+final class TenantReadOnlyException extends ApiException {
+  const TenantReadOnlyException({
+    required super.statusCode,
+    required super.code,
+    required super.title,
+    required super.detail,
+    required super.requestId,
+    super.problemDetail,
+  });
+}
+
+final class ModuleDisabledException extends ApiException {
+  const ModuleDisabledException({
+    required super.statusCode,
+    required super.code,
+    required super.title,
+    required super.detail,
+    required super.requestId,
+    this.moduleCode,
+    super.problemDetail,
+  });
+
+  final String? moduleCode;
+}
+
+final class PermissionDeniedException extends ApiException {
+  const PermissionDeniedException({
+    required super.statusCode,
+    required super.code,
+    required super.title,
+    required super.detail,
+    required super.requestId,
+    super.problemDetail,
+  });
+}
+
+final class PlanLimitExceededException extends ApiException {
+  const PlanLimitExceededException({
+    required super.statusCode,
+    required super.code,
+    required super.title,
+    required super.detail,
+    required super.requestId,
+    this.limitKey,
+    this.currentUsage,
+    this.maxAllowed,
+    super.problemDetail,
+  });
+
+  final String? limitKey;
+  final int? currentUsage;
+  final int? maxAllowed;
+}
+
+final class ConcurrentModificationFailure extends ApiException {
+  const ConcurrentModificationFailure({
+    required super.statusCode,
+    required super.code,
+    required super.title,
+    required super.detail,
+    required super.requestId,
+    this.expectedEtag,
+    this.currentEtag,
+    super.problemDetail,
+  });
+
+  final String? expectedEtag;
+  final String? currentEtag;
+}
+
+final class RateLimitExceededException extends ApiException {
+  const RateLimitExceededException({
+    required super.statusCode,
+    required super.code,
+    required super.title,
+    required super.detail,
+    required super.requestId,
+    this.retryAfterSeconds,
+    super.problemDetail,
+  });
+
+  final int? retryAfterSeconds;
+}
+
+final class UnexpectedApiException extends ApiException {
+  const UnexpectedApiException({
+    required super.statusCode,
+    required super.code,
+    required super.title,
+    required super.detail,
+    required super.requestId,
+    super.problemDetail,
+  });
+}
+
+/// Decodifica um payload RFC 9457 (`ProblemDetail`) e headers HTTP na exceção tipada correspondente.
+ApiException mapProblemDetailToException({
+  required int statusCode,
+  required ProblemDetail problem,
+  String? retryAfterHeader,
+  String? expectedEtag,
+  String? currentEtag,
+}) {
+  throw UnimplementedError('mapProblemDetailToException');
+}
