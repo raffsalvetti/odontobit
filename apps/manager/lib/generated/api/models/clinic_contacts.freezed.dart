@@ -16,10 +16,10 @@ T _$identity<T>(T value) => value;
 mixin _$ClinicContacts {
 
 /// E-mail institucional de contato da clínica.
- String? get email;/// Telefone institucional em formato E.164 (ex.: +5511999998888).
+ String? get email;/// Telefone institucional em formato livre.
  String? get phone;/// Links ou perfis em redes sociais da clínica.
 @JsonKey(name: 'social_links') Map<String, String>? get socialLinks;/// Website institucional da clínica.
- String? get website;/// WhatsApp institucional em formato E.164 (ex.: +5511999998888).
+ String? get website;/// WhatsApp institucional em formato livre.
  String? get whatsapp;
 /// Create a copy of ClinicContacts
 /// with the given fields replaced by the non-null parameter values.
@@ -223,7 +223,7 @@ class _ClinicContacts implements ClinicContacts {
 
 /// E-mail institucional de contato da clínica.
 @override final  String? email;
-/// Telefone institucional em formato E.164 (ex.: +5511999998888).
+/// Telefone institucional em formato livre.
 @override final  String? phone;
 /// Links ou perfis em redes sociais da clínica.
  final  Map<String, String>? _socialLinks;
@@ -238,7 +238,7 @@ class _ClinicContacts implements ClinicContacts {
 
 /// Website institucional da clínica.
 @override final  String? website;
-/// WhatsApp institucional em formato E.164 (ex.: +5511999998888).
+/// WhatsApp institucional em formato livre.
 @override final  String? whatsapp;
 
 /// Create a copy of ClinicContacts

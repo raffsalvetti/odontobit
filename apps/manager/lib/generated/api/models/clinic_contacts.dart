@@ -13,7 +13,7 @@ abstract class ClinicContacts with _$ClinicContacts {
     /// E-mail institucional de contato da clínica.
     String? email,
 
-    /// Telefone institucional em formato E.164 (ex.: +5511999998888).
+    /// Telefone institucional em formato livre.
     String? phone,
 
     /// Links ou perfis em redes sociais da clínica.
@@ -22,7 +22,7 @@ abstract class ClinicContacts with _$ClinicContacts {
     /// Website institucional da clínica.
     String? website,
 
-    /// WhatsApp institucional em formato E.164 (ex.: +5511999998888).
+    /// WhatsApp institucional em formato livre.
     String? whatsapp,
   }) = _ClinicContacts;
 

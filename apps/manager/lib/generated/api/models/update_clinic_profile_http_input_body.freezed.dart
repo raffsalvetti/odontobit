@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$UpdateClinicProfileHttpInputBody {
 
-/// Endereço postal internacional da clínica/unidade.
+/// Endereço postal global da clínica/unidade.
  Address get address;/// Canais institucionais de contato da clínica.
  ClinicContacts get contacts;/// Tipo jurídico da clínica (INDIVIDUAL ou ORGANIZATION).
 @JsonKey(name: 'entity_type') UpdateClinicProfileHttpInputBodyEntityType get entityType;/// Razão social ou nome legal completo.
@@ -26,7 +26,7 @@ mixin _$UpdateClinicProfileHttpInputBody {
 @JsonKey(name: 'country_metadata') Map<String, dynamic>? get countryMetadata;/// Texto de rodapé institucional para novos documentos.
 @JsonKey(name: 'footer_text') String? get footerText;/// Registro de estabelecimento de saúde.
 @JsonKey(name: 'health_facility_reg') String? get healthFacilityReg;/// Cor primária institucional no formato #RRGGBB.
-@JsonKey(name: 'primary_color') String? get primaryColor;/// Validade do alvará sanitário em formato YYYY-MM-DD.
+@JsonKey(name: 'primary_color') String? get primaryColor;/// Data de vencimento do alvará sanitário em formato YYYY-MM-DD.
 @JsonKey(name: 'sanitary_license_expires_at') String? get sanitaryLicenseExpiresAt;/// Número do alvará sanitário.
 @JsonKey(name: 'sanitary_license_num') String? get sanitaryLicenseNum;/// Valor do identificador fiscal (aceita com ou sem pontuação).
 @JsonKey(name: 'tax_id') String? get taxId;/// Tipo do identificador fiscal conforme o CountryPack.
@@ -260,7 +260,7 @@ class _UpdateClinicProfileHttpInputBody implements UpdateClinicProfileHttpInputB
   const _UpdateClinicProfileHttpInputBody({required this.address, required this.contacts, @JsonKey(name: 'entity_type') required this.entityType, @JsonKey(name: 'legal_name') required this.legalName, @JsonKey(name: 'trade_name') required this.tradeName, @JsonKey(name: '\$schema') this.schema, @JsonKey(name: 'country_metadata') final  Map<String, dynamic>? countryMetadata, @JsonKey(name: 'footer_text') this.footerText, @JsonKey(name: 'health_facility_reg') this.healthFacilityReg, @JsonKey(name: 'primary_color') this.primaryColor, @JsonKey(name: 'sanitary_license_expires_at') this.sanitaryLicenseExpiresAt, @JsonKey(name: 'sanitary_license_num') this.sanitaryLicenseNum, @JsonKey(name: 'tax_id') this.taxId, @JsonKey(name: 'tax_id_type') this.taxIdType, @JsonKey(name: 'technical_director_user_id') this.technicalDirectorUserId}): _countryMetadata = countryMetadata;
   factory _UpdateClinicProfileHttpInputBody.fromJson(Map<String, dynamic> json) => _$UpdateClinicProfileHttpInputBodyFromJson(json);
 
-/// Endereço postal internacional da clínica/unidade.
+/// Endereço postal global da clínica/unidade.
 @override final  Address address;
 /// Canais institucionais de contato da clínica.
 @override final  ClinicContacts contacts;
@@ -290,7 +290,7 @@ class _UpdateClinicProfileHttpInputBody implements UpdateClinicProfileHttpInputB
 @override@JsonKey(name: 'health_facility_reg') final  String? healthFacilityReg;
 /// Cor primária institucional no formato #RRGGBB.
 @override@JsonKey(name: 'primary_color') final  String? primaryColor;
-/// Validade do alvará sanitário em formato YYYY-MM-DD.
+/// Data de vencimento do alvará sanitário em formato YYYY-MM-DD.
 @override@JsonKey(name: 'sanitary_license_expires_at') final  String? sanitaryLicenseExpiresAt;
 /// Número do alvará sanitário.
 @override@JsonKey(name: 'sanitary_license_num') final  String? sanitaryLicenseNum;

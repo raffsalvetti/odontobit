@@ -479,10 +479,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get clinicProfileContactsSectionTitle => 'Contatos Institucionais';
 
   @override
-  String get clinicProfileContactPhoneLabel => 'Telefone (E.164)';
+  String get clinicProfileContactPhoneLabel => 'Telefone';
 
   @override
-  String get clinicProfileContactWhatsappLabel => 'WhatsApp (E.164)';
+  String get clinicProfileContactWhatsappLabel => 'WhatsApp';
 
   @override
   String get clinicProfileContactEmailLabel => 'E-mail institucional';
@@ -602,10 +602,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get formInvalidWebsite =>
       'Informe uma URL válida iniciando com http:// ou https://.';
-
-  @override
-  String get formInvalidPhoneE164 =>
-      'Informe o número no formato internacional E.164 (ex.: +5511999998888).';
 
   @override
   String get formInvalidPrimaryColor =>
@@ -1105,10 +1101,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get clinicProfileContactsSectionTitle => 'Contatos Institucionais';
 
   @override
-  String get clinicProfileContactPhoneLabel => 'Telefone (E.164)';
+  String get clinicProfileContactPhoneLabel => 'Telefone';
 
   @override
-  String get clinicProfileContactWhatsappLabel => 'WhatsApp (E.164)';
+  String get clinicProfileContactWhatsappLabel => 'WhatsApp';
 
   @override
   String get clinicProfileContactEmailLabel => 'E-mail institucional';
@@ -1228,10 +1224,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get formInvalidWebsite =>
       'Informe uma URL válida iniciando com http:// ou https://.';
-
-  @override
-  String get formInvalidPhoneE164 =>
-      'Informe o número no formato internacional E.164 (ex.: +5511999998888).';
 
   @override
   String get formInvalidPrimaryColor =>

@@ -15,8 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$EligibleTechnicalDirector {
 
-/// Nome completo do profissional.
-@JsonKey(name: 'full_name') String get fullName;/// Registro profissional formatado (ex.: CRO-SP 12345).
+/// Nome completo do cirurgião-dentista.
+@JsonKey(name: 'full_name') String get fullName;/// Registro de conselho formatado (ex.: CRO-SP 12345).
 @JsonKey(name: 'license_formatted') String get licenseFormatted;/// UUID do usuário cirurgião-dentista ativo no tenant.
 @JsonKey(name: 'user_id') String get userId;
 /// Create a copy of EligibleTechnicalDirector
@@ -217,9 +217,9 @@ class _EligibleTechnicalDirector implements EligibleTechnicalDirector {
   const _EligibleTechnicalDirector({@JsonKey(name: 'full_name') required this.fullName, @JsonKey(name: 'license_formatted') required this.licenseFormatted, @JsonKey(name: 'user_id') required this.userId});
   factory _EligibleTechnicalDirector.fromJson(Map<String, dynamic> json) => _$EligibleTechnicalDirectorFromJson(json);
 
-/// Nome completo do profissional.
+/// Nome completo do cirurgião-dentista.
 @override@JsonKey(name: 'full_name') final  String fullName;
-/// Registro profissional formatado (ex.: CRO-SP 12345).
+/// Registro de conselho formatado (ex.: CRO-SP 12345).
 @override@JsonKey(name: 'license_formatted') final  String licenseFormatted;
 /// UUID do usuário cirurgião-dentista ativo no tenant.
 @override@JsonKey(name: 'user_id') final  String userId;
