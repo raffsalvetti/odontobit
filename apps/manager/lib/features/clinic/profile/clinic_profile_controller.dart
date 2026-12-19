@@ -24,6 +24,7 @@ enum ClinicProfileFeedbackKind {
   invalidLogoFile,
   planLimitExceeded,
   concurrentModification,
+  countryDocumentError,
   validationError,
   genericError,
 }
@@ -37,6 +38,10 @@ class ClinicProfileUiState {
     this.isUploadingLogo = false,
     this.feedbackKind = ClinicProfileFeedbackKind.none,
     this.errorDetail,
+    this.errorField,
+    this.errorReasonCode,
+    this.errorParams,
+    this.serverFieldErrors = const <String, String>{},
     this.limitCurrentUsage,
     this.limitMaxAllowed,
   });
@@ -46,6 +51,10 @@ class ClinicProfileUiState {
   final bool isUploadingLogo;
   final ClinicProfileFeedbackKind feedbackKind;
   final String? errorDetail;
+  final String? errorField;
+  final String? errorReasonCode;
+  final Map<String, String>? errorParams;
+  final Map<String, String> serverFieldErrors;
   final int? limitCurrentUsage;
   final int? limitMaxAllowed;
 
@@ -55,6 +64,10 @@ class ClinicProfileUiState {
     bool? isUploadingLogo,
     ClinicProfileFeedbackKind? feedbackKind,
     String? errorDetail,
+    String? errorField,
+    String? errorReasonCode,
+    Map<String, String>? errorParams,
+    Map<String, String>? serverFieldErrors,
     int? limitCurrentUsage,
     int? limitMaxAllowed,
     bool clearFeedback = false,
@@ -67,6 +80,14 @@ class ClinicProfileUiState {
           feedbackKind ??
           (clearFeedback ? ClinicProfileFeedbackKind.none : this.feedbackKind),
       errorDetail: clearFeedback ? null : (errorDetail ?? this.errorDetail),
+      errorField: clearFeedback ? null : (errorField ?? this.errorField),
+      errorReasonCode: clearFeedback
+          ? null
+          : (errorReasonCode ?? this.errorReasonCode),
+      errorParams: clearFeedback ? null : (errorParams ?? this.errorParams),
+      serverFieldErrors: clearFeedback
+          ? const <String, String>{}
+          : (serverFieldErrors ?? this.serverFieldErrors),
       limitCurrentUsage: clearFeedback
           ? null
           : (limitCurrentUsage ?? this.limitCurrentUsage),
@@ -311,11 +332,31 @@ class ClinicProfileController extends AsyncNotifier<ClinicProfileUiState> {
         feedbackKind: ClinicProfileFeedbackKind.concurrentModification,
         errorDetail: apiError.detail,
       ),
+      InvalidCountryDocumentException() => base.copyWith(
+        isSaving: false,
+        isUploadingLogo: false,
+        feedbackKind: ClinicProfileFeedbackKind.countryDocumentError,
+        errorDetail: apiError.detail,
+        errorField: apiError.field,
+        errorReasonCode: apiError.reasonCode,
+        errorParams: apiError.params,
+      ),
+      ValidationFailureException() => base.copyWith(
+        isSaving: false,
+        isUploadingLogo: false,
+        feedbackKind: ClinicProfileFeedbackKind.validationError,
+        errorDetail: apiError.detail,
+        errorField: apiError.field,
+        serverFieldErrors: _extractValidationFieldErrors(apiError),
+      ),
       ApiException(statusCode: 422) => base.copyWith(
         isSaving: false,
         isUploadingLogo: false,
         feedbackKind: ClinicProfileFeedbackKind.validationError,
         errorDetail: apiError.detail,
+        errorField: apiError.problemDetail?.field,
+        errorReasonCode: apiError.problemDetail?.reasonCode,
+        errorParams: apiError.problemDetail?.params,
       ),
       ApiException() => base.copyWith(
         isSaving: false,
@@ -384,6 +425,35 @@ String? _detectMagicMime(Uint8List bytes) {
     return 'image/jpeg';
   }
   return null;
+}
+
+Map<String, String> _extractValidationFieldErrors(
+  ValidationFailureException apiError,
+) {
+  final result = <String, String>{};
+  final rawField = apiError.field?.trim();
+  if (rawField != null && rawField.isNotEmpty && apiError.detail.isNotEmpty) {
+    result[_normalizeProblemFieldPath(rawField)] = apiError.detail;
+  }
+  final details = apiError.errors;
+  if (details != null) {
+    for (final item in details) {
+      final loc = item.location?.trim();
+      final msg = item.message?.trim();
+      if (loc != null && loc.isNotEmpty && msg != null && msg.isNotEmpty) {
+        result[_normalizeProblemFieldPath(loc)] = msg;
+      }
+    }
+  }
+  return result;
+}
+
+String _normalizeProblemFieldPath(String rawPath) {
+  var cleaned = rawPath.trim();
+  if (cleaned.startsWith('body.')) {
+    cleaned = cleaned.substring('body.'.length);
+  }
+  return cleaned;
 }
 
 String? _removeCaseInsensitiveHeader(

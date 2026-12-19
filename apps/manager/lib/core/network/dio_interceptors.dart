@@ -328,6 +328,8 @@ class AuthAndSessionInterceptor extends QueuedInterceptor {
       case PlanLimitExceededException():
       case ConcurrentModificationFailure():
       case RateLimitExceededException():
+      case InvalidCountryDocumentException():
+      case ValidationFailureException():
       case UnexpectedApiException():
         break;
     }

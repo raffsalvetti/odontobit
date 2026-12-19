@@ -28,11 +28,15 @@ class _ClinicLocalizationScreenState
   final TextEditingController _localeController = TextEditingController();
   final TextEditingController _currencyController = TextEditingController();
   final TextEditingController _timezoneController = TextEditingController();
+  final FocusNode _countryFocusNode = FocusNode();
 
   String? _syncedSignature;
+  bool _showGenericCountryHint = false;
+  String? _countryFieldError;
 
   @override
   void dispose() {
+    _countryFocusNode.dispose();
     _countryController.dispose();
     _localeController.dispose();
     _currencyController.dispose();
@@ -318,12 +322,39 @@ class _ClinicLocalizationScreenState
                         ),
                         onPressed: canEditRegional
                             ? () {
-                                if (!pkg.isGenericFallback) {
-                                  _countryController.text = pkg.countryCode;
+                                setState(() {
+                                  _countryFieldError = null;
+                                  if (!pkg.isGenericFallback) {
+                                    _countryController.text = pkg.countryCode;
+                                    _showGenericCountryHint = false;
+                                  } else {
+                                    final currentCountry = _countryController
+                                        .text
+                                        .trim()
+                                        .toUpperCase();
+                                    final matchesDedicated = data
+                                        .availablePackages
+                                        .any(
+                                          (p) =>
+                                              !p.isGenericFallback &&
+                                              p.countryCode.toUpperCase() ==
+                                                  currentCountry,
+                                        );
+                                    if (matchesDedicated) {
+                                      _countryController.clear();
+                                    }
+                                    _showGenericCountryHint = true;
+                                  }
+                                  _localeController.text = pkg.defaultLocale;
+                                  _currencyController.text =
+                                      pkg.defaultCurrency;
+                                  _timezoneController.text =
+                                      pkg.defaultTimezone;
+                                });
+                                if (pkg.isGenericFallback &&
+                                    _countryController.text.trim().isEmpty) {
+                                  _countryFocusNode.requestFocus();
                                 }
-                                _localeController.text = pkg.defaultLocale;
-                                _currencyController.text = pkg.defaultCurrency;
-                                _timezoneController.text = pkg.defaultTimezone;
                               }
                             : null,
                       ),
@@ -340,10 +371,23 @@ class _ClinicLocalizationScreenState
                     TextField(
                       key: AppWidgetKeys.clinicLocalizationCountryField,
                       controller: _countryController,
+                      focusNode: _countryFocusNode,
                       enabled: canEditRegional,
                       readOnly: !canEditRegional,
+                      onChanged: (_) {
+                        if (_countryFieldError != null) {
+                          setState(() {
+                            _countryFieldError = null;
+                          });
+                        }
+                      },
                       decoration: InputDecoration(
                         labelText: l10n.localizationCountryCodeLabel,
+                        helperText: _showGenericCountryHint
+                            ? l10n.localizationGenericCountryHint
+                            : null,
+                        helperMaxLines: 2,
+                        errorText: _countryFieldError,
                       ),
                     ),
                     TextField(
@@ -554,6 +598,15 @@ class _ClinicLocalizationScreenState
   }
 
   Future<void> _confirmAndSaveRegional(AppLocalizations l10n) async {
+    final normalizedCountry = _countryController.text.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z]{2}$').hasMatch(normalizedCountry)) {
+      setState(() {
+        _countryFieldError = l10n.formInvalidCountryIso2;
+      });
+      _countryFocusNode.requestFocus();
+      return;
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {

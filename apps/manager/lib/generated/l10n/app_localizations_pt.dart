@@ -528,6 +528,106 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get clinicLocalizationShortcutDescription =>
       'Gerencie país, idioma padrão, moeda e fuso horário da clínica.';
+
+  @override
+  String get localizationGenericCountryHint =>
+      'Para operar no modo Genérico, informe um código ISO-2 de país sem pacote dedicado (ex.: US, BO, AR).';
+
+  @override
+  String locErrInvalidCheckDigit(String field) {
+    return '$field inválido: dígito verificador incorreto.';
+  }
+
+  @override
+  String locErrInvalidLength(String field) {
+    return '$field inválido: comprimento fora do esperado.';
+  }
+
+  @override
+  String locErrInvalidLengthExpected(String field, String expectedLength) {
+    return '$field inválido: deve conter $expectedLength caracteres.';
+  }
+
+  @override
+  String locErrUnsupportedDocType(String field) {
+    return '$field: tipo de documento incompatível com a natureza jurídica e o pacote regional ativo.';
+  }
+
+  @override
+  String locErrInvalidPostalCode(String field) {
+    return '$field inválido: verifique o formato esperado para o país selecionado.';
+  }
+
+  @override
+  String locErrInvalidRegion(String field) {
+    return '$field inválido para o país selecionado.';
+  }
+
+  @override
+  String locErrRequiredMetadata(String field) {
+    return '$field é obrigatório para o pacote regional ativo.';
+  }
+
+  @override
+  String locErrUnknownMetadataKey(String field) {
+    return '$field: campo regional não suportado pelo pacote de localização ativo.';
+  }
+
+  @override
+  String locErrInvalidFormat(String field) {
+    return '$field está em formato inválido.';
+  }
+
+  @override
+  String locErrInvalidFormatExpectedLength(
+    String field,
+    String expectedLength,
+  ) {
+    return '$field inválido: informe $expectedLength dígitos.';
+  }
+
+  @override
+  String locErrGenericField(String field) {
+    return '$field inválido.';
+  }
+
+  @override
+  String formFieldRequired(String field) {
+    return '$field é obrigatório.';
+  }
+
+  @override
+  String get formInvalidEmail => 'Informe um e-mail institucional válido.';
+
+  @override
+  String get formInvalidWebsite =>
+      'Informe uma URL válida iniciando com http:// ou https://.';
+
+  @override
+  String get formInvalidPhoneE164 =>
+      'Informe o número no formato internacional E.164 (ex.: +5511999998888).';
+
+  @override
+  String get formInvalidPrimaryColor =>
+      'Informe a cor no formato hexadecimal #RRGGBB.';
+
+  @override
+  String get formInvalidCountryIso2 =>
+      'Informe o código ISO-2 do país com 2 letras (ex.: US, BO, AR).';
+
+  @override
+  String formInvalidFieldFormat(String field) {
+    return '$field está incompleto ou fora do formato esperado.';
+  }
+
+  @override
+  String formValidationSummaryError(int count) {
+    return 'Revise os $count campos destacados abaixo antes de salvar.';
+  }
+
+  @override
+  String get formValidationSummarySingleError =>
+      'Revise o campo destacado abaixo antes de salvar.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -1054,4 +1154,104 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get clinicLocalizationShortcutDescription =>
       'Gerencie país, idioma padrão, moeda e fuso horário da clínica.';
+
+  @override
+  String get localizationGenericCountryHint =>
+      'Para operar no modo Genérico, informe um código ISO-2 de país sem pacote dedicado (ex.: US, BO, AR).';
+
+  @override
+  String locErrInvalidCheckDigit(String field) {
+    return '$field inválido: dígito verificador incorreto.';
+  }
+
+  @override
+  String locErrInvalidLength(String field) {
+    return '$field inválido: comprimento fora do esperado.';
+  }
+
+  @override
+  String locErrInvalidLengthExpected(String field, String expectedLength) {
+    return '$field inválido: deve conter $expectedLength caracteres.';
+  }
+
+  @override
+  String locErrUnsupportedDocType(String field) {
+    return '$field: tipo de documento incompatível com a natureza jurídica e o pacote regional ativo.';
+  }
+
+  @override
+  String locErrInvalidPostalCode(String field) {
+    return '$field inválido: verifique o formato esperado para o país selecionado.';
+  }
+
+  @override
+  String locErrInvalidRegion(String field) {
+    return '$field inválido para o país selecionado.';
+  }
+
+  @override
+  String locErrRequiredMetadata(String field) {
+    return '$field é obrigatório para o pacote regional ativo.';
+  }
+
+  @override
+  String locErrUnknownMetadataKey(String field) {
+    return '$field: campo regional não suportado pelo pacote de localização ativo.';
+  }
+
+  @override
+  String locErrInvalidFormat(String field) {
+    return '$field está em formato inválido.';
+  }
+
+  @override
+  String locErrInvalidFormatExpectedLength(
+    String field,
+    String expectedLength,
+  ) {
+    return '$field inválido: informe $expectedLength dígitos.';
+  }
+
+  @override
+  String locErrGenericField(String field) {
+    return '$field inválido.';
+  }
+
+  @override
+  String formFieldRequired(String field) {
+    return '$field é obrigatório.';
+  }
+
+  @override
+  String get formInvalidEmail => 'Informe um e-mail institucional válido.';
+
+  @override
+  String get formInvalidWebsite =>
+      'Informe uma URL válida iniciando com http:// ou https://.';
+
+  @override
+  String get formInvalidPhoneE164 =>
+      'Informe o número no formato internacional E.164 (ex.: +5511999998888).';
+
+  @override
+  String get formInvalidPrimaryColor =>
+      'Informe a cor no formato hexadecimal #RRGGBB.';
+
+  @override
+  String get formInvalidCountryIso2 =>
+      'Informe o código ISO-2 do país com 2 letras (ex.: US, BO, AR).';
+
+  @override
+  String formInvalidFieldFormat(String field) {
+    return '$field está incompleto ou fora do formato esperado.';
+  }
+
+  @override
+  String formValidationSummaryError(int count) {
+    return 'Revise os $count campos destacados abaixo antes de salvar.';
+  }
+
+  @override
+  String get formValidationSummarySingleError =>
+      'Revise o campo destacado abaixo antes de salvar.';
 }

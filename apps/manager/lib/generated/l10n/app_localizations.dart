@@ -1024,6 +1024,132 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Gerencie país, idioma padrão, moeda e fuso horário da clínica.'**
   String get clinicLocalizationShortcutDescription;
+
+  /// No description provided for @localizationGenericCountryHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Para operar no modo Genérico, informe um código ISO-2 de país sem pacote dedicado (ex.: US, BO, AR).'**
+  String get localizationGenericCountryHint;
+
+  /// No description provided for @locErrInvalidCheckDigit.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} inválido: dígito verificador incorreto.'**
+  String locErrInvalidCheckDigit(String field);
+
+  /// No description provided for @locErrInvalidLength.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} inválido: comprimento fora do esperado.'**
+  String locErrInvalidLength(String field);
+
+  /// No description provided for @locErrInvalidLengthExpected.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} inválido: deve conter {expectedLength} caracteres.'**
+  String locErrInvalidLengthExpected(String field, String expectedLength);
+
+  /// No description provided for @locErrUnsupportedDocType.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field}: tipo de documento incompatível com a natureza jurídica e o pacote regional ativo.'**
+  String locErrUnsupportedDocType(String field);
+
+  /// No description provided for @locErrInvalidPostalCode.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} inválido: verifique o formato esperado para o país selecionado.'**
+  String locErrInvalidPostalCode(String field);
+
+  /// No description provided for @locErrInvalidRegion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} inválido para o país selecionado.'**
+  String locErrInvalidRegion(String field);
+
+  /// No description provided for @locErrRequiredMetadata.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} é obrigatório para o pacote regional ativo.'**
+  String locErrRequiredMetadata(String field);
+
+  /// No description provided for @locErrUnknownMetadataKey.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field}: campo regional não suportado pelo pacote de localização ativo.'**
+  String locErrUnknownMetadataKey(String field);
+
+  /// No description provided for @locErrInvalidFormat.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} está em formato inválido.'**
+  String locErrInvalidFormat(String field);
+
+  /// No description provided for @locErrInvalidFormatExpectedLength.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} inválido: informe {expectedLength} dígitos.'**
+  String locErrInvalidFormatExpectedLength(String field, String expectedLength);
+
+  /// No description provided for @locErrGenericField.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} inválido.'**
+  String locErrGenericField(String field);
+
+  /// No description provided for @formFieldRequired.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} é obrigatório.'**
+  String formFieldRequired(String field);
+
+  /// No description provided for @formInvalidEmail.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informe um e-mail institucional válido.'**
+  String get formInvalidEmail;
+
+  /// No description provided for @formInvalidWebsite.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informe uma URL válida iniciando com http:// ou https://.'**
+  String get formInvalidWebsite;
+
+  /// No description provided for @formInvalidPhoneE164.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informe o número no formato internacional E.164 (ex.: +5511999998888).'**
+  String get formInvalidPhoneE164;
+
+  /// No description provided for @formInvalidPrimaryColor.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informe a cor no formato hexadecimal #RRGGBB.'**
+  String get formInvalidPrimaryColor;
+
+  /// No description provided for @formInvalidCountryIso2.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informe o código ISO-2 do país com 2 letras (ex.: US, BO, AR).'**
+  String get formInvalidCountryIso2;
+
+  /// No description provided for @formInvalidFieldFormat.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} está incompleto ou fora do formato esperado.'**
+  String formInvalidFieldFormat(String field);
+
+  /// No description provided for @formValidationSummaryError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Revise os {count} campos destacados abaixo antes de salvar.'**
+  String formValidationSummaryError(int count);
+
+  /// No description provided for @formValidationSummarySingleError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Revise o campo destacado abaixo antes de salvar.'**
+  String get formValidationSummarySingleError;
 }
 
 class _AppLocalizationsDelegate

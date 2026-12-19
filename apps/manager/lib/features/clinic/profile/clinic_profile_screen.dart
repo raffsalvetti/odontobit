@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:odontobit/app/keys/widget_keys.dart';
 import 'package:odontobit/app/theme/app_semantic_colors.dart';
 import 'package:odontobit/app/theme/app_tokens.dart';
 import 'package:odontobit/core/auth/permission_codes.dart';
+import 'package:odontobit/core/formatting/declarative_mask_formatter.dart';
+import 'package:odontobit/core/localization/localization_error_localizer.dart';
 import 'package:odontobit/core/session/session_bootstrap_provider.dart';
 import 'package:odontobit/core/session/session_state.dart';
 import 'package:odontobit/features/clinic/profile/branding_file_picker.dart';
@@ -59,6 +62,11 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
   String? _syncedUnitId;
   int? _syncedVersion;
   String _initialTaxIdText = '';
+  String _initialPostalCodeText = '';
+  String _initialCountryText = '';
+  final Map<String, String> _initialExtraValues = <String, String>{};
+  final Map<String, String> _clientFieldErrors = <String, String>{};
+  final Set<String> _clearedServerErrorFields = <String>{};
 
   @override
   void initState() {
@@ -148,8 +156,10 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
     _districtController.text = profile.address.district ?? '';
     _cityController.text = profile.address.city ?? '';
     _stateController.text = profile.address.state ?? '';
-    _postalCodeController.text = profile.address.postalCode ?? '';
-    _countryController.text = profile.address.country ?? '';
+    _initialPostalCodeText = (profile.address.postalCode ?? '').trim();
+    _postalCodeController.text = _initialPostalCodeText;
+    _initialCountryText = (profile.address.country ?? '').trim();
+    _countryController.text = _initialCountryText;
     _phoneController.text = profile.contacts.phone ?? '';
     _whatsappController.text = profile.contacts.whatsapp ?? '';
     _emailController.text = profile.contacts.email ?? '';
@@ -158,6 +168,9 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
     _footerTextController.text = profile.footerText ?? '';
 
     _extraEnumValues.clear();
+    _initialExtraValues.clear();
+    _clientFieldErrors.clear();
+    _clearedServerErrorFields.clear();
     for (final ctrl in _extraTextControllers.values) {
       ctrl.clear();
     }
@@ -165,7 +178,51 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
       final valueStr = entry.value?.toString() ?? '';
       _extraControllerFor(entry.key).text = valueStr;
       _extraEnumValues[entry.key] = valueStr.isEmpty ? null : valueStr;
+      _initialExtraValues[entry.key] = valueStr.trim();
     }
+  }
+
+  void _clearFieldError(String fieldKey) {
+    if (_clientFieldErrors.containsKey(fieldKey) ||
+        !_clearedServerErrorFields.contains(fieldKey)) {
+      setState(() {
+        _clientFieldErrors.remove(fieldKey);
+        _clearedServerErrorFields.add(fieldKey);
+      });
+    }
+  }
+
+  Map<String, String> _buildEffectiveFieldErrors({
+    required AppLocalizations l10n,
+    required ClientLocalizationMetadata? metadata,
+    required String entityTypeApi,
+    required ClinicProfileUiState uiState,
+  }) {
+    final combined = <String, String>{};
+    if (uiState.feedbackKind ==
+            ClinicProfileFeedbackKind.countryDocumentError &&
+        uiState.errorField != null &&
+        uiState.errorField!.trim().isNotEmpty) {
+      final key = uiState.errorField!.trim();
+      if (!_clearedServerErrorFields.contains(key)) {
+        combined[key] = localizeCountryValidationError(
+          l10n: l10n,
+          metadata: metadata,
+          entityTypeApi: entityTypeApi,
+          field: uiState.errorField,
+          reasonCode: uiState.errorReasonCode,
+          params: uiState.errorParams,
+          fallbackDetail: uiState.errorDetail,
+        );
+      }
+    }
+    for (final entry in uiState.serverFieldErrors.entries) {
+      if (!_clearedServerErrorFields.contains(entry.key)) {
+        combined[entry.key] = entry.value;
+      }
+    }
+    combined.addAll(_clientFieldErrors);
+    return combined;
   }
 
   @override
@@ -195,6 +252,18 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
         : 'ORGANIZATION';
     final taxIdSpec = _resolveTaxIdSpec(metadata, entityTypeApi);
     final extraFields = _resolveVisibleExtraFields(metadata, entityTypeApi);
+    final fieldErrors = _buildEffectiveFieldErrors(
+      l10n: l10n,
+      metadata: metadata,
+      entityTypeApi: entityTypeApi,
+      uiState: uiState,
+    );
+    final hasClientValidationErrors = _clientFieldErrors.isNotEmpty;
+    final showActionFeedbackBanner =
+        hasClientValidationErrors ||
+        (uiState.feedbackKind != ClinicProfileFeedbackKind.none &&
+            uiState.feedbackKind != ClinicProfileFeedbackKind.saved &&
+            uiState.feedbackKind != ClinicProfileFeedbackKind.logoUpdated);
 
     return Scaffold(
       key: AppWidgetKeys.clinicProfileScreen,
@@ -218,22 +287,6 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                     _ReadOnlyPermissionNotice(
                       message: l10n.clinicProfileReadOnlyPermissionNotice,
                     ),
-                  if (uiState.feedbackKind != ClinicProfileFeedbackKind.none)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                      child: _FeedbackBanner(
-                        key: AppWidgetKeys.clinicProfileFeedbackBanner,
-                        uiState: uiState,
-                        l10n: l10n,
-                        onReload: () {
-                          unawaited(
-                            ref
-                                .read(clinicProfileControllerProvider.notifier)
-                                .reload(),
-                          );
-                        },
-                      ),
-                    ),
                   if (uiAsync.isLoading && uiState.profile == null)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
@@ -245,6 +298,7 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                       l10n: l10n,
                       profile: uiState.profile,
                       taxIdSpec: taxIdSpec,
+                      fieldErrors: fieldErrors,
                       canEdit: canEdit,
                     ),
                     if (extraFields.isNotEmpty) ...<Widget>[
@@ -253,6 +307,7 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                         context: context,
                         l10n: l10n,
                         extraFields: extraFields,
+                        fieldErrors: fieldErrors,
                         canEdit: canEdit,
                       ),
                     ],
@@ -261,12 +316,14 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                       context: context,
                       l10n: l10n,
                       addressSchema: metadata?.addressSchema,
+                      fieldErrors: fieldErrors,
                       canEdit: canEdit,
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     _buildContactsCard(
                       context: context,
                       l10n: l10n,
+                      fieldErrors: fieldErrors,
                       canEdit: canEdit,
                     ),
                     const SizedBox(height: AppSpacing.lg),
@@ -274,9 +331,31 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                       context: context,
                       l10n: l10n,
                       uiState: uiState,
+                      fieldErrors: fieldErrors,
                       canEdit: canEdit,
                     ),
                     const SizedBox(height: AppSpacing.lg),
+                    if (showActionFeedbackBanner)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                        child: _FeedbackBanner(
+                          key: AppWidgetKeys.clinicProfileFeedbackBanner,
+                          uiState: uiState,
+                          l10n: l10n,
+                          metadata: metadata,
+                          entityTypeApi: entityTypeApi,
+                          clientValidationErrorCount: _clientFieldErrors.length,
+                          onReload: () {
+                            unawaited(
+                              ref
+                                  .read(
+                                    clinicProfileControllerProvider.notifier,
+                                  )
+                                  .reload(),
+                            );
+                          },
+                        ),
+                      ),
                     Align(
                       alignment: Alignment.centerRight,
                       child: FilledButton.icon(
@@ -311,6 +390,7 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
     required AppLocalizations l10n,
     required ClinicProfileDto? profile,
     required ClinicTaxIdTypeSpec? taxIdSpec,
+    required Map<String, String> fieldErrors,
     required bool canEdit,
   }) {
     final textTheme = Theme.of(context).textTheme;
@@ -318,8 +398,16 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
     final semantic = AppSemanticColors.maybeOf(context);
 
     final taxLabel = taxIdSpec != null
-        ? _resolveLabel(l10n, taxIdSpec.labelKey, taxIdSpec.fallbackLabel)
+        ? resolveLocalizationLabel(
+            l10n,
+            taxIdSpec.labelKey,
+            taxIdSpec.fallbackLabel,
+          )
         : l10n.locGenericDocTaxId;
+    final taxMask = taxIdSpec?.mask?.trim();
+    final taxFormatters = (taxMask != null && taxMask.isNotEmpty)
+        ? <TextInputFormatter>[DeclarativeMaskFormatter(taxMask)]
+        : const <TextInputFormatter>[];
 
     final directors =
         profile?.eligibleTechnicalDirectors ??
@@ -373,6 +461,8 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                       if (selection.isNotEmpty) {
                         setState(() {
                           _entityType = selection.first;
+                          _clientFieldErrors.remove('tax_id');
+                          _clearedServerErrorFields.add('tax_id');
                         });
                       }
                     }
@@ -385,8 +475,10 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                 controller: _legalNameController,
                 enabled: canEdit,
                 readOnly: !canEdit,
+                onChanged: (_) => _clearFieldError('legal_name'),
                 decoration: InputDecoration(
                   labelText: l10n.clinicProfileLegalNameLabel,
+                  errorText: fieldErrors['legal_name'],
                 ),
               ),
               second: TextField(
@@ -394,8 +486,10 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                 controller: _tradeNameController,
                 enabled: canEdit,
                 readOnly: !canEdit,
+                onChanged: (_) => _clearFieldError('trade_name'),
                 decoration: InputDecoration(
                   labelText: l10n.clinicProfileTradeNameLabel,
+                  errorText: fieldErrors['trade_name'],
                 ),
               ),
             ),
@@ -406,9 +500,13 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                 controller: _taxIdController,
                 enabled: canEdit,
                 readOnly: !canEdit,
+                inputFormatters: taxFormatters,
+                onChanged: (_) => _clearFieldError('tax_id'),
                 decoration: InputDecoration(
                   labelText: taxLabel,
                   hintText: taxIdSpec?.mask,
+                  errorText:
+                      fieldErrors['tax_id'] ?? fieldErrors['tax_id_type'],
                 ),
               ),
               second: TextField(
@@ -438,6 +536,7 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                 onTap: canEdit ? () => unawaited(_pickExpiryDate()) : null,
                 decoration: InputDecoration(
                   labelText: l10n.clinicProfileSanitaryLicenseExpiresLabel,
+                  errorText: fieldErrors['sanitary_license_expires_at'],
                   suffixIcon: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
@@ -463,6 +562,7 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
             InputDecorator(
               decoration: InputDecoration(
                 labelText: l10n.clinicProfileTechnicalDirectorLabel,
+                errorText: fieldErrors['technical_director_user_id'],
               ),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String?>(
@@ -543,6 +643,7 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
     required BuildContext context,
     required AppLocalizations l10n,
     required List<ExtraClinicFieldSpec> extraFields,
+    required Map<String, String> fieldErrors,
     required bool canEdit,
   }) {
     final textTheme = Theme.of(context).textTheme;
@@ -562,6 +663,8 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
               _buildExtraField(
                 l10n: l10n,
                 spec: extraFields[i],
+                errorText:
+                    fieldErrors['country_metadata.${extraFields[i].key}'],
                 canEdit: canEdit,
               ),
             ],
@@ -574,9 +677,15 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
   Widget _buildExtraField({
     required AppLocalizations l10n,
     required ExtraClinicFieldSpec spec,
+    required String? errorText,
     required bool canEdit,
   }) {
-    final label = _resolveLabel(l10n, spec.labelKey, spec.fallbackLabel);
+    final label = resolveLocalizationLabel(
+      l10n,
+      spec.labelKey,
+      spec.fallbackLabel,
+    );
+    final fieldKey = 'country_metadata.${spec.key}';
     if (spec.type.toLowerCase() == 'enum') {
       final optionEntries = _resolveExtraFieldOptions(l10n, spec);
       final currentVal = _extraEnumValues[spec.key];
@@ -589,7 +698,7 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
       return KeyedSubtree(
         key: AppWidgetKeys.clinicProfileExtraField(spec.key),
         child: InputDecorator(
-          decoration: InputDecoration(labelText: label),
+          decoration: InputDecoration(labelText: label, errorText: errorText),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String?>(
               isExpanded: true,
@@ -607,6 +716,8 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                       setState(() {
                         _extraEnumValues[spec.key] = value;
                         _extraControllerFor(spec.key).text = value ?? '';
+                        _clientFieldErrors.remove(fieldKey);
+                        _clearedServerErrorFields.add(fieldKey);
                       });
                     }
                   : null,
@@ -616,15 +727,26 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
       );
     }
 
+    final extraMask = spec.mask?.trim();
+    final extraFormatters = (extraMask != null && extraMask.isNotEmpty)
+        ? <TextInputFormatter>[DeclarativeMaskFormatter(extraMask)]
+        : const <TextInputFormatter>[];
+
     return TextField(
       key: AppWidgetKeys.clinicProfileExtraField(spec.key),
       controller: _extraControllerFor(spec.key),
       enabled: canEdit,
       readOnly: !canEdit,
+      inputFormatters: extraFormatters,
+      onChanged: (_) => _clearFieldError(fieldKey),
       maxLength: (spec.maxLength != null && spec.maxLength! > 0)
           ? spec.maxLength
           : null,
-      decoration: InputDecoration(labelText: label, hintText: spec.mask),
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: spec.mask,
+        errorText: errorText,
+      ),
     );
   }
 
@@ -632,24 +754,29 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
     required BuildContext context,
     required AppLocalizations l10n,
     required AddressSchemaMetadata? addressSchema,
+    required Map<String, String> fieldErrors,
     required bool canEdit,
   }) {
     final textTheme = Theme.of(context).textTheme;
     final postalCodeLabel = addressSchema != null
-        ? _resolveLabel(
+        ? resolveLocalizationLabel(
             l10n,
             addressSchema.postalCodeLabelKey,
             addressSchema.fallbackPostalCodeLabel,
           )
         : l10n.locGenericAddressPostalCode;
     final stateLabel = addressSchema != null
-        ? _resolveLabel(
+        ? resolveLocalizationLabel(
             l10n,
             addressSchema.stateLabelKey,
             addressSchema.fallbackStateLabel,
           )
         : l10n.locGenericAddressState;
     final showDistrict = addressSchema?.districtVisible ?? true;
+    final postalMask = addressSchema?.postalCodeMask?.trim();
+    final postalFormatters = (postalMask != null && postalMask.isNotEmpty)
+        ? <TextInputFormatter>[DeclarativeMaskFormatter(postalMask)]
+        : const <TextInputFormatter>[];
 
     return Card(
       child: Padding(
@@ -668,17 +795,22 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                 controller: _postalCodeController,
                 enabled: canEdit,
                 readOnly: !canEdit,
+                inputFormatters: postalFormatters,
+                onChanged: (_) => _clearFieldError('address.postal_code'),
                 decoration: InputDecoration(
                   labelText: postalCodeLabel,
                   hintText: addressSchema?.postalCodeMask,
+                  errorText: fieldErrors['address.postal_code'],
                 ),
               ),
               second: TextField(
                 controller: _countryController,
                 enabled: canEdit,
                 readOnly: !canEdit,
+                onChanged: (_) => _clearFieldError('address.country'),
                 decoration: InputDecoration(
                   labelText: l10n.clinicProfileAddressCountryLabel,
+                  errorText: fieldErrors['address.country'],
                 ),
               ),
             ),
@@ -736,7 +868,11 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                 controller: _stateController,
                 enabled: canEdit,
                 readOnly: !canEdit,
-                decoration: InputDecoration(labelText: stateLabel),
+                onChanged: (_) => _clearFieldError('address.state'),
+                decoration: InputDecoration(
+                  labelText: stateLabel,
+                  errorText: fieldErrors['address.state'],
+                ),
               ),
             ),
           ],
@@ -748,6 +884,7 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
   Widget _buildContactsCard({
     required BuildContext context,
     required AppLocalizations l10n,
+    required Map<String, String> fieldErrors,
     required bool canEdit,
   }) {
     final textTheme = Theme.of(context).textTheme;
@@ -767,16 +904,20 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                 controller: _phoneController,
                 enabled: canEdit,
                 readOnly: !canEdit,
+                onChanged: (_) => _clearFieldError('contacts.phone'),
                 decoration: InputDecoration(
                   labelText: l10n.clinicProfileContactPhoneLabel,
+                  errorText: fieldErrors['contacts.phone'],
                 ),
               ),
               second: TextField(
                 controller: _whatsappController,
                 enabled: canEdit,
                 readOnly: !canEdit,
+                onChanged: (_) => _clearFieldError('contacts.whatsapp'),
                 decoration: InputDecoration(
                   labelText: l10n.clinicProfileContactWhatsappLabel,
+                  errorText: fieldErrors['contacts.whatsapp'],
                 ),
               ),
             ),
@@ -786,16 +927,20 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                 controller: _emailController,
                 enabled: canEdit,
                 readOnly: !canEdit,
+                onChanged: (_) => _clearFieldError('contacts.email'),
                 decoration: InputDecoration(
                   labelText: l10n.clinicProfileContactEmailLabel,
+                  errorText: fieldErrors['contacts.email'],
                 ),
               ),
               second: TextField(
                 controller: _websiteController,
                 enabled: canEdit,
                 readOnly: !canEdit,
+                onChanged: (_) => _clearFieldError('contacts.website'),
                 decoration: InputDecoration(
                   labelText: l10n.clinicProfileContactWebsiteLabel,
+                  errorText: fieldErrors['contacts.website'],
                 ),
               ),
             ),
@@ -809,6 +954,7 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
     required BuildContext context,
     required AppLocalizations l10n,
     required ClinicProfileUiState uiState,
+    required Map<String, String> fieldErrors,
     required bool canEdit,
   }) {
     final textTheme = Theme.of(context).textTheme;
@@ -845,8 +991,10 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                     controller: _primaryColorController,
                     enabled: canEdit,
                     readOnly: !canEdit,
+                    onChanged: (_) => _clearFieldError('primary_color'),
                     decoration: InputDecoration(
                       labelText: l10n.clinicProfilePrimaryColorLabel,
+                      errorText: fieldErrors['primary_color'],
                     ),
                   ),
                 ),
@@ -953,16 +1101,195 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
   Future<void> _pickAndUploadLogo(
     CreateClinicLogoUploadUrlhttpInputBodyVariant variant,
   ) async {
+    final l10n = AppLocalizations.of(context);
     final file = await ref.read(brandingFilePickerProvider).pickLogoImage();
     if (file == null || !mounted) {
       return;
     }
-    await ref
+    final ok = await ref
         .read(clinicProfileControllerProvider.notifier)
         .uploadLogo(variant: variant, file: file);
+    if (ok && mounted) {
+      _showSuccessToast(l10n.clinicProfileLogoUpdatedMessage);
+    }
+  }
+
+  void _showSuccessToast(String message) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) {
+      return;
+    }
+    final colorScheme = Theme.of(context).colorScheme;
+    final semantic = AppSemanticColors.maybeOf(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor:
+              semantic?.success.container ?? colorScheme.primaryContainer,
+          content: Row(
+            children: <Widget>[
+              Icon(
+                Icons.check_circle_outline,
+                color:
+                    semantic?.success.onContainer ??
+                    colorScheme.onPrimaryContainer,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  message,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color:
+                        semantic?.success.onContainer ??
+                        colorScheme.onPrimaryContainer,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+  }
+
+  Map<String, String> _validateFormFields({
+    required AppLocalizations l10n,
+    required ClientLocalizationMetadata? metadata,
+    required ClinicTaxIdTypeSpec? taxIdSpec,
+    required List<ExtraClinicFieldSpec> visibleExtra,
+    required ClinicProfileDto? currentProfile,
+  }) {
+    final errors = <String, String>{};
+
+    if (_legalNameController.text.trim().isEmpty) {
+      errors['legal_name'] = l10n.formFieldRequired(
+        l10n.clinicProfileLegalNameLabel,
+      );
+    }
+    if (_tradeNameController.text.trim().isEmpty) {
+      errors['trade_name'] = l10n.formFieldRequired(
+        l10n.clinicProfileTradeNameLabel,
+      );
+    }
+
+    final rawTaxId = _taxIdController.text.trim();
+    final taxIdUnchanged =
+        currentProfile != null &&
+        _entityType == currentProfile.entityType &&
+        rawTaxId == _initialTaxIdText;
+    if (rawTaxId.isNotEmpty && !taxIdUnchanged && taxIdSpec != null) {
+      final taxLabel = resolveLocalizationLabel(
+        l10n,
+        taxIdSpec.labelKey,
+        taxIdSpec.fallbackLabel,
+      );
+      if (!_matchesSpecPattern(
+        value: rawTaxId,
+        pattern: taxIdSpec.pattern,
+        mask: taxIdSpec.mask,
+      )) {
+        errors['tax_id'] = l10n.formInvalidFieldFormat(taxLabel);
+      }
+    }
+
+    final postalCode = _postalCodeController.text.trim();
+    final postalUnchanged =
+        currentProfile != null && postalCode == _initialPostalCodeText;
+    final postalMask = metadata?.addressSchema.postalCodeMask?.trim();
+    if (postalCode.isNotEmpty &&
+        !postalUnchanged &&
+        postalMask != null &&
+        postalMask.isNotEmpty) {
+      final expectedSlots = countMaskPlaceholders(postalMask);
+      final stripped = stripMaskLiterals(postalCode, postalMask);
+      if (expectedSlots > 0 && stripped.length != expectedSlots) {
+        final postalLabel = resolveLocalizationLabel(
+          l10n,
+          metadata!.addressSchema.postalCodeLabelKey,
+          metadata.addressSchema.fallbackPostalCodeLabel,
+        );
+        errors['address.postal_code'] = l10n.locErrInvalidPostalCode(
+          postalLabel,
+        );
+      }
+    }
+
+    final country = _countryController.text.trim();
+    final countryUnchanged =
+        currentProfile != null && country == _initialCountryText;
+    if (country.isNotEmpty &&
+        !countryUnchanged &&
+        !RegExp(r'^[A-Za-z]{2}$').hasMatch(country)) {
+      errors['address.country'] = l10n.formInvalidCountryIso2;
+    }
+
+    for (final spec in visibleExtra) {
+      final fieldKey = 'country_metadata.${spec.key}';
+      final label = resolveLocalizationLabel(
+        l10n,
+        spec.labelKey,
+        spec.fallbackLabel,
+      );
+      final value = spec.type.toLowerCase() == 'enum'
+          ? (_extraEnumValues[spec.key]?.trim() ?? '')
+          : _extraControllerFor(spec.key).text.trim();
+      final unchanged =
+          currentProfile != null &&
+          _entityType == currentProfile.entityType &&
+          value == (_initialExtraValues[spec.key] ?? '');
+
+      if (spec.requiredValue && value.isEmpty) {
+        errors[fieldKey] = l10n.formFieldRequired(label);
+      } else if (value.isNotEmpty &&
+          !unchanged &&
+          !_matchesSpecPattern(
+            value: value,
+            pattern: spec.pattern,
+            mask: spec.mask,
+          )) {
+        errors[fieldKey] = l10n.formInvalidFieldFormat(label);
+      }
+    }
+
+    final phone = _phoneController.text.trim();
+    if (phone.isNotEmpty && !RegExp(r'^\+[1-9]\d{6,14}$').hasMatch(phone)) {
+      errors['contacts.phone'] = l10n.formInvalidPhoneE164;
+    }
+
+    final whatsapp = _whatsappController.text.trim();
+    if (whatsapp.isNotEmpty &&
+        !RegExp(r'^\+[1-9]\d{6,14}$').hasMatch(whatsapp)) {
+      errors['contacts.whatsapp'] = l10n.formInvalidPhoneE164;
+    }
+
+    final email = _emailController.text.trim();
+    if (email.isNotEmpty &&
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      errors['contacts.email'] = l10n.formInvalidEmail;
+    }
+
+    final website = _websiteController.text.trim();
+    if (website.isNotEmpty) {
+      final parsed = Uri.tryParse(website);
+      if (parsed == null ||
+          (parsed.scheme != 'http' && parsed.scheme != 'https') ||
+          parsed.host.isEmpty) {
+        errors['contacts.website'] = l10n.formInvalidWebsite;
+      }
+    }
+
+    final primaryColor = _primaryColorController.text.trim();
+    if (primaryColor.isNotEmpty &&
+        !RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(primaryColor)) {
+      errors['primary_color'] = l10n.formInvalidPrimaryColor;
+    }
+
+    return errors;
   }
 
   Future<void> _saveProfile(ClinicTaxIdTypeSpec? taxIdSpec) async {
+    final l10n = AppLocalizations.of(context);
     final currentProfile = ref
         .read(clinicProfileControllerProvider)
         .valueOrNull
@@ -972,6 +1299,28 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
         ? 'INDIVIDUAL'
         : 'ORGANIZATION';
     final visibleExtra = _resolveVisibleExtraFields(metadata, entityTypeApi);
+
+    final validationErrors = _validateFormFields(
+      l10n: l10n,
+      metadata: metadata,
+      taxIdSpec: taxIdSpec,
+      visibleExtra: visibleExtra,
+      currentProfile: currentProfile,
+    );
+    if (validationErrors.isNotEmpty) {
+      setState(() {
+        _clientFieldErrors
+          ..clear()
+          ..addAll(validationErrors);
+      });
+      return;
+    }
+
+    setState(() {
+      _clientFieldErrors.clear();
+      _clearedServerErrorFields.clear();
+    });
+
     final visibleKeys = visibleExtra.map((spec) => spec.key).toSet();
 
     // RN-LOC-004: preserva chaves legadas não expostas pelo CountryPack atual quando entity_type não mudou.
@@ -1042,7 +1391,12 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
       tradeName: _tradeNameController.text.trim(),
     );
 
-    await ref.read(clinicProfileControllerProvider.notifier).saveProfile(body);
+    final ok = await ref
+        .read(clinicProfileControllerProvider.notifier)
+        .saveProfile(body);
+    if (ok && mounted) {
+      _showSuccessToast(l10n.clinicProfileSavedMessage);
+    }
   }
 }
 
@@ -1149,12 +1503,18 @@ class _FeedbackBanner extends StatelessWidget {
   const _FeedbackBanner({
     required this.uiState,
     required this.l10n,
+    required this.metadata,
+    required this.entityTypeApi,
+    required this.clientValidationErrorCount,
     required this.onReload,
     super.key,
   });
 
   final ClinicProfileUiState uiState;
   final AppLocalizations l10n;
+  final ClientLocalizationMetadata? metadata;
+  final String entityTypeApi;
+  final int clientValidationErrorCount;
   final VoidCallback onReload;
 
   @override
@@ -1168,54 +1528,77 @@ class _FeedbackBanner extends StatelessWidget {
       Color fg,
       IconData icon,
       String message,
-    ) = switch (uiState.feedbackKind) {
-      ClinicProfileFeedbackKind.saved => (
-        semantic?.success.container ?? colorScheme.primaryContainer,
-        semantic?.success.onContainer ?? colorScheme.onPrimaryContainer,
-        Icons.check_circle_outline,
-        l10n.clinicProfileSavedMessage,
-      ),
-      ClinicProfileFeedbackKind.logoUpdated => (
-        semantic?.success.container ?? colorScheme.primaryContainer,
-        semantic?.success.onContainer ?? colorScheme.onPrimaryContainer,
-        Icons.check_circle_outline,
-        l10n.clinicProfileLogoUpdatedMessage,
-      ),
-      ClinicProfileFeedbackKind.invalidLogoFile => (
-        colorScheme.errorContainer,
-        colorScheme.onErrorContainer,
-        Icons.error_outline,
-        l10n.clinicProfileInvalidLogoFileError,
-      ),
-      ClinicProfileFeedbackKind.planLimitExceeded => (
-        colorScheme.errorContainer,
-        colorScheme.onErrorContainer,
-        Icons.storage_outlined,
-        l10n.errorPlanLimitExceeded(
-          uiState.limitCurrentUsage ?? 0,
-          uiState.limitMaxAllowed ?? 0,
-        ),
-      ),
-      ClinicProfileFeedbackKind.concurrentModification => (
-        semantic?.warning.container ?? colorScheme.errorContainer,
-        semantic?.warning.onContainer ?? colorScheme.onErrorContainer,
-        Icons.sync_problem_outlined,
-        l10n.errorConcurrentModification,
-      ),
-      ClinicProfileFeedbackKind.validationError ||
-      ClinicProfileFeedbackKind.genericError => (
-        colorScheme.errorContainer,
-        colorScheme.onErrorContainer,
-        Icons.error_outline,
-        uiState.errorDetail ?? l10n.errorGeneric,
-      ),
-      ClinicProfileFeedbackKind.none => (
-        colorScheme.surface,
-        colorScheme.onSurface,
-        Icons.info_outline,
-        '',
-      ),
-    };
+    ) = clientValidationErrorCount > 0
+        ? (
+            colorScheme.errorContainer,
+            colorScheme.onErrorContainer,
+            Icons.error_outline,
+            clientValidationErrorCount == 1
+                ? l10n.formValidationSummarySingleError
+                : l10n.formValidationSummaryError(clientValidationErrorCount),
+          )
+        : switch (uiState.feedbackKind) {
+            ClinicProfileFeedbackKind.saved => (
+              semantic?.success.container ?? colorScheme.primaryContainer,
+              semantic?.success.onContainer ?? colorScheme.onPrimaryContainer,
+              Icons.check_circle_outline,
+              l10n.clinicProfileSavedMessage,
+            ),
+            ClinicProfileFeedbackKind.logoUpdated => (
+              semantic?.success.container ?? colorScheme.primaryContainer,
+              semantic?.success.onContainer ?? colorScheme.onPrimaryContainer,
+              Icons.check_circle_outline,
+              l10n.clinicProfileLogoUpdatedMessage,
+            ),
+            ClinicProfileFeedbackKind.invalidLogoFile => (
+              colorScheme.errorContainer,
+              colorScheme.onErrorContainer,
+              Icons.error_outline,
+              l10n.clinicProfileInvalidLogoFileError,
+            ),
+            ClinicProfileFeedbackKind.planLimitExceeded => (
+              colorScheme.errorContainer,
+              colorScheme.onErrorContainer,
+              Icons.storage_outlined,
+              l10n.errorPlanLimitExceeded(
+                uiState.limitCurrentUsage ?? 0,
+                uiState.limitMaxAllowed ?? 0,
+              ),
+            ),
+            ClinicProfileFeedbackKind.concurrentModification => (
+              semantic?.warning.container ?? colorScheme.errorContainer,
+              semantic?.warning.onContainer ?? colorScheme.onErrorContainer,
+              Icons.sync_problem_outlined,
+              l10n.errorConcurrentModification,
+            ),
+            ClinicProfileFeedbackKind.countryDocumentError => (
+              colorScheme.errorContainer,
+              colorScheme.onErrorContainer,
+              Icons.error_outline,
+              localizeCountryValidationError(
+                l10n: l10n,
+                metadata: metadata,
+                entityTypeApi: entityTypeApi,
+                field: uiState.errorField,
+                reasonCode: uiState.errorReasonCode,
+                params: uiState.errorParams,
+                fallbackDetail: uiState.errorDetail,
+              ),
+            ),
+            ClinicProfileFeedbackKind.validationError ||
+            ClinicProfileFeedbackKind.genericError => (
+              colorScheme.errorContainer,
+              colorScheme.onErrorContainer,
+              Icons.error_outline,
+              uiState.errorDetail ?? l10n.errorGeneric,
+            ),
+            ClinicProfileFeedbackKind.none => (
+              colorScheme.surface,
+              colorScheme.onSurface,
+              Icons.info_outline,
+              '',
+            ),
+          };
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -1366,7 +1749,7 @@ List<({String value, String label})> _resolveExtraFieldOptions(
         .map(
           (o) => (
             value: o.value,
-            label: _resolveLabel(l10n, o.labelKey, o.fallbackLabel),
+            label: resolveLocalizationLabel(l10n, o.labelKey, o.fallbackLabel),
           ),
         )
         .toList();
@@ -1375,21 +1758,25 @@ List<({String value, String label})> _resolveExtraFieldOptions(
   return opts.map((o) => (value: o, label: o)).toList();
 }
 
-String _resolveLabel(
-  AppLocalizations l10n,
-  String labelKey,
-  String fallbackLabel,
-) {
-  switch (labelKey) {
-    case 'loc.generic.doc.tax_id':
-      return l10n.locGenericDocTaxId;
-    case 'loc.generic.address.postal_code':
-      return l10n.locGenericAddressPostalCode;
-    case 'loc.generic.address.state':
-      return l10n.locGenericAddressState;
+bool _matchesSpecPattern({
+  required String value,
+  String? pattern,
+  String? mask,
+}) {
+  final trimmedPattern = pattern?.trim();
+  if (trimmedPattern == null || trimmedPattern.isEmpty) {
+    return true;
   }
-  final trimmed = fallbackLabel.trim();
-  return trimmed.isNotEmpty ? trimmed : labelKey;
+  try {
+    final regex = RegExp(trimmedPattern);
+    if (regex.hasMatch(value)) {
+      return true;
+    }
+    final stripped = stripMaskLiterals(value, mask);
+    return regex.hasMatch(stripped);
+  } on FormatException {
+    return true;
+  }
 }
 
 String? _nullableTrim(String raw) {
