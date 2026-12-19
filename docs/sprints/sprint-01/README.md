@@ -17,7 +17,7 @@ Esta pasta reúne as fatias da **Sprint 1** do [Backlog MVP](../../mvp/02-backlo
 | 05 | [05-US-01-02a-entitlements-dependencias-limites.md](05-US-01-02a-entitlements-dependencias-limites.md) | `US-01-02` | `feat/us-01-02a-entitlements-limites` | Concluída |
 | 06 | [06-US-01-03a-guards-e-shell-flutter-modular.md](06-US-01-03a-guards-e-shell-flutter-modular.md) | `US-01-03` | `feat/us-01-03a-guards-shell-flutter` | Concluída |
 | 07 | [07-US-01-06b-alternancia-regional-clinica.md](07-US-01-06b-alternancia-regional-clinica.md) | `US-01-06` | `feat/us-01-06b-alternancia-regional` | Concluída |
-| 08 | [08-US-02-01a-perfil-clinica-branding.md](08-US-02-01a-perfil-clinica-branding.md) | `US-02-01` *(parte `a`)* | `feat/us-02-01a-perfil-clinica-branding` | Pronta |
+| 08 | [08-US-02-01a-perfil-clinica-branding.md](08-US-02-01a-perfil-clinica-branding.md) | `US-02-01` *(parte `a`)* | `feat/us-02-01a-perfil-clinica-branding` | Concluída |
 | 09 | [09-US-02-04b-recuperacao-senha.md](09-US-02-04b-recuperacao-senha.md) | `US-02-04` *(critério 4)* | `feat/us-02-04b-recuperacao-senha` | Pronta |
 
 ---
