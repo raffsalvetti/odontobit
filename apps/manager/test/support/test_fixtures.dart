@@ -268,6 +268,7 @@ SessionBootstrap buildSessionBootstrap({
   String timezone = 'America/Sao_Paulo',
   bool isGenericFallback = false,
   String? localizationModuleCode,
+  ClientLocalizationMetadata? localizationOverride,
   List<String> enabledModules = const <String>[
     ModuleCodes.core,
     ModuleCodes.patients,
@@ -305,14 +306,16 @@ SessionBootstrap buildSessionBootstrap({
     effectiveUiLocale: effectiveUiLocale,
     enabledModules: enabledModules,
     locale: locale,
-    localization: buildLocalizationMetadata(
-      countryCode: isGenericFallback ? 'GENERIC' : countryCode,
-      moduleCode: effectiveModuleCode,
-      isGenericFallback: isGenericFallback,
-      locale: locale,
-      currencyCode: currencyCode,
-      defaultTimezone: timezone,
-    ),
+    localization:
+        localizationOverride ??
+        buildLocalizationMetadata(
+          countryCode: isGenericFallback ? 'GENERIC' : countryCode,
+          moduleCode: effectiveModuleCode,
+          isGenericFallback: isGenericFallback,
+          locale: locale,
+          currencyCode: currencyCode,
+          defaultTimezone: timezone,
+        ),
     passwordExpired: passwordExpired,
     pendingLegalAcceptances: pendingLegalAcceptances,
     permissions: permissions,
@@ -379,6 +382,7 @@ Future<TestAppHarness> pumpTestOdontoBitApp(
   MockAuthClient? authClient,
   MockClinicClient? clinicClient,
   MockPublicClient? publicClient,
+  List<Override> extraOverrides = const <Override>[],
   Size viewportSize = const Size(1280, 800),
 }) async {
   tester.view.physicalSize = viewportSize;
@@ -452,6 +456,7 @@ Future<TestAppHarness> pumpTestOdontoBitApp(
       clinicClientProvider.overrideWithValue(effectiveClinicClient),
       publicClientProvider.overrideWithValue(effectivePublicClient),
       initialRouteLocationProvider.overrideWithValue(initialLocation),
+      ...extraOverrides,
     ],
   );
   addTearDown(container.dispose);

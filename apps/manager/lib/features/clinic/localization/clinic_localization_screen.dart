@@ -9,6 +9,7 @@ import 'package:odontobit/core/auth/permission_codes.dart';
 import 'package:odontobit/core/localization/supported_ui_locales.dart';
 import 'package:odontobit/core/session/session_bootstrap_provider.dart';
 import 'package:odontobit/core/session/session_state.dart';
+import 'package:odontobit/core/widgets/app_toast.dart';
 import 'package:odontobit/features/clinic/localization/clinic_localization_controller.dart';
 import 'package:odontobit/generated/api/export.dart';
 import 'package:odontobit/generated/l10n/app_localizations.dart';
@@ -28,11 +29,15 @@ class _ClinicLocalizationScreenState
   final TextEditingController _localeController = TextEditingController();
   final TextEditingController _currencyController = TextEditingController();
   final TextEditingController _timezoneController = TextEditingController();
+  final FocusNode _countryFocusNode = FocusNode();
 
   String? _syncedSignature;
+  bool _showGenericCountryHint = false;
+  String? _countryFieldError;
 
   @override
   void dispose() {
+    _countryFocusNode.dispose();
     _countryController.dispose();
     _localeController.dispose();
     _currencyController.dispose();
@@ -318,12 +323,39 @@ class _ClinicLocalizationScreenState
                         ),
                         onPressed: canEditRegional
                             ? () {
-                                if (!pkg.isGenericFallback) {
-                                  _countryController.text = pkg.countryCode;
+                                setState(() {
+                                  _countryFieldError = null;
+                                  if (!pkg.isGenericFallback) {
+                                    _countryController.text = pkg.countryCode;
+                                    _showGenericCountryHint = false;
+                                  } else {
+                                    final currentCountry = _countryController
+                                        .text
+                                        .trim()
+                                        .toUpperCase();
+                                    final matchesDedicated = data
+                                        .availablePackages
+                                        .any(
+                                          (p) =>
+                                              !p.isGenericFallback &&
+                                              p.countryCode.toUpperCase() ==
+                                                  currentCountry,
+                                        );
+                                    if (matchesDedicated) {
+                                      _countryController.clear();
+                                    }
+                                    _showGenericCountryHint = true;
+                                  }
+                                  _localeController.text = pkg.defaultLocale;
+                                  _currencyController.text =
+                                      pkg.defaultCurrency;
+                                  _timezoneController.text =
+                                      pkg.defaultTimezone;
+                                });
+                                if (pkg.isGenericFallback &&
+                                    _countryController.text.trim().isEmpty) {
+                                  _countryFocusNode.requestFocus();
                                 }
-                                _localeController.text = pkg.defaultLocale;
-                                _currencyController.text = pkg.defaultCurrency;
-                                _timezoneController.text = pkg.defaultTimezone;
                               }
                             : null,
                       ),
@@ -340,10 +372,23 @@ class _ClinicLocalizationScreenState
                     TextField(
                       key: AppWidgetKeys.clinicLocalizationCountryField,
                       controller: _countryController,
+                      focusNode: _countryFocusNode,
                       enabled: canEditRegional,
                       readOnly: !canEditRegional,
+                      onChanged: (_) {
+                        if (_countryFieldError != null) {
+                          setState(() {
+                            _countryFieldError = null;
+                          });
+                        }
+                      },
                       decoration: InputDecoration(
                         labelText: l10n.localizationCountryCodeLabel,
+                        helperText: _showGenericCountryHint
+                            ? l10n.localizationGenericCountryHint
+                            : null,
+                        helperMaxLines: 2,
+                        errorText: _countryFieldError,
                       ),
                     ),
                     TextField(
@@ -554,6 +599,15 @@ class _ClinicLocalizationScreenState
   }
 
   Future<void> _confirmAndSaveRegional(AppLocalizations l10n) async {
+    final normalizedCountry = _countryController.text.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z]{2}$').hasMatch(normalizedCountry)) {
+      setState(() {
+        _countryFieldError = l10n.formInvalidCountryIso2;
+      });
+      _countryFocusNode.requestFocus();
+      return;
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -616,9 +670,9 @@ class _ClinicLocalizationScreenState
     if (!mounted || !ok) {
       return;
     }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(l10n.localizationUpdatedMessage)));
+    ref
+        .read(appToastProvider.notifier)
+        .showSuccess(l10n.localizationUpdatedMessage);
   }
 
   Future<void> _updatePersonalLocale(
@@ -631,9 +685,9 @@ class _ClinicLocalizationScreenState
     if (!mounted || !ok) {
       return;
     }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(l10n.personalLocaleUpdatedMessage)));
+    ref
+        .read(appToastProvider.notifier)
+        .showSuccess(l10n.personalLocaleUpdatedMessage);
   }
 }
 

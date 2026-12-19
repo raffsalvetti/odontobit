@@ -16,6 +16,7 @@ import 'package:odontobit/features/clinic/presentation/legal_exports_screen.dart
 import 'package:odontobit/features/clinic/presentation/locked_screen.dart';
 import 'package:odontobit/features/clinic/presentation/login_screen.dart';
 import 'package:odontobit/features/clinic/presentation/suspended_screen.dart';
+import 'package:odontobit/features/clinic/profile/clinic_profile_screen.dart';
 import 'package:odontobit/features/clinical/presentation/clinical_placeholder_screen.dart';
 import 'package:odontobit/features/financial/presentation/financial_placeholder_screen.dart';
 import 'package:odontobit/features/patients/presentation/patients_placeholder_screen.dart';
@@ -125,6 +126,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: RoutePaths.localizationSettings,
             builder: (context, state) => const ClinicLocalizationScreen(),
+          ),
+          GoRoute(
+            path: RoutePaths.clinicProfileSettings,
+            builder: (context, state) => const ClinicProfileScreen(),
           ),
         ],
       ),

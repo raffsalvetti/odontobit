@@ -40,6 +40,26 @@ components:
         - module_code
         - is_generic_fallback
       type: object
+    Address:
+      additionalProperties: false
+      properties:
+        city:
+          type: string
+        complement:
+          type: string
+        country:
+          type: string
+        district:
+          type: string
+        number:
+          type: string
+        postal_code:
+          type: string
+        state:
+          type: string
+        street:
+          type: string
+      type: object
     AddressSchemaMetadata:
       additionalProperties: false
       properties:
@@ -343,6 +363,27 @@ components:
         - compliance
         - capabilities
       type: object
+    ClinicContacts:
+      additionalProperties: false
+      properties:
+        email:
+          description: E-mail institucional de contato da clínica.
+          type: string
+        phone:
+          description: "Telefone institucional em formato E.164 (ex.: +5511999998888)."
+          type: string
+        social_links:
+          additionalProperties:
+            type: string
+          description: Links ou perfis em redes sociais da clínica.
+          type: object
+        website:
+          description: Website institucional da clínica.
+          type: string
+        whatsapp:
+          description: "WhatsApp institucional em formato E.164 (ex.: +5511999998888)."
+          type: string
+      type: object
     ClinicLocalizationDTO:
       additionalProperties: false
       properties:
@@ -408,6 +449,166 @@ components:
         - available_packages
         - localization
       type: object
+    ClinicLogoUploadURLDTO:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/ClinicLogoUploadURLDTO.json
+          format: uri
+          readOnly: true
+          type: string
+        expires_at:
+          description: Instante UTC de expiração da Signed URL.
+          format: date-time
+          type: string
+        method:
+          description: Método HTTP exigido no upload direto (PUT).
+          type: string
+        required_headers:
+          additionalProperties:
+            type: string
+          description: "Cabeçalhos HTTP obrigatórios a enviar no PUT (ex.: Content-Type e x-goog-content-length-range)."
+          type: object
+        upload_id:
+          description: UUID do upload reservado em staging/{tenant_id}/{upload_id}.
+          type: string
+        upload_url:
+          description: Signed URL temporária para envio direto via PUT sem credenciais da API.
+          type: string
+      required:
+        - upload_id
+        - upload_url
+        - method
+        - expires_at
+        - required_headers
+      type: object
+    ClinicProfileDTO:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/ClinicProfileDTO.json
+          format: uri
+          readOnly: true
+          type: string
+        address:
+          $ref: "#/components/schemas/Address"
+          description: Endereço postal global da clínica/unidade.
+        clinical_docs_ready:
+          description: Indica se a clínica atende aos requisitos mínimos para emissão de documentos clínicos (RN-CLI-003).
+          type: boolean
+        contacts:
+          $ref: "#/components/schemas/ClinicContacts"
+          description: Contatos institucionais da clínica (telefones em E.164, e-mail, website e redes sociais).
+        country_metadata:
+          additionalProperties: {}
+          description: Metadados regionais específicos validados pelo CountryPack ativo.
+          type: object
+        eligible_technical_directors:
+          description: Lista enxuta de usuários habilitados e ativos elegíveis como Responsável Técnico no tenant.
+          items:
+            $ref: "#/components/schemas/EligibleTechnicalDirector"
+          type: array
+        entity_type:
+          description: Tipo jurídico da clínica (INDIVIDUAL ou ORGANIZATION).
+          enum:
+            - INDIVIDUAL
+            - ORGANIZATION
+          type: string
+        footer_text:
+          description: Texto institucional de rodapé aplicado a novos documentos.
+          type:
+            - string
+            - "null"
+        health_facility_reg:
+          description: Registro de estabelecimento de saúde quando aplicável.
+          type:
+            - string
+            - "null"
+        legal_name:
+          description: Razão social ou nome legal completo da clínica ou titular.
+          type: string
+        logo_mono_url:
+          description: Signed URL temporária de leitura da logomarca monocromática (P&B).
+          type:
+            - string
+            - "null"
+        logo_url:
+          description: Signed URL temporária de leitura da logomarca principal.
+          type:
+            - string
+            - "null"
+        primary_color:
+          description: "Cor primária institucional no formato hexadecimal #RRGGBB."
+          type:
+            - string
+            - "null"
+        sanitary_license_expires_at:
+          description: Data de vencimento do alvará sanitário no formato YYYY-MM-DD.
+          type:
+            - string
+            - "null"
+        sanitary_license_num:
+          description: Número do alvará/licença sanitária.
+          type:
+            - string
+            - "null"
+        tax_id_formatted:
+          description: Identificador fiscal formatado segundo o CountryPack ativo.
+          type:
+            - string
+            - "null"
+        tax_id_normalized:
+          description: Identificador fiscal normalizado sem pontuação.
+          type:
+            - string
+            - "null"
+        tax_id_type:
+          description: "Tipo canônico do identificador fiscal (ex.: CNPJ, CPF, TAX_ID)."
+          type:
+            - string
+            - "null"
+        technical_director_user_id:
+          description: UUID do usuário cirurgião-dentista designado como Responsável Técnico.
+          type:
+            - string
+            - "null"
+        trade_name:
+          description: Nome fantasia exibido em documentos e interface.
+          type: string
+        unit_id:
+          description: UUID da unidade ativa resolvida via X-Unit-Id ou unidade padrão.
+          type: string
+        version:
+          description: Versão otimista de clinic_profiles para ETag e If-Match.
+          format: int64
+          type: integer
+      required:
+        - unit_id
+        - version
+        - entity_type
+        - legal_name
+        - trade_name
+        - tax_id_type
+        - tax_id_normalized
+        - tax_id_formatted
+        - health_facility_reg
+        - sanitary_license_num
+        - sanitary_license_expires_at
+        - technical_director_user_id
+        - eligible_technical_directors
+        - clinical_docs_ready
+        - address
+        - country_metadata
+        - contacts
+        - primary_color
+        - footer_text
+        - logo_url
+        - logo_mono_url
+      type: object
     ClinicTaxIDTypeSpec:
       additionalProperties: false
       properties:
@@ -457,6 +658,117 @@ components:
         - age_of_majority
         - privacy_framework
         - requires_license_on_clinical_docs
+      type: object
+    ConfirmClinicLogoUploadDTO:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/ConfirmClinicLogoUploadDTO.json
+          format: uri
+          readOnly: true
+          type: string
+        logo_mono_url:
+          description: Signed URL temporária de leitura da logomarca monocromática.
+          type:
+            - string
+            - "null"
+        logo_url:
+          description: Signed URL temporária de leitura da logomarca principal.
+          type:
+            - string
+            - "null"
+        size_bytes:
+          description: Tamanho real em bytes do ativo promovido.
+          format: int64
+          type: integer
+        variant:
+          description: Variante da logomarca confirmada.
+          enum:
+            - PRIMARY
+            - MONOCHROME
+          type: string
+        version:
+          description: Nova versão otimista de clinic_profiles.
+          format: int64
+          type: integer
+      required:
+        - version
+        - variant
+        - logo_url
+        - logo_mono_url
+        - size_bytes
+      type: object
+    ConfirmClinicLogoUploadHTTPInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/ConfirmClinicLogoUploadHTTPInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        upload_id:
+          description: UUID do upload enviado em staging/{tenant_id}/{upload_id}.
+          format: uuid
+          type: string
+        variant:
+          description: Variante da logomarca sendo confirmada (PRIMARY ou MONOCHROME).
+          enum:
+            - PRIMARY
+            - MONOCHROME
+          type: string
+      required:
+        - upload_id
+        - variant
+      type: object
+    CreateClinicLogoUploadURLHTTPInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/CreateClinicLogoUploadURLHTTPInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        content_type:
+          description: Tipo MIME declarado da imagem (image/png ou image/jpeg).
+          type: string
+        size_bytes:
+          description: Tamanho declarado do arquivo em bytes (máximo 2 MiB).
+          format: int64
+          minimum: 1
+          type: integer
+        variant:
+          description: Variante da logomarca (PRIMARY ou MONOCHROME).
+          enum:
+            - PRIMARY
+            - MONOCHROME
+          type: string
+      required:
+        - variant
+        - content_type
+        - size_bytes
+      type: object
+    EligibleTechnicalDirector:
+      additionalProperties: false
+      properties:
+        full_name:
+          description: Nome completo do cirurgião-dentista.
+          type: string
+        license_formatted:
+          description: "Registro de conselho formatado (ex.: CRO-SP 12345)."
+          type: string
+        user_id:
+          description: UUID do usuário cirurgião-dentista ativo no tenant.
+          type: string
+      required:
+        - user_id
+        - full_name
+        - license_formatted
       type: object
     ErrorDetail:
       additionalProperties: false
@@ -1146,6 +1458,85 @@ components:
         - timezone
         - confirm_impact
       type: object
+    UpdateClinicProfileHTTPInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/UpdateClinicProfileHTTPInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        address:
+          $ref: "#/components/schemas/Address"
+          description: Endereço postal global da clínica/unidade.
+        contacts:
+          $ref: "#/components/schemas/ClinicContacts"
+          description: Canais institucionais de contato da clínica.
+        country_metadata:
+          additionalProperties: {}
+          description: Metadados regionais declarados pelo CountryPack ativo.
+          type: object
+        entity_type:
+          description: Tipo jurídico da clínica (INDIVIDUAL ou ORGANIZATION).
+          enum:
+            - INDIVIDUAL
+            - ORGANIZATION
+          type: string
+        footer_text:
+          description: Texto de rodapé institucional para novos documentos.
+          type:
+            - string
+            - "null"
+        health_facility_reg:
+          description: Registro de estabelecimento de saúde.
+          type:
+            - string
+            - "null"
+        legal_name:
+          description: Razão social ou nome legal completo.
+          type: string
+        primary_color:
+          description: "Cor primária institucional no formato #RRGGBB."
+          type:
+            - string
+            - "null"
+        sanitary_license_expires_at:
+          description: Data de vencimento do alvará sanitário em formato YYYY-MM-DD.
+          type:
+            - string
+            - "null"
+        sanitary_license_num:
+          description: Número do alvará sanitário.
+          type:
+            - string
+            - "null"
+        tax_id:
+          description: Valor do identificador fiscal (aceita com ou sem pontuação).
+          type:
+            - string
+            - "null"
+        tax_id_type:
+          description: Tipo do identificador fiscal conforme o CountryPack.
+          type:
+            - string
+            - "null"
+        technical_director_user_id:
+          description: UUID do Responsável Técnico (ou null para desassociar).
+          type:
+            - string
+            - "null"
+        trade_name:
+          description: Nome fantasia exibido na clínica e em novos documentos.
+          type: string
+      required:
+        - entity_type
+        - legal_name
+        - trade_name
+        - address
+        - contacts
+      type: object
     UpdatePasswordHTTPInputBody:
       additionalProperties: false
       properties:
@@ -1486,6 +1877,182 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
           description: Error
       summary: Alterna a configuração regional da clínica/unidade com confirmação explícita e ETag
+      tags:
+        - Clinic
+  /api/v1/clinic/logo/confirm:
+    post:
+      description: Valida objeto em staging (tamanho <= 2 MiB, magic bytes/decodificação PNG/JPEG, dimensões <= 4096x4096), revalida cota max_storage_bytes e If-Match atomicamente sob FOR UPDATE, promove para tenants/{tenant_id}/branding/, atualiza logo_size_bytes/storage_used_bytes e grava auditoria.
+      operationId: confirm-clinic-logo-upload
+      parameters:
+        - description: UUID da sessão ativa em user_sessions.
+          in: header
+          name: X-Session-Id
+          schema:
+            description: UUID da sessão ativa em user_sessions.
+            type: string
+        - description: UUID opcional da unidade de atendimento selecionada.
+          in: header
+          name: X-Unit-Id
+          schema:
+            description: UUID opcional da unidade de atendimento selecionada.
+            type: string
+        - description: ETag esperado da versão atual de clinic_profiles (formato "v<version>"). Obrigatório para evitar lost updates (412 CONCURRENT_MODIFICATION).
+          in: header
+          name: If-Match
+          schema:
+            description: ETag esperado da versão atual de clinic_profiles (formato "v<version>"). Obrigatório para evitar lost updates (412 CONCURRENT_MODIFICATION).
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmClinicLogoUploadHTTPInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfirmClinicLogoUploadDTO"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                description: Novo ETag da versão de clinic_profiles no formato "v<version>".
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      summary: Confirma e promove upload de logomarca de staging para branding (fase 2)
+      tags:
+        - Clinic
+  /api/v1/clinic/logo/upload-url:
+    post:
+      description: Valida variante (PRIMARY ou MONOCHROME), MIME permitido (image/png ou image/jpeg, sem SVG), limite de 2 MiB e cota max_storage_bytes pelo delta líquido antes de emitir Signed URL de staging com required_headers.
+      operationId: create-clinic-logo-upload-url
+      parameters:
+        - description: UUID da sessão ativa em user_sessions.
+          in: header
+          name: X-Session-Id
+          schema:
+            description: UUID da sessão ativa em user_sessions.
+            type: string
+        - description: UUID opcional da unidade de atendimento selecionada.
+          in: header
+          name: X-Unit-Id
+          schema:
+            description: UUID opcional da unidade de atendimento selecionada.
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateClinicLogoUploadURLHTTPInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClinicLogoUploadURLDTO"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      summary: Emite Signed URL temporária (fase 1) para upload seguro de logomarca da clínica
+      tags:
+        - Clinic
+  /api/v1/clinic/profile:
+    get:
+      description: Retorna os dados institucionais da unidade ativa sob RLS, diretores técnicos elegíveis, indicador clinical_docs_ready, Signed URLs temporárias das logomarcas e header ETag.
+      operationId: get-clinic-profile
+      parameters:
+        - description: UUID da sessão ativa em user_sessions.
+          in: header
+          name: X-Session-Id
+          schema:
+            description: UUID da sessão ativa em user_sessions.
+            type: string
+        - description: UUID opcional da unidade de atendimento selecionada.
+          in: header
+          name: X-Unit-Id
+          schema:
+            description: UUID opcional da unidade de atendimento selecionada.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClinicProfileDTO"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                description: ETag da versão atual de clinic_profiles no formato "v<version>" para concorrência otimista.
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      summary: Consulta o perfil institucional, branding e diretores técnicos elegíveis da clínica
+      tags:
+        - Clinic
+    put:
+      description: Exige If-Match otimista, delega validação de documento fiscal, endereço e country_metadata ao CountryPack efetivo (preservando blocos legados inalterados — RN-LOC-004), valida Responsável Técnico (RN-CLI-003), persiste atomicamente e grava trilha append-only em audit_logs.
+      operationId: update-clinic-profile
+      parameters:
+        - description: UUID da sessão ativa em user_sessions.
+          in: header
+          name: X-Session-Id
+          schema:
+            description: UUID da sessão ativa em user_sessions.
+            type: string
+        - description: UUID opcional da unidade de atendimento selecionada.
+          in: header
+          name: X-Unit-Id
+          schema:
+            description: UUID opcional da unidade de atendimento selecionada.
+            type: string
+        - description: ETag esperado da versão atual de clinic_profiles (formato "v<version>"). Obrigatório para evitar lost updates (412 CONCURRENT_MODIFICATION).
+          in: header
+          name: If-Match
+          schema:
+            description: ETag esperado da versão atual de clinic_profiles (formato "v<version>"). Obrigatório para evitar lost updates (412 CONCURRENT_MODIFICATION).
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateClinicProfileHTTPInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClinicProfileDTO"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                description: ETag da versão atual de clinic_profiles no formato "v<version>" para concorrência otimista.
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      summary: Atualiza o perfil institucional da clínica com validação por CountryPack e If-Match
       tags:
         - Clinic
   /api/v1/modules:

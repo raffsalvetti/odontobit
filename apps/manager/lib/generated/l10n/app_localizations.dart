@@ -748,6 +748,408 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Configuração regional atualizada com sucesso.'**
   String get localizationUpdatedMessage;
+
+  /// No description provided for @clinicProfileTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dados da Clínica e Identidade Visual'**
+  String get clinicProfileTitle;
+
+  /// No description provided for @clinicProfileSaveButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Salvar alterações'**
+  String get clinicProfileSaveButton;
+
+  /// No description provided for @clinicProfileUploadPrimaryLogoButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Enviar logomarca'**
+  String get clinicProfileUploadPrimaryLogoButton;
+
+  /// No description provided for @clinicProfileUploadMonoLogoButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Enviar logomarca monocromática'**
+  String get clinicProfileUploadMonoLogoButton;
+
+  /// No description provided for @clinicProfileInvalidLogoFileError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Selecione uma imagem PNG ou JPEG de até 2 MiB.'**
+  String get clinicProfileInvalidLogoFileError;
+
+  /// No description provided for @clinicProfileSavedMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Perfil institucional atualizado com sucesso.'**
+  String get clinicProfileSavedMessage;
+
+  /// No description provided for @clinicProfileLogoUpdatedMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Logomarca atualizada com sucesso.'**
+  String get clinicProfileLogoUpdatedMessage;
+
+  /// No description provided for @locGenericDocTaxId.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Identificador Fiscal'**
+  String get locGenericDocTaxId;
+
+  /// No description provided for @locGenericAddressPostalCode.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Código Postal'**
+  String get locGenericAddressPostalCode;
+
+  /// No description provided for @locGenericAddressState.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Estado / Província'**
+  String get locGenericAddressState;
+
+  /// No description provided for @clinicProfileInstitutionSectionTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dados Institucionais'**
+  String get clinicProfileInstitutionSectionTitle;
+
+  /// No description provided for @clinicProfileEntityTypeLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Natureza jurídica'**
+  String get clinicProfileEntityTypeLabel;
+
+  /// No description provided for @clinicProfileEntityTypeIndividual.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Profissional Autônomo'**
+  String get clinicProfileEntityTypeIndividual;
+
+  /// No description provided for @clinicProfileEntityTypeOrganization.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Clínica / Organização'**
+  String get clinicProfileEntityTypeOrganization;
+
+  /// No description provided for @clinicProfileLegalNameLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Razão social / Nome legal'**
+  String get clinicProfileLegalNameLabel;
+
+  /// No description provided for @clinicProfileTradeNameLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nome fantasia'**
+  String get clinicProfileTradeNameLabel;
+
+  /// No description provided for @clinicProfileHealthFacilityRegLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registro de estabelecimento de saúde'**
+  String get clinicProfileHealthFacilityRegLabel;
+
+  /// No description provided for @clinicProfileSanitaryLicenseNumLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Número do alvará sanitário'**
+  String get clinicProfileSanitaryLicenseNumLabel;
+
+  /// No description provided for @clinicProfileSanitaryLicenseExpiresLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Validade do alvará sanitário'**
+  String get clinicProfileSanitaryLicenseExpiresLabel;
+
+  /// No description provided for @clinicProfileTechnicalDirectorLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Responsável Técnico'**
+  String get clinicProfileTechnicalDirectorLabel;
+
+  /// No description provided for @clinicProfileTechnicalDirectorNoneOption.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum responsável técnico selecionado'**
+  String get clinicProfileTechnicalDirectorNoneOption;
+
+  /// No description provided for @clinicProfileClinicalDocsWarningMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Defina um Responsável Técnico habilitado para liberar a emissão de documentos clínicos.'**
+  String get clinicProfileClinicalDocsWarningMessage;
+
+  /// No description provided for @clinicProfileRegionalSectionTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registros Regionais'**
+  String get clinicProfileRegionalSectionTitle;
+
+  /// No description provided for @clinicProfileAddressSectionTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Endereço'**
+  String get clinicProfileAddressSectionTitle;
+
+  /// No description provided for @clinicProfileAddressStreetLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Logradouro'**
+  String get clinicProfileAddressStreetLabel;
+
+  /// No description provided for @clinicProfileAddressNumberLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Número'**
+  String get clinicProfileAddressNumberLabel;
+
+  /// No description provided for @clinicProfileAddressComplementLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Complemento'**
+  String get clinicProfileAddressComplementLabel;
+
+  /// No description provided for @clinicProfileAddressDistrictLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Bairro / Distrito'**
+  String get clinicProfileAddressDistrictLabel;
+
+  /// No description provided for @clinicProfileAddressCityLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Cidade'**
+  String get clinicProfileAddressCityLabel;
+
+  /// No description provided for @clinicProfileAddressCountryLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'País (ISO 3166-1)'**
+  String get clinicProfileAddressCountryLabel;
+
+  /// No description provided for @clinicProfileContactsSectionTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Contatos Institucionais'**
+  String get clinicProfileContactsSectionTitle;
+
+  /// No description provided for @clinicProfileContactPhoneLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Telefone (E.164)'**
+  String get clinicProfileContactPhoneLabel;
+
+  /// No description provided for @clinicProfileContactWhatsappLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'WhatsApp (E.164)'**
+  String get clinicProfileContactWhatsappLabel;
+
+  /// No description provided for @clinicProfileContactEmailLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'E-mail institucional'**
+  String get clinicProfileContactEmailLabel;
+
+  /// No description provided for @clinicProfileContactWebsiteLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Website'**
+  String get clinicProfileContactWebsiteLabel;
+
+  /// No description provided for @clinicProfileBrandingSectionTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Identidade Visual e Documentos'**
+  String get clinicProfileBrandingSectionTitle;
+
+  /// No description provided for @clinicProfilePrimaryColorLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Cor primária institucional (#RRGGBB)'**
+  String get clinicProfilePrimaryColorLabel;
+
+  /// No description provided for @clinicProfileFooterTextLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Texto institucional de rodapé'**
+  String get clinicProfileFooterTextLabel;
+
+  /// No description provided for @clinicProfilePrimaryLogoLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Logomarca principal (colorida)'**
+  String get clinicProfilePrimaryLogoLabel;
+
+  /// No description provided for @clinicProfileMonoLogoLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Logomarca monocromática (P&B)'**
+  String get clinicProfileMonoLogoLabel;
+
+  /// No description provided for @clinicProfileLogoEmptyHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhuma logomarca cadastrada (PNG ou JPEG até 2 MiB).'**
+  String get clinicProfileLogoEmptyHint;
+
+  /// No description provided for @clinicProfileReadOnlyPermissionNotice.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Visualização somente leitura. Seu perfil não possui permissão para editar os dados da clínica.'**
+  String get clinicProfileReadOnlyPermissionNotice;
+
+  /// No description provided for @clinicProfileReloadButton.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Recarregar perfil'**
+  String get clinicProfileReloadButton;
+
+  /// No description provided for @clinicProfileClearDateTooltip.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Limpar data'**
+  String get clinicProfileClearDateTooltip;
+
+  /// No description provided for @clinicProfileShortcutDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Configure dados legais, responsável técnico, endereço, contatos e logomarca.'**
+  String get clinicProfileShortcutDescription;
+
+  /// No description provided for @clinicLocalizationShortcutDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Gerencie país, idioma padrão, moeda e fuso horário da clínica.'**
+  String get clinicLocalizationShortcutDescription;
+
+  /// No description provided for @localizationGenericCountryHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Para operar no modo Genérico, informe um código ISO-2 de país sem pacote dedicado (ex.: US, BO, AR).'**
+  String get localizationGenericCountryHint;
+
+  /// No description provided for @locErrInvalidCheckDigit.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} inválido: dígito verificador incorreto.'**
+  String locErrInvalidCheckDigit(String field);
+
+  /// No description provided for @locErrInvalidLength.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} inválido: comprimento fora do esperado.'**
+  String locErrInvalidLength(String field);
+
+  /// No description provided for @locErrInvalidLengthExpected.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} inválido: deve conter {expectedLength} caracteres.'**
+  String locErrInvalidLengthExpected(String field, String expectedLength);
+
+  /// No description provided for @locErrUnsupportedDocType.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field}: tipo de documento incompatível com a natureza jurídica e o pacote regional ativo.'**
+  String locErrUnsupportedDocType(String field);
+
+  /// No description provided for @locErrInvalidPostalCode.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} inválido: verifique o formato esperado para o país selecionado.'**
+  String locErrInvalidPostalCode(String field);
+
+  /// No description provided for @locErrInvalidRegion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} inválido para o país selecionado.'**
+  String locErrInvalidRegion(String field);
+
+  /// No description provided for @locErrRequiredMetadata.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} é obrigatório para o pacote regional ativo.'**
+  String locErrRequiredMetadata(String field);
+
+  /// No description provided for @locErrUnknownMetadataKey.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field}: campo regional não suportado pelo pacote de localização ativo.'**
+  String locErrUnknownMetadataKey(String field);
+
+  /// No description provided for @locErrInvalidFormat.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} está em formato inválido.'**
+  String locErrInvalidFormat(String field);
+
+  /// No description provided for @locErrInvalidFormatExpectedLength.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} inválido: informe {expectedLength} dígitos.'**
+  String locErrInvalidFormatExpectedLength(String field, String expectedLength);
+
+  /// No description provided for @locErrGenericField.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} inválido.'**
+  String locErrGenericField(String field);
+
+  /// No description provided for @formFieldRequired.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} é obrigatório.'**
+  String formFieldRequired(String field);
+
+  /// No description provided for @formInvalidEmail.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informe um e-mail institucional válido.'**
+  String get formInvalidEmail;
+
+  /// No description provided for @formInvalidWebsite.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informe uma URL válida iniciando com http:// ou https://.'**
+  String get formInvalidWebsite;
+
+  /// No description provided for @formInvalidPhoneE164.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informe o número no formato internacional E.164 (ex.: +5511999998888).'**
+  String get formInvalidPhoneE164;
+
+  /// No description provided for @formInvalidPrimaryColor.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informe a cor no formato hexadecimal #RRGGBB.'**
+  String get formInvalidPrimaryColor;
+
+  /// No description provided for @formInvalidCountryIso2.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informe o código ISO-2 do país com 2 letras (ex.: US, BO, AR).'**
+  String get formInvalidCountryIso2;
+
+  /// No description provided for @formInvalidFieldFormat.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{field} está incompleto ou fora do formato esperado.'**
+  String formInvalidFieldFormat(String field);
+
+  /// No description provided for @formValidationSummaryError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Revise os {count} campos destacados abaixo antes de salvar.'**
+  String formValidationSummaryError(int count);
+
+  /// No description provided for @formValidationSummarySingleError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Revise o campo destacado abaixo antes de salvar.'**
+  String get formValidationSummarySingleError;
 }
 
 class _AppLocalizationsDelegate

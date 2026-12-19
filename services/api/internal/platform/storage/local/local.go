@@ -33,6 +33,8 @@ type Client struct {
 	now           func() time.Time
 }
 
+var _ storage.Client = (*Client)(nil)
+
 // NewClient cria o adaptador de armazenamento local em disco com assinatura HMAC-SHA256.
 func NewClient(baseDir, baseURL, signingSecret string) (*Client, error) {
 	if strings.TrimSpace(baseDir) == "" || strings.TrimSpace(signingSecret) == "" {
@@ -65,22 +67,31 @@ func (c *Client) PresignUpload(_ context.Context, req storage.UploadPresignReque
 		return storage.SignedURL{}, ErrInvalidRequest
 	}
 
+	contentType := strings.TrimSpace(req.ContentType)
 	expiresAt := c.now().UTC().Add(req.TTL)
 	expUnix := strconv.FormatInt(expiresAt.Unix(), 10)
 	maxBytesStr := strconv.FormatInt(req.MaxBytes, 10)
-	sig := c.sign(http.MethodPut, req.ObjectKey, expUnix, maxBytesStr, req.ContentType)
+	sig := c.sign(http.MethodPut, req.ObjectKey, expUnix, maxBytesStr, contentType)
 
 	q := url.Values{}
 	q.Set("key", req.ObjectKey)
 	q.Set("exp", expUnix)
 	q.Set("max_bytes", maxBytesStr)
-	q.Set("content_type", req.ContentType)
+	q.Set("content_type", contentType)
 	q.Set("sig", sig)
 
+	requiredHeaders := map[string]string{
+		"x-goog-content-length-range": "0," + maxBytesStr,
+	}
+	if contentType != "" {
+		requiredHeaders["Content-Type"] = contentType
+	}
+
 	return storage.SignedURL{
-		URL:       c.baseURL + "/dev/storage/upload?" + q.Encode(),
-		Method:    http.MethodPut,
-		ExpiresAt: expiresAt,
+		URL:             c.baseURL + "/dev/storage/upload?" + q.Encode(),
+		Method:          http.MethodPut,
+		ExpiresAt:       expiresAt,
+		RequiredHeaders: requiredHeaders,
 	}, nil
 }
 
@@ -88,7 +99,268 @@ func (c *Client) PresignUpload(_ context.Context, req storage.UploadPresignReque
 func (c *Client) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/upload", c.handleUpload)
+	mux.HandleFunc("/download", c.handleDownload)
 	return mux
+}
+
+// PresignDownload gera uma URL assinada temporária apontando para /dev/storage/download.
+func (c *Client) PresignDownload(_ context.Context, req storage.DownloadPresignRequest) (storage.SignedURL, error) {
+	if err := validateObjectKey(req.ObjectKey); err != nil {
+		return storage.SignedURL{}, err
+	}
+	if req.TTL <= 0 {
+		return storage.SignedURL{}, ErrInvalidRequest
+	}
+
+	contentType := strings.TrimSpace(req.ContentType)
+	expiresAt := c.now().UTC().Add(req.TTL)
+	expUnix := strconv.FormatInt(expiresAt.Unix(), 10)
+	sig := c.sign(http.MethodGet, req.ObjectKey, expUnix, "", contentType)
+
+	q := url.Values{}
+	q.Set("key", req.ObjectKey)
+	q.Set("exp", expUnix)
+	if contentType != "" {
+		q.Set("content_type", contentType)
+	}
+	q.Set("sig", sig)
+
+	return storage.SignedURL{
+		URL:       c.baseURL + "/dev/storage/download?" + q.Encode(),
+		Method:    http.MethodGet,
+		ExpiresAt: expiresAt,
+	}, nil
+}
+
+// Stat consulta metadados de um objeto armazenado no diretório local.
+func (c *Client) Stat(_ context.Context, objectKey string) (objInfo storage.ObjectInfo, err error) {
+	if keyErr := validateObjectKey(objectKey); keyErr != nil {
+		return storage.ObjectInfo{}, keyErr
+	}
+	destPath, err := c.safeDestPath(objectKey)
+	if err != nil {
+		return storage.ObjectInfo{}, err
+	}
+	info, err := os.Stat(destPath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return storage.ObjectInfo{}, storage.ErrObjectNotFound
+		}
+		return storage.ObjectInfo{}, fmt.Errorf("storage/local: falha ao consultar objeto: %w", err)
+	}
+	if info.IsDir() {
+		return storage.ObjectInfo{}, storage.ErrObjectNotFound
+	}
+
+	f, openErr := os.Open(destPath) // #nosec G304 -- caminho validado por validateObjectKey e safeDestPath
+	if openErr != nil {
+		if errors.Is(openErr, os.ErrNotExist) {
+			return storage.ObjectInfo{}, storage.ErrObjectNotFound
+		}
+		return storage.ObjectInfo{}, fmt.Errorf("storage/local: falha ao abrir objeto: %w", openErr)
+	}
+	defer func() {
+		if closeErr := f.Close(); closeErr != nil && err == nil {
+			err = fmt.Errorf("storage/local: falha ao fechar objeto: %w", closeErr)
+		}
+	}()
+
+	ct := detectContentTypeFromReader(f)
+	return storage.ObjectInfo{
+		Key:         objectKey,
+		SizeBytes:   info.Size(),
+		ContentType: ct,
+	}, nil
+}
+
+// Get abre um objeto armazenado para leitura controlada pelo chamador.
+func (c *Client) Get(_ context.Context, objectKey string) (io.ReadCloser, storage.ObjectInfo, error) {
+	if err := validateObjectKey(objectKey); err != nil {
+		return nil, storage.ObjectInfo{}, err
+	}
+	destPath, err := c.safeDestPath(objectKey)
+	if err != nil {
+		return nil, storage.ObjectInfo{}, err
+	}
+	f, err := os.Open(destPath) // #nosec G304 -- caminho validado por validateObjectKey e safeDestPath
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, storage.ObjectInfo{}, storage.ErrObjectNotFound
+		}
+		return nil, storage.ObjectInfo{}, fmt.Errorf("storage/local: falha ao abrir objeto: %w", err)
+	}
+
+	info, err := f.Stat()
+	if err != nil || info.IsDir() {
+		if closeErr := f.Close(); closeErr != nil && err == nil {
+			return nil, storage.ObjectInfo{}, fmt.Errorf("storage/local: falha ao fechar objeto: %w", closeErr)
+		}
+		if err == nil {
+			return nil, storage.ObjectInfo{}, storage.ErrObjectNotFound
+		}
+		return nil, storage.ObjectInfo{}, fmt.Errorf("storage/local: falha ao inspecionar objeto: %w", err)
+	}
+
+	ct := detectContentTypeFromReader(f)
+	if _, seekErr := f.Seek(0, io.SeekStart); seekErr != nil {
+		if closeErr := f.Close(); closeErr != nil {
+			return nil, storage.ObjectInfo{}, fmt.Errorf("storage/local: falha ao reposicionar/fechar leitura: %w", errors.Join(seekErr, closeErr))
+		}
+		return nil, storage.ObjectInfo{}, fmt.Errorf("storage/local: falha ao reposicionar leitura: %w", seekErr)
+	}
+
+	return f, storage.ObjectInfo{
+		Key:         objectKey,
+		SizeBytes:   info.Size(),
+		ContentType: ct,
+	}, nil
+}
+
+// Put grava atomicamente um objeto no diretório local de armazenamento.
+func (c *Client) Put(_ context.Context, objectKey, contentType string, data io.Reader) (objInfo storage.ObjectInfo, err error) {
+	if keyErr := validateObjectKey(objectKey); keyErr != nil {
+		return storage.ObjectInfo{}, keyErr
+	}
+	if data == nil {
+		return storage.ObjectInfo{}, ErrInvalidRequest
+	}
+	destPath, err := c.safeDestPath(objectKey)
+	if err != nil {
+		return storage.ObjectInfo{}, err
+	}
+	dir := filepath.Dir(destPath)
+	if mkErr := os.MkdirAll(dir, 0o750); mkErr != nil {
+		return storage.ObjectInfo{}, fmt.Errorf("storage/local: falha ao criar diretório: %w", mkErr)
+	}
+
+	tmp, err := os.CreateTemp(dir, ".tmp-put-*")
+	if err != nil {
+		return storage.ObjectInfo{}, fmt.Errorf("storage/local: falha ao criar arquivo temporário: %w", err)
+	}
+	tmpName := tmp.Name()
+	cleanup := true
+	defer func() {
+		if !cleanup {
+			return
+		}
+		if closeErr := tmp.Close(); closeErr != nil && err == nil {
+			err = fmt.Errorf("storage/local: falha ao fechar arquivo temporário: %w", closeErr)
+		}
+		if rmErr := os.Remove(tmpName); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) && err == nil {
+			err = fmt.Errorf("storage/local: falha ao remover arquivo temporário: %w", rmErr)
+		}
+	}()
+
+	written, err := io.Copy(tmp, data)
+	if err != nil {
+		return storage.ObjectInfo{}, fmt.Errorf("storage/local: falha ao gravar objeto: %w", err)
+	}
+	if chmodErr := tmp.Chmod(0o600); chmodErr != nil {
+		return storage.ObjectInfo{}, fmt.Errorf("storage/local: falha ao definir permissões do objeto: %w", chmodErr)
+	}
+	if closeErr := tmp.Close(); closeErr != nil {
+		return storage.ObjectInfo{}, fmt.Errorf("storage/local: falha ao fechar arquivo temporário: %w", closeErr)
+	}
+	if renameErr := os.Rename(tmpName, destPath); renameErr != nil {
+		return storage.ObjectInfo{}, fmt.Errorf("storage/local: falha ao promover arquivo temporário: %w", renameErr)
+	}
+	cleanup = false
+
+	return storage.ObjectInfo{
+		Key:         objectKey,
+		SizeBytes:   written,
+		ContentType: strings.TrimSpace(contentType),
+	}, nil
+}
+
+// Delete remove um objeto armazenado no diretório local.
+func (c *Client) Delete(_ context.Context, objectKey string) error {
+	if err := validateObjectKey(objectKey); err != nil {
+		return err
+	}
+	destPath, err := c.safeDestPath(objectKey)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(destPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("storage/local: falha ao remover objeto: %w", err)
+	}
+	return nil
+}
+
+func (c *Client) handleDownload(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	q := r.URL.Query()
+	key := q.Get("key")
+	if err := validateObjectKey(key); err != nil {
+		http.Error(w, "invalid object key", http.StatusBadRequest)
+		return
+	}
+
+	expStr := q.Get("exp")
+	contentType := q.Get("content_type")
+	providedSig := q.Get("sig")
+
+	expUnix, err := strconv.ParseInt(expStr, 10, 64)
+	if err != nil {
+		http.Error(w, "invalid expiration", http.StatusForbidden)
+		return
+	}
+
+	expectedSig := c.sign(http.MethodGet, key, expStr, "", contentType)
+	if !hmac.Equal([]byte(providedSig), []byte(expectedSig)) {
+		http.Error(w, "invalid signature", http.StatusForbidden)
+		return
+	}
+
+	if c.now().UTC().Unix() > expUnix {
+		http.Error(w, "signed url expired", http.StatusForbidden)
+		return
+	}
+
+	destPath, err := c.safeDestPath(key)
+	if err != nil {
+		http.Error(w, "invalid object path", http.StatusBadRequest)
+		return
+	}
+
+	info, err := os.Stat(destPath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			http.Error(w, "object not found", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "failed reading object metadata", http.StatusInternalServerError)
+		return
+	}
+	if info.IsDir() {
+		http.Error(w, "object not found", http.StatusNotFound)
+		return
+	}
+
+	data, err := os.ReadFile(destPath) // #nosec G304 -- caminho validado por validateObjectKey e safeDestPath
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			http.Error(w, "object not found", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "failed reading object", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Type", safeDownloadContentType(contentType, data))
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		if _, writeErr := w.Write(data); writeErr != nil {
+			return
+		}
+	}
 }
 
 func (c *Client) handleUpload(w http.ResponseWriter, r *http.Request) {
@@ -129,6 +401,20 @@ func (c *Client) handleUpload(w http.ResponseWriter, r *http.Request) {
 	if c.now().UTC().Unix() > expUnix {
 		http.Error(w, "signed url expired", http.StatusForbidden)
 		return
+	}
+
+	if contentType != "" {
+		gotCT := normalizeMediaType(r.Header.Get("Content-Type"))
+		if gotCT == "" || gotCT != normalizeMediaType(contentType) {
+			http.Error(w, "content type mismatch", http.StatusForbidden)
+			return
+		}
+	}
+	if gotRange := strings.TrimSpace(r.Header.Get("x-goog-content-length-range")); gotRange != "" {
+		if gotRange != "0,"+maxBytesStr {
+			http.Error(w, "content length range mismatch", http.StatusForbidden)
+			return
+		}
 	}
 
 	// Lê no máximo maxBytes+1 em memória antes de tocar no diretório baseDir,
@@ -198,4 +484,38 @@ func validateObjectKey(key string) error {
 		return ErrInvalidKey
 	}
 	return nil
+}
+
+func detectContentTypeFromReader(r io.Reader) string {
+	var buf [512]byte
+	n, err := io.ReadFull(r, buf[:])
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return "application/octet-stream"
+	}
+	if n == 0 {
+		return "application/octet-stream"
+	}
+	return http.DetectContentType(buf[:n])
+}
+
+func normalizeMediaType(raw string) string {
+	ct := strings.ToLower(strings.TrimSpace(raw))
+	if idx := strings.Index(ct, ";"); idx >= 0 {
+		ct = strings.TrimSpace(ct[:idx])
+	}
+	return ct
+}
+
+func safeDownloadContentType(requested string, data []byte) string {
+	switch normalizeMediaType(requested) {
+	case "image/png", "image/jpeg", "application/pdf", "application/octet-stream":
+		return normalizeMediaType(requested)
+	}
+	detected := http.DetectContentType(data)
+	switch detected {
+	case "image/png", "image/jpeg", "application/pdf":
+		return detected
+	default:
+		return "application/octet-stream"
+	}
 }

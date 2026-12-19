@@ -17,6 +17,8 @@ abstract final class ApiErrorCodes {
   static const String planLimitExceeded = 'PLAN_LIMIT_EXCEEDED';
   static const String concurrentModification = 'CONCURRENT_MODIFICATION';
   static const String rateLimitExceeded = 'RATE_LIMIT_EXCEEDED';
+  static const String invalidCountryDocument = 'INVALID_COUNTRY_DOCUMENT';
+  static const String validationError = 'VALIDATION_ERROR';
 }
 
 /// Exceção tipada base mapeada a partir de respostas RFC 9457 (`application/problem+json`).
@@ -192,6 +194,40 @@ final class RateLimitExceededException extends ApiException {
   final int? retryAfterSeconds;
 }
 
+final class InvalidCountryDocumentException extends ApiException {
+  const InvalidCountryDocumentException({
+    required super.statusCode,
+    required super.code,
+    required super.title,
+    required super.detail,
+    required super.requestId,
+    this.field,
+    this.reasonCode,
+    this.params,
+    super.problemDetail,
+  });
+
+  final String? field;
+  final String? reasonCode;
+  final Map<String, String>? params;
+}
+
+final class ValidationFailureException extends ApiException {
+  const ValidationFailureException({
+    required super.statusCode,
+    required super.code,
+    required super.title,
+    required super.detail,
+    required super.requestId,
+    this.field,
+    this.errors,
+    super.problemDetail,
+  });
+
+  final String? field;
+  final List<ErrorDetail>? errors;
+}
+
 final class UnexpectedApiException extends ApiException {
   const UnexpectedApiException({
     required super.statusCode,
@@ -315,6 +351,27 @@ ApiException mapProblemDetailToException({
       retryAfterSeconds: retryAfterHeader != null
           ? int.tryParse(retryAfterHeader.trim())
           : null,
+      problemDetail: problem,
+    ),
+    ApiErrorCodes.invalidCountryDocument => InvalidCountryDocumentException(
+      statusCode: statusCode,
+      code: problem.code,
+      title: problem.title,
+      detail: problem.detail,
+      requestId: problem.requestId,
+      field: problem.field,
+      reasonCode: problem.reasonCode,
+      params: problem.params,
+      problemDetail: problem,
+    ),
+    ApiErrorCodes.validationError => ValidationFailureException(
+      statusCode: statusCode,
+      code: problem.code,
+      title: problem.title,
+      detail: problem.detail,
+      requestId: problem.requestId,
+      field: problem.field,
+      errors: problem.errors,
       problemDetail: problem,
     ),
     _ => UnexpectedApiException(

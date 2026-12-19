@@ -390,6 +390,8 @@ class SessionBootstrapNotifier extends AsyncNotifier<SessionState> {
       case PlanLimitExceededException():
       case ConcurrentModificationFailure():
       case RateLimitExceededException():
+      case InvalidCountryDocumentException():
+      case ValidationFailureException():
       case UnexpectedApiException():
         break;
     }

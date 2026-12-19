@@ -9,7 +9,7 @@ Guia prático para manter qualquer aplicação Flutter em `apps/*` idiomática, 
 - **Prefira classes `Widget` pequenas em vez de métodos `_buildX(BuildContext)`:** classes `StatelessWidget` / `ConsumerWidget` participam da árvore de `Element`, aceitam `const` e isolam `InheritedWidget`/`ref.watch` para que apenas a subárvore afetada seja reconstruída.
 - **Use `const` agressivamente:** marque construtores e widgets estáticos com `const` para reduzir pressão de GC e rebuilds desnecessários (especialmente em Flutter Web/CanvasKit).
 - **`build()` sempre puro e barato:**
-  - Nunca dispare chamadas HTTP, `Future`s soltos, `showDialog`, `ScaffoldMessenger.showSnackBar` ou navegação dentro de `build()`.
+  - Nunca dispare chamadas HTTP, `Future`s soltos, `showDialog`, toasts (`appToastProvider`) ou navegação dentro de `build()`.
   - Não faça ordenações, filtros pesados ou formatações caras em listas grandes diretamente no `build()` — derive via provider memoizado ou pré-compute no estado.
 - **Listas longas sempre *lazy*:** use `ListView.builder` / `SliverList.builder` / `GridView.builder` em vez de `Column(children: items.map(...).toList())` quando o número de itens puder crescer.
 - **Evite chaves instáveis:** use `ValueKey(item.id)` (nunca `UniqueKey()` dentro de `build()`) em itens reordenáveis ou editáveis; em elementos testáveis, centralize `Key`s estáveis em `lib/app/keys/`.
@@ -28,7 +28,7 @@ Guia prático para manter qualquer aplicação Flutter em `apps/*` idiomática, 
 ## 3. Estado Reativo (Riverpod) e Navegação (GoRouter)
 
 - **Escopo de leitura fino com `.select()`:** em vez de `ref.watch(sessionBootstrapProvider)` no topo de uma tela grande quando só precisa do nome da clínica, use `ref.watch(sessionBootstrapProvider.select((s) => s.valueOrNull?.clinicName))`.
-- **Efeitos colaterais exclusivamente em `ref.listen` ou callbacks de evento:** exibir `SnackBar`, abrir modal de erro ou navegar após salvar deve acontecer em `ref.listen(...)` ou no `onPressed` (verificando `context.mounted` após `await`).
+- **Efeitos colaterais exclusivamente em `ref.listen` ou callbacks de evento:** exibir notificações flutuantes pós-ação (sempre via `ref.read(appToastProvider.notifier)` + `AppToastHost` em `lib/core/widgets/app_toast.dart`, nunca `ScaffoldMessenger.of(context).showSnackBar` avulso), abrir modal de erro ou navegar após salvar deve acontecer em `ref.listen(...)` ou no `onPressed` (verificando `context.mounted` após `await`).
 - **AsyncNotifier / Notifier modernos:** prefira `AsyncNotifier` / `AutoDisposeAsyncNotifier` (ou `Notifier`) em vez dos legados `StateNotifier` / `ChangeNotifier` para novos estados.
 - **Cancelamento e ciclo de vida:** libere `TextEditingController`, `FocusNode`, `ScrollController`, `Timer` e `StreamSubscription` em `dispose()` (ou `ref.onDispose()`). Em chamadas assíncronas com `Dio`, propague `CancelToken` quando o provider for descartado.
 - **Rotas declarativas e *deep linking* (GoRouter):**

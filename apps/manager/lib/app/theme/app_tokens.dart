@@ -55,7 +55,12 @@ abstract final class AppLayout {
 
   static const double agendaCardAccentWidth = 4;
   static const double hairlineBorderWidth = 1;
+  static const double toastBorderWidth = 1.5;
   static const double focusRingWidth = 2;
+
+  static const double toastMinWidth = 320;
+  static const double toastMaxWidth = 400;
+  static const double toastTopOffset = kToolbarHeight + AppSpacing.lg;
 }
 
 /// Breakpoints Material 3 (`compact < 600`, `medium 600..1023`, `expanded >= 1024`).

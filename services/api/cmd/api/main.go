@@ -16,6 +16,7 @@ import (
 
 	coreauth "github.com/raffsalvetti/odontobit/services/api/internal/modules/core/auth"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/clinicloc"
+	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/clinicprofile"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/entitlements"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/core/provisioning"
 	"github.com/raffsalvetti/odontobit/services/api/internal/modules/loc/br"
@@ -29,6 +30,7 @@ import (
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/mailer"
 	smtpmailer "github.com/raffsalvetti/odontobit/services/api/internal/platform/mailer/smtp"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/ratelimit"
+	"github.com/raffsalvetti/odontobit/services/api/internal/platform/storage"
 	localstorage "github.com/raffsalvetti/odontobit/services/api/internal/platform/storage/local"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/tasks"
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/tasks/inline"
@@ -63,13 +65,17 @@ func run(logger *slog.Logger) error {
 	}
 	defer provisionerPool.Close()
 
-	var devStorageHandler http.Handler
+	var (
+		storageClient     storage.Client
+		devStorageHandler http.Handler
+	)
 	if cfg.AppEnv == config.EnvLocal && cfg.StorageDriver == "local" {
-		storageClient, sErr := localstorage.NewClient(cfg.LocalStorageDir, cfg.LocalStorageBaseURL, cfg.LocalStorageSigningKey)
+		localClient, sErr := localstorage.NewClient(cfg.LocalStorageDir, cfg.LocalStorageBaseURL, cfg.LocalStorageSigningKey)
 		if sErr != nil {
 			return sErr
 		}
-		devStorageHandler = storageClient.Handler()
+		storageClient = localClient
+		devStorageHandler = localClient.Handler()
 	}
 
 	locRegistry := localization.NewRegistry()
@@ -150,6 +156,12 @@ func run(logger *slog.Logger) error {
 		LocalizationRegistry: locRegistry,
 		Logger:               logger,
 	})
+	clinicProfileService := clinicprofile.NewService(clinicprofile.ServiceDeps{
+		AppPool:              pool,
+		LocalizationRegistry: locRegistry,
+		StorageClient:        storageClient,
+		Logger:               logger,
+	})
 
 	srv := platformhttp.NewServer(platformhttp.ServerOptions{
 		AppEnv:                    cfg.AppEnv,
@@ -166,6 +178,7 @@ func run(logger *slog.Logger) error {
 		LegalService:              authService,
 		InternalAuthAudit:         authService,
 		ClinicLocalizationService: clinicLocService,
+		ClinicProfileService:      clinicProfileService,
 		ModulesService:            entitlementsService,
 		AdminEntitlementsService:  entitlementsService,
 		InternalTokenVerifier:     internalVerifier,

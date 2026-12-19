@@ -151,5 +151,176 @@
   "personalLocaleSectionDescription": "Personalize o idioma de exibição da sua interface sem alterar o pacote regional da clínica.",
   "personalLocaleInheritOption": "Herdar idioma da clínica",
   "personalLocaleUpdatedMessage": "Preferência pessoal de idioma atualizada.",
-  "localizationUpdatedMessage": "Configuração regional atualizada com sucesso."
+  "localizationUpdatedMessage": "Configuração regional atualizada com sucesso.",
+  "clinicProfileTitle": "Dados da Clínica e Identidade Visual",
+  "clinicProfileSaveButton": "Salvar alterações",
+  "clinicProfileUploadPrimaryLogoButton": "Enviar logomarca",
+  "clinicProfileUploadMonoLogoButton": "Enviar logomarca monocromática",
+  "clinicProfileInvalidLogoFileError": "Selecione uma imagem PNG ou JPEG de até 2 MiB.",
+  "clinicProfileSavedMessage": "Perfil institucional atualizado com sucesso.",
+  "clinicProfileLogoUpdatedMessage": "Logomarca atualizada com sucesso.",
+  "locGenericDocTaxId": "Identificador Fiscal",
+  "locGenericAddressPostalCode": "Código Postal",
+  "locGenericAddressState": "Estado / Província",
+  "clinicProfileInstitutionSectionTitle": "Dados Institucionais",
+  "clinicProfileEntityTypeLabel": "Natureza jurídica",
+  "clinicProfileEntityTypeIndividual": "Profissional Autônomo",
+  "clinicProfileEntityTypeOrganization": "Clínica / Organização",
+  "clinicProfileLegalNameLabel": "Razão social / Nome legal",
+  "clinicProfileTradeNameLabel": "Nome fantasia",
+  "clinicProfileHealthFacilityRegLabel": "Registro de estabelecimento de saúde",
+  "clinicProfileSanitaryLicenseNumLabel": "Número do alvará sanitário",
+  "clinicProfileSanitaryLicenseExpiresLabel": "Validade do alvará sanitário",
+  "clinicProfileTechnicalDirectorLabel": "Responsável Técnico",
+  "clinicProfileTechnicalDirectorNoneOption": "Nenhum responsável técnico selecionado",
+  "clinicProfileClinicalDocsWarningMessage": "Defina um Responsável Técnico habilitado para liberar a emissão de documentos clínicos.",
+  "clinicProfileRegionalSectionTitle": "Registros Regionais",
+  "clinicProfileAddressSectionTitle": "Endereço",
+  "clinicProfileAddressStreetLabel": "Logradouro",
+  "clinicProfileAddressNumberLabel": "Número",
+  "clinicProfileAddressComplementLabel": "Complemento",
+  "clinicProfileAddressDistrictLabel": "Bairro / Distrito",
+  "clinicProfileAddressCityLabel": "Cidade",
+  "clinicProfileAddressCountryLabel": "País (ISO 3166-1)",
+  "clinicProfileContactsSectionTitle": "Contatos Institucionais",
+  "clinicProfileContactPhoneLabel": "Telefone (E.164)",
+  "clinicProfileContactWhatsappLabel": "WhatsApp (E.164)",
+  "clinicProfileContactEmailLabel": "E-mail institucional",
+  "clinicProfileContactWebsiteLabel": "Website",
+  "clinicProfileBrandingSectionTitle": "Identidade Visual e Documentos",
+  "clinicProfilePrimaryColorLabel": "Cor primária institucional (#RRGGBB)",
+  "clinicProfileFooterTextLabel": "Texto institucional de rodapé",
+  "clinicProfilePrimaryLogoLabel": "Logomarca principal (colorida)",
+  "clinicProfileMonoLogoLabel": "Logomarca monocromática (P&B)",
+  "clinicProfileLogoEmptyHint": "Nenhuma logomarca cadastrada (PNG ou JPEG até 2 MiB).",
+  "clinicProfileReadOnlyPermissionNotice": "Visualização somente leitura. Seu perfil não possui permissão para editar os dados da clínica.",
+  "clinicProfileReloadButton": "Recarregar perfil",
+  "clinicProfileClearDateTooltip": "Limpar data",
+  "clinicProfileShortcutDescription": "Configure dados legais, responsável técnico, endereço, contatos e logomarca.",
+  "clinicLocalizationShortcutDescription": "Gerencie país, idioma padrão, moeda e fuso horário da clínica.",
+  "localizationGenericCountryHint": "Para operar no modo Genérico, informe um código ISO-2 de país sem pacote dedicado (ex.: US, BO, AR).",
+  "locErrInvalidCheckDigit": "{field} inválido: dígito verificador incorreto.",
+  "@locErrInvalidCheckDigit": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "locErrInvalidLength": "{field} inválido: comprimento fora do esperado.",
+  "@locErrInvalidLength": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "locErrInvalidLengthExpected": "{field} inválido: deve conter {expectedLength} caracteres.",
+  "@locErrInvalidLengthExpected": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "expectedLength": {
+        "type": "String"
+      }
+    }
+  },
+  "locErrUnsupportedDocType": "{field}: tipo de documento incompatível com a natureza jurídica e o pacote regional ativo.",
+  "@locErrUnsupportedDocType": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "locErrInvalidPostalCode": "{field} inválido: verifique o formato esperado para o país selecionado.",
+  "@locErrInvalidPostalCode": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "locErrInvalidRegion": "{field} inválido para o país selecionado.",
+  "@locErrInvalidRegion": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "locErrRequiredMetadata": "{field} é obrigatório para o pacote regional ativo.",
+  "@locErrRequiredMetadata": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "locErrUnknownMetadataKey": "{field}: campo regional não suportado pelo pacote de localização ativo.",
+  "@locErrUnknownMetadataKey": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "locErrInvalidFormat": "{field} está em formato inválido.",
+  "@locErrInvalidFormat": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "locErrInvalidFormatExpectedLength": "{field} inválido: informe {expectedLength} dígitos.",
+  "@locErrInvalidFormatExpectedLength": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "expectedLength": {
+        "type": "String"
+      }
+    }
+  },
+  "locErrGenericField": "{field} inválido.",
+  "@locErrGenericField": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "formFieldRequired": "{field} é obrigatório.",
+  "@formFieldRequired": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "formInvalidEmail": "Informe um e-mail institucional válido.",
+  "formInvalidWebsite": "Informe uma URL válida iniciando com http:// ou https://.",
+  "formInvalidPhoneE164": "Informe o número no formato internacional E.164 (ex.: +5511999998888).",
+  "formInvalidPrimaryColor": "Informe a cor no formato hexadecimal #RRGGBB.",
+  "formInvalidCountryIso2": "Informe o código ISO-2 do país com 2 letras (ex.: US, BO, AR).",
+  "formInvalidFieldFormat": "{field} está incompleto ou fora do formato esperado.",
+  "@formInvalidFieldFormat": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "formValidationSummaryError": "Revise os {count} campos destacados abaixo antes de salvar.",
+  "@formValidationSummaryError": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "formValidationSummarySingleError": "Revise o campo destacado abaixo antes de salvar."
 }

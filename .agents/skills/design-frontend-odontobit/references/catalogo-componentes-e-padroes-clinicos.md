@@ -28,7 +28,34 @@ Antes de criar um widget novo em `lib/features/`, verifique se o padrão pertenc
 | **Listagens Adaptativas** | `ResponsiveDataView` (tabela em `expanded` ↔ lista de cards em `compact`/`medium`) | Em `expanded`: cabeçalho fixo (`surfaceContainerHighest`), linhas `48–52px`, números com `tabularFigures()` e ações alinhadas à direita (sem depender só de hover); em `compact`: card com título + 2–3 metadados-chave + ação principal |
 | **Formulários Clínicos** | `AppFormSection`, `AppFormActionsBar`, pickers nativos Material (`showDatePicker`/`showTimePicker`) | Rótulo persistente (`labelText` sempre visível, nunca só `hintText`), indicação clara de campos obrigatórios, validação inline ao sair/submeter, largura máxima `720–960px` em página, suporte a rascunho efêmero em `sessionStorage` (`RNF-DIS-002`) |
 | **Documentos & PDF** | `PdfPreviewDialog` (via `Blob` autenticado — `ADR-0005`), `ConfirmActionDialog`, `DoubleConfirmDeleteDialog` | Nunca depender de `window.open` pós-`await`; oferecer ações claras de *Imprimir* e *Baixar* com estado de carregamento explícito e aviso regulatório visível quando aplicável (`RF-DOC-002`) |
-| **Feedback & Estados** | `LoadingStateView`, `EmptyStateView`, `ErrorStateView` (com retry) | Ações destrutivas (inativar, cancelar, revogar sessão) usam botão com ênfase `error` e texto objetivo de impacto — sempre respeitando guarda legal (inativar, nunca excluir fisicamente prontuário) |
+| **Feedback & Estados** | `AppToastHost` / `AppToastCard` (`lib/core/widgets/app_toast.dart`), `LoadingStateView`, `EmptyStateView`, `ErrorStateView` (com retry) | Feedback transitório pós-ação usa exclusivamente o toast flutuante no canto superior direito (Seção 2.1), nunca `SnackBar` avulso; ações destrutivas (inativar, cancelar, revogar sessão) usam botão com ênfase `error` e texto objetivo de impacto — sempre respeitando guarda legal (inativar, nunca excluir fisicamente prontuário) |
+
+### 2.1 Padrão Oficial de Notificações Flutuantes Pós-Ação (`AppToastHost`)
+
+Toda mensagem de feedback imediato disparada após uma ação do usuário (ex.: clicar em *Salvar*, enviar logomarca, alterar idioma, confirmar ou falhar uma requisição) deve usar o componente reutilizável `AppToastHost` + `appToastProvider` em `lib/core/widgets/app_toast.dart`, nunca `ScaffoldMessenger.of(context).showSnackBar(...)` solto nas telas.
+
+- **Posicionamento sempre na visão do usuário:**
+  - Renderizado em camada flutuante global acima do `Navigator` (em `MaterialApp.router(..., builder: ...)`), permanecendo sempre visível independentemente de scroll, `AppSideSheet` ou diálogos abertos.
+  - Em `medium` e `expanded` (`>= 600px`): ancorado no **canto superior direito, logo abaixo da `AppBar`** (`top: kToolbarHeight + AppSpacing.lg`, `right: AppSpacing.lg`, largura controlada entre `320px` e `400px`) para nunca sobrepor o menu do avatar ou ações da barra superior.
+  - Em `compact` (`< 600px`): ancorado no **topo centralizado, logo abaixo da `AppBar`** (`top: kToolbarHeight + AppSpacing.lg`, margem horizontal `AppSpacing.lg`), preservando leitura sem overflow em `360px`.
+- **Aparência canônica (fundo suave + borda reforçada):**
+  - Fundo suave (`*Container`), **borda reforçada (`1.5px`)** na cor semântica forte, texto/ícone em `*onContainer`, raio `AppRadius.lg`, sombra flutuante sutil (`colorScheme.shadow` em baixa opacidade) e botão explícito de fechar (`Icons.close` com `tooltip` traduzido).
+  - Sempre combina **cor semântica + ícone Material + texto** (nunca apenas cor — WCAG 2.1 AA) e anuncia mudanças via `Semantics(liveRegion: true)`.
+
+| Criticidade (`AppToastSeverity`) | Fundo (`bg`) | Borda reforçada (`1.5px`) | Texto e ícone (`fg`) | Ícone obrigatório | Auto-fechamento |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Erro (`error` — vermelho)** | `colorScheme.errorContainer` | `colorScheme.error` | `colorScheme.onErrorContainer` | `Icons.error_outline` | **`8s`** |
+| **Atenção (`warning` — amarelo)** | `semantic.warning.container` | `semantic.warning.effectiveBorder` | `semantic.warning.onContainer` | `Icons.warning_amber_rounded` | **`6s`** |
+| **Informação (`info` — azul)** | `semantic.info.container` | `semantic.info.effectiveBorder` | `semantic.info.onContainer` | `Icons.info_outline` | **`4s`** |
+| **Sucesso (`success` — verde)** | `semantic.success.container` | `semantic.success.effectiveBorder` | `semantic.success.onContainer` | `Icons.check_circle_outline` | **`4s`** |
+
+- **Modo de operação e ergonomia:**
+  - **Pausa no *hover*:** em Web/Desktop, posicionar o ponteiro sobre o card pausa a contagem regressiva de auto-fechamento e retoma o tempo restante ao sair.
+  - **Empilhamento controlado:** máximo de **3 notificações simultâneas** empilhadas verticalmente (mais recente no topo); novas mensagens acima do limite descartam a mais antiga.
+  - **Ação opcional:** aceita 1 ação secundária curta (ex.: *Recarregar* em conflito `412`), mantendo o card enxuto.
+- **Quando NÃO usar o toast flutuante:**
+  - **Erros de validação de campo** continuam *inline* no próprio input (o toast de *Atenção* ou *Erro* pode ser exibido como resumo complementar em formulários longos quando o erro estiver fora da área visível).
+  - **Alertas regulatórios e bloqueios críticos** (`READ_ONLY`, `GRACE_PERIOD`, alerta de alergia na prescrição `RN-DOC-003`, confirmações destrutivas) **nunca** usam toast passageiro — continuam em banners persistentes ou diálogos bloqueantes.
 
 ---
 
