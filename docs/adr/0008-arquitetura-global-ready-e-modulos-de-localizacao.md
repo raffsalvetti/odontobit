@@ -22,7 +22,7 @@ Hardcodar regras brasileiras diretamente no schema, nos handlers Go ou nas telas
      - Idioma/Locale: `BCP 47` (`pt-BR`, `es-BO`, `en-CA`, `fr-CA`, ...);
      - Moeda: `ISO 4217` (`BRL`, `BOB`, `CAD`, `USD`, ...);
      - Fuso horário: `IANA Time Zone` (`America/Sao_Paulo`, `America/La_Paz`, `America/Toronto`, ...);
-     - Telefones: `E.164` (`+55...`, `+591...`, `+1...`);
+     - Telefones: **formato livre** (sem obrigatoriedade de padrão `E.164`, preservando o texto informado pelo usuário; eventual normalização para integrações externas de mensageria/WhatsApp em `MOD-CRM` ocorre na camada do integrador);
      - Identificadores genéricos de domínio no banco e APIs: `entity_type` (`INDIVIDUAL`/`ORGANIZATION`), `tax_id`/`tax_id_type`, `national_id`/`national_id_type`, `license_authority`/`license_region`/`license_number`, `address_json` postal genérico e `country_metadata_json` (`JSONB`) para atributos exclusivos de cada jurisdição.
    - O `MOD-CORE` embute o pacote **`GENERIC`**, acionado automaticamente sempre que o `country_code` efetivo da unidade/tenant (`coalesce(unit.CountryCode, tenant.CountryCode)`) não possuir um módulo `MOD-LOC-<ISO>` instalado ou selecionado (`RN-LOC-001`, `RN-LOC-005`). No modo `GENERIC`, documentos e licenças passam por validação estrutural neutra (alfanumérico, comprimento seguro, normalização e unicidade por `(tenant_id, national_id_type, national_id_normalized)`), sem exigir algoritmos específicos de um país.
 
