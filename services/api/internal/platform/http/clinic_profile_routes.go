@@ -35,7 +35,7 @@ type ClinicProfileDTO struct {
 	ClinicalDocsReady          bool                                      `json:"clinical_docs_ready" doc:"Indica se a clínica atende aos requisitos mínimos para emissão de documentos clínicos (RN-CLI-003)."`
 	Address                    localization.Address                      `json:"address" doc:"Endereço postal global da clínica/unidade."`
 	CountryMetadata            map[string]any                            `json:"country_metadata" doc:"Metadados regionais específicos validados pelo CountryPack ativo."`
-	Contacts                   clinicprofile.ClinicContacts              `json:"contacts" doc:"Contatos institucionais da clínica (telefones em E.164, e-mail, website e redes sociais)."`
+	Contacts                   clinicprofile.ClinicContacts              `json:"contacts" doc:"Contatos institucionais da clínica (telefone e WhatsApp em formato livre, e-mail, website e redes sociais)."`
 	PrimaryColor               *string                                   `json:"primary_color" nullable:"true" doc:"Cor primária institucional no formato hexadecimal #RRGGBB."`
 	FooterText                 *string                                   `json:"footer_text" nullable:"true" doc:"Texto institucional de rodapé aplicado a novos documentos."`
 	LogoURL                    *string                                   `json:"logo_url" nullable:"true" doc:"Signed URL temporária de leitura da logomarca principal."`

@@ -57,10 +57,10 @@ func (e *ValidationError) Unwrap() error {
 	return ErrValidation
 }
 
-// ClinicContacts consolida os canais institucionais de contato da clínica (telefones em E.164).
+// ClinicContacts consolida os canais institucionais de contato da clínica (telefones em formato livre).
 type ClinicContacts struct {
-	Phone       string            `json:"phone,omitempty" doc:"Telefone institucional em formato E.164 (ex.: +5511999998888)."`
-	WhatsApp    string            `json:"whatsapp,omitempty" doc:"WhatsApp institucional em formato E.164 (ex.: +5511999998888)."`
+	Phone       string            `json:"phone,omitempty" doc:"Telefone institucional em formato livre."`
+	WhatsApp    string            `json:"whatsapp,omitempty" doc:"WhatsApp institucional em formato livre."`
 	Email       string            `json:"email,omitempty" doc:"E-mail institucional de contato da clínica."`
 	Website     string            `json:"website,omitempty" doc:"Website institucional da clínica."`
 	SocialLinks map[string]string `json:"social_links,omitempty" doc:"Links ou perfis em redes sociais da clínica."`

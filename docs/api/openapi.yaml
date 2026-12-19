@@ -370,7 +370,7 @@ components:
           description: E-mail institucional de contato da clínica.
           type: string
         phone:
-          description: "Telefone institucional em formato E.164 (ex.: +5511999998888)."
+          description: Telefone institucional em formato livre.
           type: string
         social_links:
           additionalProperties:
@@ -381,7 +381,7 @@ components:
           description: Website institucional da clínica.
           type: string
         whatsapp:
-          description: "WhatsApp institucional em formato E.164 (ex.: +5511999998888)."
+          description: WhatsApp institucional em formato livre.
           type: string
       type: object
     ClinicLocalizationDTO:
@@ -502,7 +502,7 @@ components:
           type: boolean
         contacts:
           $ref: "#/components/schemas/ClinicContacts"
-          description: Contatos institucionais da clínica (telefones em E.164, e-mail, website e redes sociais).
+          description: Contatos institucionais da clínica (telefone e WhatsApp em formato livre, e-mail, website e redes sociais).
         country_metadata:
           additionalProperties: {}
           description: Metadados regionais específicos validados pelo CountryPack ativo.

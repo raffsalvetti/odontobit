@@ -29,10 +29,7 @@ import (
 	"github.com/raffsalvetti/odontobit/services/api/internal/platform/storage"
 )
 
-var (
-	hexColorRegex = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
-	e164Regex     = regexp.MustCompile(`^\+[1-9]\d{6,14}$`)
-)
+var hexColorRegex = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 
 // ServiceDeps agrupa as dependências do serviço de perfil institucional e branding da clínica.
 type ServiceDeps struct {
@@ -892,20 +889,7 @@ func validateProfileBaseInputs(req UpdateClinicProfileRequest) (UpdateClinicProf
 
 func validateContacts(in ClinicContacts) (ClinicContacts, error) {
 	phone := strings.TrimSpace(in.Phone)
-	if phone != "" && !e164Regex.MatchString(phone) {
-		return ClinicContacts{}, &ValidationError{
-			Field:   "contacts.phone",
-			Message: "O telefone deve estar no formato E.164 (ex.: +5511999998888).",
-		}
-	}
-
 	whatsapp := strings.TrimSpace(in.WhatsApp)
-	if whatsapp != "" && !e164Regex.MatchString(whatsapp) {
-		return ClinicContacts{}, &ValidationError{
-			Field:   "contacts.whatsapp",
-			Message: "O WhatsApp deve estar no formato E.164 (ex.: +5511999998888).",
-		}
-	}
 
 	email := strings.TrimSpace(in.Email)
 	if email != "" {
