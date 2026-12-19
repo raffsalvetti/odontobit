@@ -1244,17 +1244,6 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
       }
     }
 
-    final phone = _phoneController.text.trim();
-    if (phone.isNotEmpty && !RegExp(r'^\+[1-9]\d{6,14}$').hasMatch(phone)) {
-      errors['contacts.phone'] = l10n.formInvalidPhoneE164;
-    }
-
-    final whatsapp = _whatsappController.text.trim();
-    if (whatsapp.isNotEmpty &&
-        !RegExp(r'^\+[1-9]\d{6,14}$').hasMatch(whatsapp)) {
-      errors['contacts.whatsapp'] = l10n.formInvalidPhoneE164;
-    }
-
     final email = _emailController.text.trim();
     if (email.isNotEmpty &&
         !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {

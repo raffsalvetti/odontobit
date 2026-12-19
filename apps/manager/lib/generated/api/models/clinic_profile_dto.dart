@@ -21,7 +21,7 @@ abstract class ClinicProfileDto with _$ClinicProfileDto {
     /// Indica se a clínica atende aos requisitos mínimos para emissão de documentos clínicos (RN-CLI-003).
     @JsonKey(name: 'clinical_docs_ready') required bool clinicalDocsReady,
 
-    /// Contatos institucionais da clínica (telefones em E.164, e-mail, website e redes sociais).
+    /// Contatos institucionais da clínica (telefone e WhatsApp em formato livre, e-mail, website e redes sociais).
     required ClinicContacts contacts,
 
     /// Metadados regionais específicos validados pelo CountryPack ativo.

@@ -15,19 +15,19 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ClinicProfileDto {
 
-/// Endereço postal internacional da clínica/unidade.
+/// Endereço postal global da clínica/unidade.
  Address get address;/// Indica se a clínica atende aos requisitos mínimos para emissão de documentos clínicos (RN-CLI-003).
-@JsonKey(name: 'clinical_docs_ready') bool get clinicalDocsReady;/// Contatos institucionais da clínica (telefones em E.164, e-mail, website e redes sociais).
+@JsonKey(name: 'clinical_docs_ready') bool get clinicalDocsReady;/// Contatos institucionais da clínica (telefone e WhatsApp em formato livre, e-mail, website e redes sociais).
  ClinicContacts get contacts;/// Metadados regionais específicos validados pelo CountryPack ativo.
-@JsonKey(name: 'country_metadata') Map<String, dynamic> get countryMetadata;/// Lista enxuta de cirurgiões-dentistas ativos elegíveis como Responsável Técnico no tenant.
+@JsonKey(name: 'country_metadata') Map<String, dynamic> get countryMetadata;/// Lista enxuta de usuários habilitados e ativos elegíveis como Responsável Técnico no tenant.
 @JsonKey(name: 'eligible_technical_directors') List<EligibleTechnicalDirector> get eligibleTechnicalDirectors;/// Tipo jurídico da clínica (INDIVIDUAL ou ORGANIZATION).
 @JsonKey(name: 'entity_type') ClinicProfileDtoEntityType get entityType;/// Texto institucional de rodapé aplicado a novos documentos.
 @JsonKey(name: 'footer_text') String? get footerText;/// Registro de estabelecimento de saúde quando aplicável.
-@JsonKey(name: 'health_facility_reg') String? get healthFacilityReg;/// Razão social ou nome legal completo da clínica/profissional.
+@JsonKey(name: 'health_facility_reg') String? get healthFacilityReg;/// Razão social ou nome legal completo da clínica ou titular.
 @JsonKey(name: 'legal_name') String get legalName;/// Signed URL temporária de leitura da logomarca monocromática (P&B).
 @JsonKey(name: 'logo_mono_url') String? get logoMonoUrl;/// Signed URL temporária de leitura da logomarca principal.
 @JsonKey(name: 'logo_url') String? get logoUrl;/// Cor primária institucional no formato hexadecimal #RRGGBB.
-@JsonKey(name: 'primary_color') String? get primaryColor;/// Data de validade do alvará sanitário no formato YYYY-MM-DD.
+@JsonKey(name: 'primary_color') String? get primaryColor;/// Data de vencimento do alvará sanitário no formato YYYY-MM-DD.
 @JsonKey(name: 'sanitary_license_expires_at') String? get sanitaryLicenseExpiresAt;/// Número do alvará/licença sanitária.
 @JsonKey(name: 'sanitary_license_num') String? get sanitaryLicenseNum;/// Identificador fiscal formatado segundo o CountryPack ativo.
 @JsonKey(name: 'tax_id_formatted') String? get taxIdFormatted;/// Identificador fiscal normalizado sem pontuação.
@@ -274,11 +274,11 @@ class _ClinicProfileDto implements ClinicProfileDto {
   const _ClinicProfileDto({required this.address, @JsonKey(name: 'clinical_docs_ready') required this.clinicalDocsReady, required this.contacts, @JsonKey(name: 'country_metadata') required final  Map<String, dynamic> countryMetadata, @JsonKey(name: 'eligible_technical_directors') required final  List<EligibleTechnicalDirector> eligibleTechnicalDirectors, @JsonKey(name: 'entity_type') required this.entityType, @JsonKey(name: 'footer_text') required this.footerText, @JsonKey(name: 'health_facility_reg') required this.healthFacilityReg, @JsonKey(name: 'legal_name') required this.legalName, @JsonKey(name: 'logo_mono_url') required this.logoMonoUrl, @JsonKey(name: 'logo_url') required this.logoUrl, @JsonKey(name: 'primary_color') required this.primaryColor, @JsonKey(name: 'sanitary_license_expires_at') required this.sanitaryLicenseExpiresAt, @JsonKey(name: 'sanitary_license_num') required this.sanitaryLicenseNum, @JsonKey(name: 'tax_id_formatted') required this.taxIdFormatted, @JsonKey(name: 'tax_id_normalized') required this.taxIdNormalized, @JsonKey(name: 'tax_id_type') required this.taxIdType, @JsonKey(name: 'technical_director_user_id') required this.technicalDirectorUserId, @JsonKey(name: 'trade_name') required this.tradeName, @JsonKey(name: 'unit_id') required this.unitId, required this.version, @JsonKey(name: '\$schema') this.schema}): _countryMetadata = countryMetadata,_eligibleTechnicalDirectors = eligibleTechnicalDirectors;
   factory _ClinicProfileDto.fromJson(Map<String, dynamic> json) => _$ClinicProfileDtoFromJson(json);
 
-/// Endereço postal internacional da clínica/unidade.
+/// Endereço postal global da clínica/unidade.
 @override final  Address address;
 /// Indica se a clínica atende aos requisitos mínimos para emissão de documentos clínicos (RN-CLI-003).
 @override@JsonKey(name: 'clinical_docs_ready') final  bool clinicalDocsReady;
-/// Contatos institucionais da clínica (telefones em E.164, e-mail, website e redes sociais).
+/// Contatos institucionais da clínica (telefone e WhatsApp em formato livre, e-mail, website e redes sociais).
 @override final  ClinicContacts contacts;
 /// Metadados regionais específicos validados pelo CountryPack ativo.
  final  Map<String, dynamic> _countryMetadata;
@@ -289,9 +289,9 @@ class _ClinicProfileDto implements ClinicProfileDto {
   return EqualUnmodifiableMapView(_countryMetadata);
 }
 
-/// Lista enxuta de cirurgiões-dentistas ativos elegíveis como Responsável Técnico no tenant.
+/// Lista enxuta de usuários habilitados e ativos elegíveis como Responsável Técnico no tenant.
  final  List<EligibleTechnicalDirector> _eligibleTechnicalDirectors;
-/// Lista enxuta de cirurgiões-dentistas ativos elegíveis como Responsável Técnico no tenant.
+/// Lista enxuta de usuários habilitados e ativos elegíveis como Responsável Técnico no tenant.
 @override@JsonKey(name: 'eligible_technical_directors') List<EligibleTechnicalDirector> get eligibleTechnicalDirectors {
   if (_eligibleTechnicalDirectors is EqualUnmodifiableListView) return _eligibleTechnicalDirectors;
   // ignore: implicit_dynamic_type
@@ -304,7 +304,7 @@ class _ClinicProfileDto implements ClinicProfileDto {
 @override@JsonKey(name: 'footer_text') final  String? footerText;
 /// Registro de estabelecimento de saúde quando aplicável.
 @override@JsonKey(name: 'health_facility_reg') final  String? healthFacilityReg;
-/// Razão social ou nome legal completo da clínica/profissional.
+/// Razão social ou nome legal completo da clínica ou titular.
 @override@JsonKey(name: 'legal_name') final  String legalName;
 /// Signed URL temporária de leitura da logomarca monocromática (P&B).
 @override@JsonKey(name: 'logo_mono_url') final  String? logoMonoUrl;
@@ -312,7 +312,7 @@ class _ClinicProfileDto implements ClinicProfileDto {
 @override@JsonKey(name: 'logo_url') final  String? logoUrl;
 /// Cor primária institucional no formato hexadecimal #RRGGBB.
 @override@JsonKey(name: 'primary_color') final  String? primaryColor;
-/// Data de validade do alvará sanitário no formato YYYY-MM-DD.
+/// Data de vencimento do alvará sanitário no formato YYYY-MM-DD.
 @override@JsonKey(name: 'sanitary_license_expires_at') final  String? sanitaryLicenseExpiresAt;
 /// Número do alvará/licença sanitária.
 @override@JsonKey(name: 'sanitary_license_num') final  String? sanitaryLicenseNum;

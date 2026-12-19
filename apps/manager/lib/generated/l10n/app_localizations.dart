@@ -938,13 +938,13 @@ abstract class AppLocalizations {
   /// No description provided for @clinicProfileContactPhoneLabel.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Telefone (E.164)'**
+  /// **'Telefone'**
   String get clinicProfileContactPhoneLabel;
 
   /// No description provided for @clinicProfileContactWhatsappLabel.
   ///
   /// In pt_BR, this message translates to:
-  /// **'WhatsApp (E.164)'**
+  /// **'WhatsApp'**
   String get clinicProfileContactWhatsappLabel;
 
   /// No description provided for @clinicProfileContactEmailLabel.
@@ -1114,12 +1114,6 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Informe uma URL válida iniciando com http:// ou https://.'**
   String get formInvalidWebsite;
-
-  /// No description provided for @formInvalidPhoneE164.
-  ///
-  /// In pt_BR, this message translates to:
-  /// **'Informe o número no formato internacional E.164 (ex.: +5511999998888).'**
-  String get formInvalidPhoneE164;
 
   /// No description provided for @formInvalidPrimaryColor.
   ///

@@ -430,4 +430,84 @@ void main() {
       expect(find.text(l10n.clinicProfileSavedMessage), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'UX-04 — Telefone e WhatsApp aceitam formato livre sem obrigatoriedade de E.164',
+    (tester) async {
+      final brMeta = _buildBrMetadata();
+      final bootstrap = buildSessionBootstrap(
+        localizationOverride: brMeta,
+        permissions: const <String>[
+          PermissionCodes.clinicView,
+          PermissionCodes.clinicEdit,
+        ],
+      );
+
+      final clinicClient = MockClinicClient();
+      final baseProfile = _buildBaseProfile();
+      UpdateClinicProfileHttpInputBody? capturedBody;
+
+      when(
+        () => clinicClient.getClinicProfile(
+          xSessionId: any(named: 'xSessionId'),
+          xUnitId: any(named: 'xUnitId'),
+        ),
+      ).thenAnswer((_) async => baseProfile);
+
+      when(
+        () => clinicClient.updateClinicProfile(
+          body: any(named: 'body'),
+          xSessionId: any(named: 'xSessionId'),
+          xUnitId: any(named: 'xUnitId'),
+          ifMatch: any(named: 'ifMatch'),
+        ),
+      ).thenAnswer((invocation) async {
+        capturedBody =
+            invocation.namedArguments[#body]
+                as UpdateClinicProfileHttpInputBody;
+        return baseProfile.copyWith(
+          version: 2,
+          contacts: capturedBody!.contacts,
+        );
+      });
+
+      await pumpTestOdontoBitApp(
+        tester,
+        initialAuthenticatedBootstrap: bootstrap,
+        initialLocation: RoutePaths.clinicProfileSettings,
+        clinicClient: clinicClient,
+      );
+
+      final l10n = AppLocalizations.of(
+        tester.element(find.byKey(AppWidgetKeys.clinicProfileScreen)),
+      );
+
+      expect(l10n.clinicProfileContactPhoneLabel, isNot(contains('E.164')));
+      expect(l10n.clinicProfileContactWhatsappLabel, isNot(contains('E.164')));
+
+      final phoneField = find.widgetWithText(
+        TextField,
+        l10n.clinicProfileContactPhoneLabel,
+      );
+      final whatsappField = find.widgetWithText(
+        TextField,
+        l10n.clinicProfileContactWhatsappLabel,
+      );
+
+      await tester.ensureVisible(phoneField);
+      await tester.enterText(phoneField, ' (11) 3333-4444 ramal 2 ');
+      await tester.ensureVisible(whatsappField);
+      await tester.enterText(whatsappField, ' (11) 99999-8888 ');
+      await tester.pump();
+
+      final saveButton = find.byKey(AppWidgetKeys.clinicProfileSaveButton);
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(capturedBody, isNotNull);
+      expect(capturedBody!.contacts.phone, '(11) 3333-4444 ramal 2');
+      expect(capturedBody!.contacts.whatsapp, '(11) 99999-8888');
+    },
+  );
 }
