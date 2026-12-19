@@ -64,6 +64,12 @@ abstract final class AppWidgetKeys {
   static const Key bannerReadOnly = Key('banner-read-only');
   static const Key bannerGracePeriod = Key('banner-grace-period');
 
+  // Notificações flutuantes pós-ação (AppToastHost)
+  static const Key toastHost = Key('app-toast-host');
+  static Key toastCard(String id) => Key('app-toast-card-$id');
+  static Key toastDismissButton(String id) => Key('app-toast-dismiss-$id');
+  static Key toastActionButton(String id) => Key('app-toast-action-$id');
+
   // Navigation items
   static const Key navItemDashboard = Key('nav-item-dashboard');
   static const Key navItemClinic = Key('nav-item-clinic');

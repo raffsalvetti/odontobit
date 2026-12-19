@@ -4,6 +4,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:odontobit/app/keys/widget_keys.dart';
 import 'package:odontobit/app/router/route_paths.dart';
 import 'package:odontobit/core/auth/permission_codes.dart';
+import 'package:odontobit/core/widgets/app_toast.dart';
 import 'package:odontobit/generated/api/export.dart';
 import 'package:odontobit/generated/l10n/app_localizations.dart';
 
@@ -377,7 +378,7 @@ void main() {
   );
 
   testWidgets(
-    'UX-03 — Salvar perfil com sucesso exibe toast flutuante (SnackBar)',
+    'UX-03 — Salvar perfil com sucesso exibe toast flutuante no canto superior direito (AppToastCard)',
     (tester) async {
       final brMeta = _buildBrMetadata();
       final bootstrap = buildSessionBootstrap(
@@ -422,7 +423,10 @@ void main() {
       await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
-      expect(find.byType(SnackBar), findsOneWidget);
+      final toastFinder = find.byType(AppToastCard);
+      expect(toastFinder, findsOneWidget);
+      final toastCard = tester.widget<AppToastCard>(toastFinder);
+      expect(toastCard.toast.severity, AppToastSeverity.success);
       expect(find.text(l10n.clinicProfileSavedMessage), findsOneWidget);
     },
   );

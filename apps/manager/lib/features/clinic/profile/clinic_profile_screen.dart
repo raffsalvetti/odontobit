@@ -12,6 +12,7 @@ import 'package:odontobit/core/formatting/declarative_mask_formatter.dart';
 import 'package:odontobit/core/localization/localization_error_localizer.dart';
 import 'package:odontobit/core/session/session_bootstrap_provider.dart';
 import 'package:odontobit/core/session/session_state.dart';
+import 'package:odontobit/core/widgets/app_toast.dart';
 import 'package:odontobit/features/clinic/profile/branding_file_picker.dart';
 import 'package:odontobit/features/clinic/profile/clinic_profile_controller.dart';
 import 'package:odontobit/generated/api/export.dart';
@@ -258,12 +259,6 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
       entityTypeApi: entityTypeApi,
       uiState: uiState,
     );
-    final hasClientValidationErrors = _clientFieldErrors.isNotEmpty;
-    final showActionFeedbackBanner =
-        hasClientValidationErrors ||
-        (uiState.feedbackKind != ClinicProfileFeedbackKind.none &&
-            uiState.feedbackKind != ClinicProfileFeedbackKind.saved &&
-            uiState.feedbackKind != ClinicProfileFeedbackKind.logoUpdated);
 
     return Scaffold(
       key: AppWidgetKeys.clinicProfileScreen,
@@ -335,27 +330,6 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
                       canEdit: canEdit,
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    if (showActionFeedbackBanner)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                        child: _FeedbackBanner(
-                          key: AppWidgetKeys.clinicProfileFeedbackBanner,
-                          uiState: uiState,
-                          l10n: l10n,
-                          metadata: metadata,
-                          entityTypeApi: entityTypeApi,
-                          clientValidationErrorCount: _clientFieldErrors.length,
-                          onReload: () {
-                            unawaited(
-                              ref
-                                  .read(
-                                    clinicProfileControllerProvider.notifier,
-                                  )
-                                  .reload(),
-                            );
-                          },
-                        ),
-                      ),
                     Align(
                       alignment: Alignment.centerRight,
                       child: FilledButton.icon(
@@ -1106,51 +1080,69 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
     if (file == null || !mounted) {
       return;
     }
-    final ok = await ref
+    await ref
         .read(clinicProfileControllerProvider.notifier)
         .uploadLogo(variant: variant, file: file);
-    if (ok && mounted) {
-      _showSuccessToast(l10n.clinicProfileLogoUpdatedMessage);
+    if (mounted) {
+      _notifyActionOutcome(l10n);
     }
   }
 
-  void _showSuccessToast(String message) {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) {
+  void _notifyActionOutcome(AppLocalizations l10n) {
+    final uiState = ref.read(clinicProfileControllerProvider).valueOrNull;
+    if (uiState == null) {
       return;
     }
-    final colorScheme = Theme.of(context).colorScheme;
-    final semantic = AppSemanticColors.maybeOf(context);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor:
-              semantic?.success.container ?? colorScheme.primaryContainer,
-          content: Row(
-            children: <Widget>[
-              Icon(
-                Icons.check_circle_outline,
-                color:
-                    semantic?.success.onContainer ??
-                    colorScheme.onPrimaryContainer,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  message,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color:
-                        semantic?.success.onContainer ??
-                        colorScheme.onPrimaryContainer,
-                  ),
-                ),
-              ),
-            ],
+    final toast = ref.read(appToastProvider.notifier);
+    final metadata = ref.read(localizationProvider);
+    final entityTypeApi = _entityType == ClinicProfileDtoEntityType.individual
+        ? 'INDIVIDUAL'
+        : 'ORGANIZATION';
+
+    switch (uiState.feedbackKind) {
+      case ClinicProfileFeedbackKind.saved:
+        toast.showSuccess(l10n.clinicProfileSavedMessage);
+      case ClinicProfileFeedbackKind.logoUpdated:
+        toast.showSuccess(l10n.clinicProfileLogoUpdatedMessage);
+      case ClinicProfileFeedbackKind.concurrentModification:
+        toast.showWarning(
+          l10n.errorConcurrentModification,
+          action: AppToastAction(
+            label: l10n.clinicProfileReloadButton,
+            onPressed: () {
+              unawaited(
+                ref.read(clinicProfileControllerProvider.notifier).reload(),
+              );
+            },
           ),
-        ),
-      );
+        );
+      case ClinicProfileFeedbackKind.invalidLogoFile:
+        toast.showError(l10n.clinicProfileInvalidLogoFileError);
+      case ClinicProfileFeedbackKind.planLimitExceeded:
+        toast.showError(
+          l10n.errorPlanLimitExceeded(
+            uiState.limitCurrentUsage ?? 0,
+            uiState.limitMaxAllowed ?? 0,
+          ),
+        );
+      case ClinicProfileFeedbackKind.countryDocumentError:
+        toast.showError(
+          localizeCountryValidationError(
+            l10n: l10n,
+            metadata: metadata,
+            entityTypeApi: entityTypeApi,
+            field: uiState.errorField,
+            reasonCode: uiState.errorReasonCode,
+            params: uiState.errorParams,
+            fallbackDetail: uiState.errorDetail,
+          ),
+        );
+      case ClinicProfileFeedbackKind.validationError:
+      case ClinicProfileFeedbackKind.genericError:
+        toast.showError(uiState.errorDetail ?? l10n.errorGeneric);
+      case ClinicProfileFeedbackKind.none:
+        break;
+    }
   }
 
   Map<String, String> _validateFormFields({
@@ -1313,6 +1305,13 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
           ..clear()
           ..addAll(validationErrors);
       });
+      ref
+          .read(appToastProvider.notifier)
+          .showWarning(
+            validationErrors.length == 1
+                ? l10n.formValidationSummarySingleError
+                : l10n.formValidationSummaryError(validationErrors.length),
+          );
       return;
     }
 
@@ -1391,11 +1390,9 @@ class _ClinicProfileScreenState extends ConsumerState<ClinicProfileScreen> {
       tradeName: _tradeNameController.text.trim(),
     );
 
-    final ok = await ref
-        .read(clinicProfileControllerProvider.notifier)
-        .saveProfile(body);
-    if (ok && mounted) {
-      _showSuccessToast(l10n.clinicProfileSavedMessage);
+    await ref.read(clinicProfileControllerProvider.notifier).saveProfile(body);
+    if (mounted) {
+      _notifyActionOutcome(l10n);
     }
   }
 }
@@ -1493,147 +1490,6 @@ class _LogoUploadSlot extends StatelessWidget {
                 : const Icon(Icons.upload_file_outlined),
             label: Text(buttonLabel),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FeedbackBanner extends StatelessWidget {
-  const _FeedbackBanner({
-    required this.uiState,
-    required this.l10n,
-    required this.metadata,
-    required this.entityTypeApi,
-    required this.clientValidationErrorCount,
-    required this.onReload,
-    super.key,
-  });
-
-  final ClinicProfileUiState uiState;
-  final AppLocalizations l10n;
-  final ClientLocalizationMetadata? metadata;
-  final String entityTypeApi;
-  final int clientValidationErrorCount;
-  final VoidCallback onReload;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final semantic = AppSemanticColors.maybeOf(context);
-
-    final (
-      Color bg,
-      Color fg,
-      IconData icon,
-      String message,
-    ) = clientValidationErrorCount > 0
-        ? (
-            colorScheme.errorContainer,
-            colorScheme.onErrorContainer,
-            Icons.error_outline,
-            clientValidationErrorCount == 1
-                ? l10n.formValidationSummarySingleError
-                : l10n.formValidationSummaryError(clientValidationErrorCount),
-          )
-        : switch (uiState.feedbackKind) {
-            ClinicProfileFeedbackKind.saved => (
-              semantic?.success.container ?? colorScheme.primaryContainer,
-              semantic?.success.onContainer ?? colorScheme.onPrimaryContainer,
-              Icons.check_circle_outline,
-              l10n.clinicProfileSavedMessage,
-            ),
-            ClinicProfileFeedbackKind.logoUpdated => (
-              semantic?.success.container ?? colorScheme.primaryContainer,
-              semantic?.success.onContainer ?? colorScheme.onPrimaryContainer,
-              Icons.check_circle_outline,
-              l10n.clinicProfileLogoUpdatedMessage,
-            ),
-            ClinicProfileFeedbackKind.invalidLogoFile => (
-              colorScheme.errorContainer,
-              colorScheme.onErrorContainer,
-              Icons.error_outline,
-              l10n.clinicProfileInvalidLogoFileError,
-            ),
-            ClinicProfileFeedbackKind.planLimitExceeded => (
-              colorScheme.errorContainer,
-              colorScheme.onErrorContainer,
-              Icons.storage_outlined,
-              l10n.errorPlanLimitExceeded(
-                uiState.limitCurrentUsage ?? 0,
-                uiState.limitMaxAllowed ?? 0,
-              ),
-            ),
-            ClinicProfileFeedbackKind.concurrentModification => (
-              semantic?.warning.container ?? colorScheme.errorContainer,
-              semantic?.warning.onContainer ?? colorScheme.onErrorContainer,
-              Icons.sync_problem_outlined,
-              l10n.errorConcurrentModification,
-            ),
-            ClinicProfileFeedbackKind.countryDocumentError => (
-              colorScheme.errorContainer,
-              colorScheme.onErrorContainer,
-              Icons.error_outline,
-              localizeCountryValidationError(
-                l10n: l10n,
-                metadata: metadata,
-                entityTypeApi: entityTypeApi,
-                field: uiState.errorField,
-                reasonCode: uiState.errorReasonCode,
-                params: uiState.errorParams,
-                fallbackDetail: uiState.errorDetail,
-              ),
-            ),
-            ClinicProfileFeedbackKind.validationError ||
-            ClinicProfileFeedbackKind.genericError => (
-              colorScheme.errorContainer,
-              colorScheme.onErrorContainer,
-              Icons.error_outline,
-              uiState.errorDetail ?? l10n.errorGeneric,
-            ),
-            ClinicProfileFeedbackKind.none => (
-              colorScheme.surface,
-              colorScheme.onSurface,
-              Icons.info_outline,
-              '',
-            ),
-          };
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: AppRadius.borderMd,
-        border: Border.all(color: colorScheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Icon(icon, color: fg),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  message,
-                  style: textTheme.bodyMedium?.copyWith(color: fg),
-                ),
-              ),
-            ],
-          ),
-          if (uiState.feedbackKind ==
-              ClinicProfileFeedbackKind.concurrentModification) ...<Widget>[
-            const SizedBox(height: AppSpacing.sm),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: onReload,
-                icon: const Icon(Icons.refresh),
-                label: Text(l10n.clinicProfileReloadButton),
-              ),
-            ),
-          ],
         ],
       ),
     );

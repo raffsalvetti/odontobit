@@ -4,6 +4,7 @@ import 'package:odontobit/app/router/app_router.dart';
 import 'package:odontobit/app/theme/app_theme.dart';
 import 'package:odontobit/core/config/app_config.dart';
 import 'package:odontobit/core/session/session_bootstrap_provider.dart';
+import 'package:odontobit/core/widgets/app_toast.dart';
 import 'package:odontobit/generated/l10n/app_localizations.dart';
 
 /// Analisa uma tag BCP 47 (ex.: `pt-BR`, `es-BO`) em [Locale] sem depender de literais fixos.
@@ -137,6 +138,8 @@ class OdontoBitApp extends ConsumerWidget {
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         localeResolutionCallback: resolveUiLocaleWithFallback,
+        builder: (context, child) =>
+            AppToastHost(child: child ?? const SizedBox.shrink()),
         home: const Scaffold(body: Center(child: CircularProgressIndicator())),
       );
     }
@@ -150,6 +153,8 @@ class OdontoBitApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       localeResolutionCallback: resolveUiLocaleWithFallback,
+      builder: (context, child) =>
+          AppToastHost(child: child ?? const SizedBox.shrink()),
       routerConfig: router,
     );
   }

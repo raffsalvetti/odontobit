@@ -9,6 +9,7 @@ import 'package:odontobit/core/auth/permission_codes.dart';
 import 'package:odontobit/core/localization/supported_ui_locales.dart';
 import 'package:odontobit/core/session/session_bootstrap_provider.dart';
 import 'package:odontobit/core/session/session_state.dart';
+import 'package:odontobit/core/widgets/app_toast.dart';
 import 'package:odontobit/features/clinic/localization/clinic_localization_controller.dart';
 import 'package:odontobit/generated/api/export.dart';
 import 'package:odontobit/generated/l10n/app_localizations.dart';
@@ -669,9 +670,9 @@ class _ClinicLocalizationScreenState
     if (!mounted || !ok) {
       return;
     }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(l10n.localizationUpdatedMessage)));
+    ref
+        .read(appToastProvider.notifier)
+        .showSuccess(l10n.localizationUpdatedMessage);
   }
 
   Future<void> _updatePersonalLocale(
@@ -684,9 +685,9 @@ class _ClinicLocalizationScreenState
     if (!mounted || !ok) {
       return;
     }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(l10n.personalLocaleUpdatedMessage)));
+    ref
+        .read(appToastProvider.notifier)
+        .showSuccess(l10n.personalLocaleUpdatedMessage);
   }
 }
 
